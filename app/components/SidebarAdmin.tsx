@@ -11,7 +11,11 @@ export default function SidebarAdmin({ open = true, onLogout, role = "admin" }: 
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
 
   const toggle = (label: string) => {
-    setOpenGroups((prev) => ({ ...prev, [label]: !prev[label] }));
+    setOpenGroups((prev) => {
+      const current = prev[label];
+      const next = current === undefined ? false : !current;
+      return { ...prev, [label]: next };
+    });
   };
 
   return (
