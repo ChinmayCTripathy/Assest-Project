@@ -1,0 +1,147 @@
+"use client";
+
+import { useMemo } from "react";
+import Link from "next/link";
+import { Card } from "@/app/components/Card";
+import PageHeader from "@/app/components/PageHeader";
+import { stockDashboard } from "@/lib/mockData/inventory";
+import { Box, AlertCircle, ArrowUpRightSquare, TrendingUp, ArrowUpRight, ArrowDownRight } from "lucide-react";
+import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, ArcElement, Tooltip, Legend } from "chart.js";
+import { Line, Pie } from "react-chartjs-2";
+
+ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, ArcElement, Tooltip, Legend);
+
+const badgeBase = "inline-flex items-center gap-2 rounded-full px-3 py-2 text-sm font-semibold";
+
+export default function StockDashboardPage() {
+  const { totals, stockStatusTrend, distribution } = stockDashboard;
+
+  const lineData = useMemo(
+    () => ({
+      labels: stockStatusTrend.map((s) => s.month),
+      datasets: [
+        {
+          label: "In Stock",
+          data: stockStatusTrend.map((s) => s.inStock),
+          borderColor: "#2563eb",
+          backgroundColor: "#2563eb",
+          tension: 0.3,
+          pointRadius: 4,
+        },
+        {
+          label: "Low Stock",
+          data: stockStatusTrend.map((s) => s.lowStock),
+          borderColor: "#f97316",
+          backgroundColor: "#f97316",
+          tension: 0.3,
+          pointRadius: 4,
+        },
+        {
+          label: "Overstock",
+          data: stockStatusTrend.map((s) => s.overstock),
+          borderColor: "#f59e0b",
+          backgroundColor: "#f59e0b",
+          tension: 0.3,
+          pointRadius: 4,
+        },
+      ],
+    }),
+    []
+  );
+
+  const pieData = useMemo(
+    () => ({
+      labels: distribution.map((d) => `${d.label}: ${d.value}%`),
+      datasets: [
+        {
+          data: distribution.map((d) => d.value),
+          backgroundColor: ["#2563eb", "#10b981", "#f59e0b", "#a855f7", "#ef4444"],
+        },
+      ],
+    }),
+    []
+  );
+
+  const kpis = [
+    { label: "Total Items", value: totals.items, helper: "+245 this month", icon: <Box className="h-5 w-5 text-blue-600" /> },
+    { label: "Low Stock Items", value: totals.lowStock, helper: "Needs attention", icon: <AlertCircle className="h-5 w-5 text-rose-600" /> },
+    { label: "Overstock Items", value: totals.overstock, helper: "Consider redistribution", icon: <ArrowUpRightSquare className="h-5 w-5 text-amber-600" /> },
+    { label: "Stock Value", value: totals.value, helper: totals.delta, icon: <TrendingUp className="h-5 w-5 text-emerald-600" /> },
+  ];
+
+  const alerts = [
+    { label: "Low Stock Alerts", value: "67 Items", helper: "Require immediate restocking", tone: "bg-rose-50 text-rose-700 border-rose-100" },
+    { label: "Expiring Soon", value: "23 Items", helper: "Expiring in next 30 days", tone: "bg-amber-50 text-amber-700 border-amber-100" },
+    { label: "Overstock Items", value: "51 Items", helper: "Consider redistribution", tone: "bg-blue-50 text-blue-700 border-blue-100" },
+  ];
+
+  return (
+    <div className="space-y-4">
+      <PageHeader title="Stock Dashboard" subtitle="Real-time inventory status and analytics" backHref="/admin/dashboard" />
+
+      <div className="flex flex-wrap gap-2">
+        <Link href="/admin/inventory/stock-in" className={`${badgeBase} bg-emerald-600 text-white cta-button`}>
+          <ArrowUpRight className="h-4 w-4" /> Stock In
+        </Link>
+        <Link href="/admin/inventory/stock-out" className={`${badgeBase} bg-blue-600 text-white cta-button`}>
+          <ArrowDownRight className="h-4 w-4" /> Stock Out
+        </Link>
+      </div>
+
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        {kpis.map((kpi) => (
+          <Card key={kpi.label} className="p-4">
+            <div className="flex items-center gap-2 text-sm font-semibold text-slate-700">
+              {kpi.icon}
+              <span>{kpi.label}</span>
+            </div>
+            <p className="mt-2 text-2xl font-bold text-slate-900">{kpi.value}</p>
+            <p className="text-xs text-slate-500">{kpi.helper}</p>
+          </Card>
+        ))}
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card className="p-4">
+          <h3 className="text-sm font-semibold text-slate-700">Stock Status Trend</h3>
+          <div className="mt-3">
+            <Line
+              data={lineData}
+              options={{
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { position: "bottom" } },
+                scales: { y: { beginAtZero: true } },
+              }}
+              height={260}
+            />
+          </div>
+        </Card>
+        <Card className="p-4">
+          <h3 className="text-sm font-semibold text-slate-700">Stock Distribution by Category</h3>
+          <div className="mt-3 flex items-center justify-center">
+            <Pie
+              data={pieData}
+              options={{
+                plugins: { legend: { position: "right" } },
+                responsive: true,
+                maintainAspectRatio: false,
+              }}
+              height={260}
+            />
+          </div>
+        </Card>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        {alerts.map((alert) => (
+          <Card key={alert.label} className={`border p-4 ${alert.tone}`}>
+            <p className="text-sm font-semibold">{alert.label}</p>
+            <p className="mt-1 text-2xl font-bold">{alert.value}</p>
+            <p className="text-xs">{alert.helper}</p>
+          </Card>
+        ))}
+      </div>
+    </div>
+  );
+}

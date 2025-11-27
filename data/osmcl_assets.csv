@@ -1,0 +1,51 @@
+asset_id,asset_name,category,sub_category,location_type,location_name,district,quantity,unit,unit_cost_inr,total_cost_inr,purchase_date,warranty_expiry_date,amc_expiry_date,last_maintenance_date,status,criticality,batch_number,expiry_date,funding_source,supplier_name
+A-101,Ventilator,Equipment,Ventilator,District Warehouse,Cuttack Central WH,Cuttack,10,units,850000,8500000,2023-01-15,2026-01-14,2027-01-14,2024-10-20,In Use,High,,,State,Philips Healthcare
+A-102,Oxygen Concentrator,Equipment,Oxygen Support,District Warehouse,Brahmapur Depot,Ganjam,18,units,65000,1170000,2022-12-10,2025-12-09,2026-12-09,2024-09-30,In Use,High,,,State,Allied Medical
+A-103,Digital X-Ray,Equipment,Imaging,HQ,Central Workshop,Khordha,2,units,3200000,6400000,2021-11-05,2024-11-04,2025-11-04,2024-10-05,Under Maintenance,High,,,Central,Siemens Healthineers
+A-104,Ultrasound Machine,Equipment,Imaging,District Warehouse,Sambalpur WH,Sambalpur,4,units,1450000,5800000,2022-07-12,2025-07-11,2026-07-11,2024-08-18,In Use,Medium,,,State,GE Healthcare
+A-105,Cold Box (PCM),Cold Chain,Cold Box,State Warehouse,Bhubaneswar Cold Room,Khordha,60,units,7500,450000,2023-03-01,2025-02-28,,2024-07-22,In Storage,Medium,,,UNICEF,Arctic Innovators
+A-106,Ice Lined Refrigerator,Cold Chain,ILR,State Warehouse,Balasore Cold Room,Balasore,6,units,115000,690000,2022-06-20,2025-06-19,2026-06-19,2024-09-12,In Use,High,,,Gavi,Godrej
+A-107,Insulin 100IU/ml,Medicine,Insulin,District Warehouse,Capital Drug Store,Khordha,4500,vials,165,742500,2024-02-15,2026-02-14,,2024-09-05,In Storage,High,BT-INS-241,2025-08-30,State,Sun Pharma
+A-108,Paracetamol 500mg,Medicine,Analgesic,District Warehouse,Cuttack Central WH,Cuttack,12000,strips,12,144000,2024-03-10,2026-03-09,,2024-09-02,In Use,Medium,BT-PARA-018,2025-05-15,State,Cipla
+A-109,Amoxicillin 250mg,Medicine,Antibiotic,District Warehouse,Brahmapur Depot,Ganjam,8500,strips,28,238000,2023-12-05,2025-12-04,,2024-08-25,In Storage,Medium,BT-AMOX-452,2025-01-20,State,Dr Reddy's
+A-110,Advanced Life Support Ambulance,Non-medical,Vehicle,HQ,Transport Yard,Puri,3,units,3200000,9600000,2021-09-15,2024-09-14,2025-09-14,2024-10-01,Under Maintenance,High,,,State,Tata Motors
+A-111,Laptop for HMIS,Non-medical,IT Equipment,State Warehouse,Bhubaneswar HQ,Khordha,50,units,52000,2600000,2024-05-25,2025-05-24,,2024-09-15,In Use,Medium,,,World Bank,Dell India
+A-112,Diesel Generator 50kVA,Non-medical,Power Backup,District Warehouse,Balasore WH,Balasore,2,units,780000,1560000,2022-01-10,2025-01-09,2026-01-09,2024-07-30,In Use,High,,,State,Kirloskar
+A-113,Defibrillator,Equipment,Emergency Care,District Warehouse,Sundargarh WH,Sundargarh,8,units,220000,1760000,2023-08-05,2026-08-04,2027-08-04,2024-09-10,In Use,High,,,State,Medtronic
+A-114,ECG Machine,Equipment,Diagnostics,District Warehouse,Angul WH,Angul,12,units,75000,900000,2023-04-18,2026-04-17,2027-04-17,2024-08-29,In Use,Medium,,,State,BPL Medical
+A-115,PPE Kits,Consumable,Protection,State Warehouse,Bhubaneswar HQ,Khordha,18000,sets,120,2160000,2024-01-05,2026-01-04,,2024-09-07,In Storage,Medium,BT-PPE-111,2026-01-04,Central,Apollo Medics
+A-116,Disposable Syringes 5ml,Consumable,Syringe,State Warehouse,Balasore WH,Balasore,50000,units,4,200000,2024-02-12,2026-02-11,,2024-09-03,In Use,Medium,BT-SYR-559,2026-02-11,State,Hindustan Syringes
+A-117,N95 Masks,Consumable,Mask,District Warehouse,Rayagada WH,Rayagada,25000,units,18,450000,2023-10-20,2025-10-19,,2024-08-20,In Storage,Low,BT-N95-889,2025-10-19,Central,3M India
+A-118,Glucose Monitor,Equipment,POC Device,District Warehouse,Kalahandi WH,Kalahandi,30,units,3200,96000,2024-04-15,2025-04-14,2026-04-14,2024-09-04,In Use,Medium,,,State,Abbott
+A-119,Oxygen Cylinder B-Type,Equipment,Oxygen Support,District Warehouse,Nuapada WH,Nuapada,120,units,6800,816000,2022-11-11,2025-11-10,,2024-08-27,In Use,High,,,State,BOC India
+A-120,Cold Chain Van,Non-medical,Vehicle,State Warehouse,Bhubaneswar Cold Room,Khordha,2,units,2850000,5700000,2022-08-22,2025-08-21,2026-08-21,2024-09-12,In Use,High,,,UNICEF,Ashok Leyland
+A-121,Antivenom Vials,Medicine,Antivenom,District Warehouse,Bolangir WH,Bolangir,3200,vials,520,1664000,2024-01-18,2026-01-17,,2024-09-06,In Use,High,BT-AV-210,2025-12-30,State,Bharat Serums
+A-122,Dialysis Machine,Equipment,Renal Care,District Warehouse,Berhampur Renal Unit,Ganjam,6,units,1250000,7500000,2023-06-14,2026-06-13,2027-06-13,2024-08-16,Under Maintenance,High,,,State,Fresenius
+A-123,Autoclave,Equipment,Sterilization,District Warehouse,Mayurbhanj WH,Mayurbhanj,14,units,135000,1890000,2022-09-25,2025-09-24,2026-09-24,2024-07-28,In Use,Medium,,,State,Esteem
+A-124,UPS Unit 10kVA,Non-medical,Power Backup,District Warehouse,Keonjhar WH,Keonjhar,10,units,185000,1850000,2023-02-11,2026-02-10,2027-02-10,2024-08-11,In Use,Medium,,,State,Luminous
+A-125,Rapid Test Kits (Malaria),Consumable,Diagnostics,District Warehouse,Malkangiri WH,Malkangiri,15000,kits,85,1275000,2024-03-05,2025-03-04,,2024-09-09,In Use,Medium,BT-RTK-771,2025-02-28,Central,SD Biosensor
+A-126,OT Light,Equipment,Surgical,HQ,Capital Hospital OT,Khordha,8,units,265000,2120000,2022-05-19,2025-05-18,2026-05-18,2024-08-22,In Use,High,,,State,Drager
+A-127,Hospital Bed,Equipment,Patient Support,District Warehouse,Koraput WH,Koraput,180,units,18500,3330000,2023-09-02,2025-09-01,,2024-09-01,In Use,Medium,,,State,Godrej Medical
+A-128,Infusion Pump,Equipment,Drug Delivery,District Warehouse,Jajpur WH,Jajpur,35,units,52000,1820000,2023-07-08,2026-07-07,2027-07-07,2024-08-24,In Use,High,,,State,Baxter
+A-129,Nebulizer,Equipment,Respiratory,District Warehouse,Kendrapara WH,Kendrapara,90,units,3800,342000,2024-01-28,2026-01-27,,2024-09-06,In Use,Low,,,State,Omron
+A-130,Insulin Pen Needles,Consumable,Needle,District Warehouse,Jagatsinghpur WH,Jagatsinghpur,22000,units,9,198000,2024-04-12,2026-04-11,,2024-09-08,In Storage,Medium,BT-PEN-992,2026-03-15,State,BD India
+A-131,Blood Bank Refrigerator,Cold Chain,Blood Storage,HQ,State Blood Center,Khordha,3,units,385000,1155000,2022-12-19,2025-12-18,2026-12-18,2024-08-19,In Use,High,,,NHM,Haier Medical
+A-132,Vaccine Carrier,Cold Chain,Carrier,District Warehouse,Nayagarh WH,Nayagarh,420,units,850,357000,2024-02-22,2026-02-21,,2024-08-30,In Use,Low,,,UNICEF,Arctic Innovators
+A-133,CT Scanner,Equipment,Imaging,HQ,Capital Hospital Radiology,Khordha,1,units,72000000,72000000,2018-06-01,2021-05-31,2022-05-31,2024-06-15,Condemned,High,,,State,GE Healthcare
+A-134,Wheelchair,Non-medical,Patient Support,District Warehouse,Kalahandi WH,Kalahandi,75,units,6200,465000,2023-10-11,2025-10-10,,2024-09-04,In Use,Low,,,CSR,Sunrise Meditech
+A-135,Air Conditioner 2TR,Non-medical,HVAC,District Warehouse,Baripada WH,Mayurbhanj,25,units,42000,1050000,2023-05-16,2026-05-15,2027-05-15,2024-07-26,In Storage,Low,,,State,Voltas
+A-136,Water Purifier RO,Non-medical,Water Safety,District Warehouse,Boudh WH,Boudh,22,units,18500,407000,2024-03-18,2026-03-17,,2024-08-21,In Use,Low,,,State,Kent
+A-137,Application Server,Non-medical,IT Equipment,HQ,Data Center,Khordha,2,units,420000,840000,2023-08-30,2026-08-29,2027-08-29,2024-09-14,In Use,High,,,World Bank,HP Enterprise
+A-138,Tablet Device for ANM,Non-medical,IT Equipment,District Warehouse,Phulbani WH,Kandhamal,180,units,9500,1710000,2024-05-05,2025-05-04,,2024-09-10,In Use,Medium,,,World Bank,Samsung
+A-139,Motorbike Courier,Non-medical,Transport,District Warehouse,Deogarh WH,Deogarh,12,units,78000,936000,2022-09-09,2025-09-08,2026-09-08,2024-08-05,In Use,Medium,,,State,Honda
+A-140,Telemedicine Kit,Equipment,Diagnostics,District Warehouse,Subarnapur WH,Subarnapur,24,units,185000,4440000,2023-03-22,2026-03-21,2027-03-21,2024-09-11,In Use,High,,,NHM,HealthNet
+A-141,Portable Ultrasound,Equipment,Imaging,District Warehouse,Bargarh WH,Bargarh,6,units,980000,5880000,2024-01-19,2027-01-18,2028-01-18,2024-09-02,In Use,Medium,,,NHM,Fujifilm
+A-142,Cold Chain Temperature Logger,Cold Chain,Monitoring,District Warehouse,Jharsuguda WH,Jharsuguda,90,units,2500,225000,2024-04-08,2026-04-07,,2024-08-31,In Use,Low,,,UNICEF,Sensitech
+A-143,Heater-cooler Unit,Equipment,Cardiac Support,HQ,Cardiac OT,Khordha,1,units,1850000,1850000,2022-10-03,2025-10-02,2026-10-02,2024-09-13,Under Maintenance,High,,,State,Sorin
+A-144,Refrigerated Truck,Non-medical,Vehicle,State Warehouse,Cuttack Cold Chain Hub,Cuttack,1,units,3650000,3650000,2023-02-15,2026-02-14,2027-02-14,2024-08-26,In Use,High,,,UNICEF,Isuzu
+A-145,Automated External Defibrillator,Equipment,Emergency Care,Sub-office,Bisra CHC,Sundargarh,5,units,105000,525000,2024-02-02,2027-02-01,2028-02-01,2024-09-08,In Use,High,,,State,Cardiacare
+A-146,Lab Refrigerator,Cold Chain,Laboratory,District Warehouse,Bhadrak WH,Bhadrak,14,units,42000,588000,2023-06-06,2026-06-05,2027-06-05,2024-08-23,In Use,Medium,,,State,Blue Star
+A-147,Portable ECG,Equipment,Diagnostics,Sub-office,Nilgiri CHC,Balasore,9,units,48000,432000,2024-01-12,2027-01-11,2028-01-11,2024-09-05,In Use,Medium,,,State,Schiller
+A-148,Antibiotic Ointment,Medicine,Topical,District Warehouse,Jagatsinghpur WH,Jagatsinghpur,6400,tubes,22,140800,2024-04-20,2026-04-19,,2024-09-06,In Storage,Low,BT-AO-884,2025-11-30,State,Cipla
+A-149,Orthopedic Implants,Equipment,Implant,HQ,State Ortho Store,Khordha,120,sets,12500,1500000,2023-05-28,2026-05-27,2027-05-27,2024-08-17,In Storage,High,,,State,SmithNephew
+A-150,Handheld Vaccine Scanner,Cold Chain,Monitoring,District Warehouse,Koraput WH,Koraput,60,units,11500,690000,2024-03-16,2026-03-15,,2024-08-30,In Use,Low,,,UNICEF,Zebra
