@@ -21,7 +21,7 @@ export default function PageHeader({
           </Link>
         )}
         <div>
-          <h1 className="text-2xl font-semibold text-slate-900">{title}</h1>
+          <h1 className="text-2xl font-semibold text-[#FF9933]">{title}</h1>
           {subtitle && <p className="text-sm text-slate-500">{subtitle}</p>}
         </div>
       </div>

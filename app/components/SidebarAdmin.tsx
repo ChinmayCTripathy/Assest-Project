@@ -3,10 +3,10 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronDown, LogOut, Shield } from "lucide-react";
+import { ChevronDown, LogOut } from "lucide-react";
 import { navGroups } from "./navConfig";
 
-export default function SidebarAdmin({ onLogout }: { onLogout?: () => void }) {
+export default function SidebarAdmin({ open = true, onLogout }: { open?: boolean; onLogout?: () => void }) {
   const pathname = usePathname();
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
 
@@ -15,56 +15,73 @@ export default function SidebarAdmin({ onLogout }: { onLogout?: () => void }) {
   };
 
   return (
-    <aside className="flex h-screen w-72 flex-col border-r border-slate-200 bg-white/95 px-3 py-4 shadow-sm">
-      <div className="mb-4 flex items-center gap-3 px-2">
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-900 text-white">OS</div>
-        <div>
-          <p className="text-lg font-semibold text-slate-900">OSMCL</p>
-          <p className="text-xs text-slate-500">Asset Management</p>
-        </div>
-      </div>
-      <nav className="flex-1 space-y-1 overflow-y-auto pr-1 text-sm">
+    <aside
+      className={`fixed left-0 top-[72px] z-30 flex h-[calc(100vh-72px)] w-64 flex-col bg-[#00133c] px-3 py-6 shadow-xl transition-transform duration-200 ${
+        open ? "translate-x-0" : "-translate-x-full"
+      }`}
+    >
+      <nav
+        className="mt-2 flex-1 space-y-2 overflow-y-auto pr-2 text-sm"
+        style={{ scrollbarWidth: "thin", scrollbarColor: "#4b5563 #00133c" }}
+      >
         {navGroups.map((group) => {
           const Icon = group.icon;
-          const open = openGroups[group.label] ?? true;
+          const isLinkGroup = !!group.href;
+          const groupOpen = openGroups[group.label] ?? true;
           return (
             <div key={group.label} className="rounded-xl">
-              <button
-                onClick={() => toggle(group.label)}
-                className={`flex w-full items-center justify-between rounded-xl px-3 py-2 font-semibold text-slate-700 hover:bg-slate-100 ${open ? "bg-slate-50" : ""}`}
-              >
-                <span className="flex items-center gap-2">
-                  {Icon && <Icon className="h-4 w-4" />}
-                  {group.label}
-                </span>
-                <ChevronDown className={`h-4 w-4 transition ${open ? "rotate-180" : ""}`} />
-              </button>
-              {open && (
-                <div className="mt-1 space-y-1 pl-5">
-                  {group.items.map((item) => {
-                    const active = pathname === item.href;
-                    return (
-                      <Link
-                        key={item.href}
-                        href={item.href}
-                        className={`flex items-center justify-between rounded-lg px-2 py-2 text-slate-700 hover:bg-slate-100 ${
-                          active ? "bg-orange-50 text-orange-600 font-semibold" : ""
-                        }`}
-                      >
-                        <span>{item.label}</span>
-                      </Link>
-                    );
-                  })}
-                </div>
+              {isLinkGroup ? (
+                <Link
+                  href={group.href as string}
+                  className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-sm font-semibold text-slate-100 hover:bg-white/10"
+                >
+                  <span className="flex items-center gap-2">
+                    {Icon && <Icon className="h-4 w-4" />}
+                    {group.label}
+                  </span>
+                </Link>
+              ) : (
+                <>
+                  <button
+                    onClick={() => toggle(group.label)}
+                    className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-sm font-semibold text-slate-100 hover:bg-white/10 ${
+                      groupOpen ? "bg-white/10" : ""
+                    }`}
+                  >
+                    <span className="flex items-center gap-2">
+                      {Icon && <Icon className="h-4 w-4" />}
+                      {group.label}
+                    </span>
+                    <ChevronDown className={`h-4 w-4 transition ${groupOpen ? "rotate-180" : ""}`} />
+                  </button>
+                  {groupOpen && (
+                    <div className="mt-1 space-y-1 pl-5">
+                      {group.items.map((item) => {
+                        const active = pathname === item.href;
+                        return (
+                          <Link
+                            key={item.href}
+                            href={item.href}
+                            className={`flex items-center justify-between rounded-lg px-2 py-2 text-sm text-slate-200 hover:bg-white/10 ${
+                              active ? "bg-[#FF9933] text-[#00133c] font-semibold shadow-sm" : ""
+                            }`}
+                          >
+                            <span>{item.label}</span>
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  )}
+                </>
               )}
             </div>
           );
         })}
       </nav>
-      <div className="mt-4 space-y-2 border-t border-slate-200 pt-3">
+      <div className="mt-4 space-y-2 border-t border-white/10 pt-3 text-sm">
         <button
           onClick={onLogout}
-          className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-rose-600 hover:bg-rose-50"
+          className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-slate-100 hover:bg-white/10"
         >
           <LogOut className="h-4 w-4" /> Logout
         </button>

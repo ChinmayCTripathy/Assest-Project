@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import SidebarAdmin from "./SidebarAdmin";
 import TopbarAdmin from "./TopbarAdmin";
@@ -8,7 +8,16 @@ import { Card } from "./Card";
 
 export default function AdminShell({ children }: { children: React.ReactNode }) {
   const [showLogout, setShowLogout] = useState(false);
+  const [navOpen, setNavOpen] = useState(true);
   const router = useRouter();
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const isAdmin = sessionStorage.getItem("isAdminUser") === "true";
+    if (!isAdmin) {
+      router.push("/login");
+    }
+  }, [router]);
 
   const handleLogout = () => {
     setShowLogout(false);
@@ -16,12 +25,17 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
   };
 
   return (
-    <div className="flex min-h-screen bg-slate-50 text-slate-900">
-      <SidebarAdmin onLogout={() => setShowLogout(true)} />
-      <div className="flex min-h-screen flex-1 flex-col">
-        <TopbarAdmin />
-        <main className="flex-1 overflow-y-auto px-6 pb-10 pt-6">{children}</main>
+    <div className="relative min-h-screen bg-slate-50 text-slate-900 px-3 md:px-6">
+      <SidebarAdmin open={navOpen} onLogout={() => setShowLogout(true)} />
+      <div className="flex min-h-screen flex-col">
+        <TopbarAdmin navOpen={navOpen} onToggleNav={() => setNavOpen((v) => !v)} />
+        <main className={`flex-1 overflow-y-auto px-6 pb-10 pt-24 transition-all duration-200 md:px-12 ${
+          navOpen ? "md:pl-[18.5rem]" : "md:pl-4"
+        }`}>
+          {children}
+        </main>
       </div>
+      {navOpen && <div className="fixed inset-0 z-20 bg-slate-900/40 backdrop-blur-sm md:hidden" onClick={() => setNavOpen(false)} />}
       {showLogout && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50">
           <Card className="w-full max-w-md p-6">

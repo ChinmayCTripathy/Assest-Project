@@ -1,7 +1,7 @@
 import { LayoutDashboard, Boxes, Warehouse, LineChart, Bot, Wrench, FileText, Settings } from "lucide-react";
 
 export type NavItem = { label: string; href: string; icon?: any };
-export type NavGroup = { label: string; icon?: any; items: NavItem[] };
+export type NavGroup = { label: string; icon?: any; items: NavItem[]; href?: string };
 
 export const navGroups: NavGroup[] = [
   {
@@ -65,10 +65,8 @@ export const navGroups: NavGroup[] = [
   {
     label: "AI Assistant",
     icon: Bot,
-    items: [
-      { label: "Chatbot", href: "/admin/ai-assistant/chatbot" },
-      { label: "Voice Assistant", href: "/admin/ai-assistant/voice-assistant" },
-    ],
+    href: "/admin/ai-assistant/chatbot",
+    items: [],
   },
   {
     label: "Settings",

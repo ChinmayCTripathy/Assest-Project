@@ -4,69 +4,123 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Card } from "@/app/components/Card";
 import { BadgeCheck, Lock, Mail } from "lucide-react";
+import Image from "next/image";
+
+import CmImg from "./cm.png";
+import KanakImg from "./KanakDeputy.png";
+import PravatiImg from "./Smt_Pravati_Parida.png";
+import CabinetImg from "./Cabinet_Minister.png";
+import DirectorImg from "./Director_of_public_health_Dr_Nilakantha_Mishra.png";
 
 export default function LoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState("user@osmcl.com");
   const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+
+  const leaders = [
+    { src: CmImg, name: "Shri Mohan Charan Majhi", title: "Hon'ble Chief Minister" },
+    { src: KanakImg, name: "Shri Kanak Vardhan Singh Deo", title: "Hon'ble Deputy Minister" },
+    { src: PravatiImg, name: "Smt. Pravati Parida", title: "Hon'ble Deputy Minister" },
+    { src: CabinetImg, name: "Dr. Mukesh Mahaling", title: "Minister for Health and Family Welfare of Odisha" },
+    { src: DirectorImg, name: "Dr. Nilakantha Mishra", title: "Director of Public Health" },
+  ];
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!email.toLowerCase().endsWith(".admin@osmcl.com")) {
+      setError("Admin access requires an email ending with .admin@osmcl.com");
+      return;
+    }
+    setError("");
+    if (typeof window !== "undefined") {
+      sessionStorage.setItem("isAdminUser", "true");
+    }
     router.push("/admin/dashboard");
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-slate-50 via-white to-slate-100 px-4 py-10">
-      <Card className="w-full max-w-xl p-8">
-        <div className="flex flex-col items-center gap-4 text-center">
-          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-900 text-white">
-            <BadgeCheck className="h-7 w-7" />
+    <div className="min-h-screen bg-white px-4 py-10">
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-8 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex-1 text-center lg:text-left">
+          <h1 className="text-3xl font-bold text-indigo-600">AI-AMS</h1>
+          <p className="text-sm font-semibold text-slate-700">OSMCL (Odisha State Medical Corporation Limited)</p>
+          <p className="mt-2 text-base text-slate-600">AI-Enabled Asset Management System</p>
+          <div className="mt-8 grid gap-6 sm:grid-cols-2">
+            <div className="sm:col-span-2 flex flex-col items-center">
+              <div className="h-28 w-28 overflow-hidden rounded-full border-4 border-orange-100 shadow-sm">
+                <Image src={leaders[0].src} alt={leaders[0].name} className="h-full w-full object-cover" priority />
+              </div>
+              <p className="mt-3 text-base font-semibold text-slate-900">{leaders[0].name}</p>
+              <p className="text-sm text-slate-600">{leaders[0].title}</p>
+            </div>
+            {leaders.slice(1).map((leader) => (
+              <div key={leader.name} className="flex flex-col items-center">
+                <div className="h-24 w-24 overflow-hidden rounded-full border-4 border-orange-100 shadow-sm">
+                  <Image src={leader.src} alt={leader.name} className="h-full w-full object-cover" />
+                </div>
+                <p className="mt-2 text-sm font-semibold text-slate-900 text-center">{leader.name}</p>
+                <p className="text-xs text-slate-600 text-center">{leader.title}</p>
+              </div>
+            ))}
           </div>
-          <h1 className="text-2xl font-semibold text-orange-500">OSMCL Asset Management</h1>
-          <p className="text-sm text-slate-600">Sign in to access your dashboard</p>
         </div>
-        <form onSubmit={submit} className="mt-6 space-y-4">
-          <div>
-            <label className="text-sm font-semibold text-slate-800">Email Address</label>
-            <div className="mt-1 flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
-              <Mail className="h-4 w-4 text-slate-400" />
-              <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="w-full bg-transparent text-sm outline-none"
-                placeholder="user@osmcl.com"
-              />
+
+        <div className="flex-1">
+          <Card className="w-full rounded-3xl bg-[#0b2145] p-8 text-white shadow-xl">
+            <div className="flex items-center gap-3">
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/10">
+                <BadgeCheck className="h-6 w-6 text-orange-400" />
+              </div>
+              <div>
+                <p className="text-xs uppercase tracking-wide text-slate-300">OSMCL</p>
+                <h2 className="text-2xl font-bold">Sign In</h2>
+              </div>
             </div>
-          </div>
-          <div>
-            <label className="text-sm font-semibold text-slate-800">Password</label>
-            <div className="mt-1 flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
-              <Lock className="h-4 w-4 text-slate-400" />
-              <input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-full bg-transparent text-sm outline-none"
-                placeholder="Enter your password"
-              />
-            </div>
-          </div>
-          <div className="flex items-center justify-between text-sm">
-            <span className="text-transparent">.</span>
-            <button type="button" className="font-semibold text-slate-700 hover:text-slate-900">
-              Forgot password?
-            </button>
-          </div>
-          <button
-            type="submit"
-            className="mt-2 w-full rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800"
-          >
-            Sign In
-          </button>
-        </form>
-        <p className="mt-4 text-center text-xs text-slate-500">AI-Powered Asset Management System</p>
-      </Card>
+            <form onSubmit={submit} className="mt-6 space-y-4">
+              <div>
+                <label className="text-sm font-semibold text-slate-100">Email Address</label>
+                <div className="mt-1 flex items-center gap-2 rounded-lg border border-slate-600 bg-slate-800/40 px-3 py-2">
+                  <Mail className="h-4 w-4 text-slate-400" />
+                  <input
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="w-full bg-transparent text-sm text-white placeholder:text-slate-400 outline-none"
+                    placeholder="user.admin@osmcl.com"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="text-sm font-semibold text-slate-100">Password</label>
+                <div className="mt-1 flex items-center gap-2 rounded-lg border border-slate-600 bg-slate-800/40 px-3 py-2">
+                  <Lock className="h-4 w-4 text-slate-400" />
+                  <input
+                    type="password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="w-full bg-transparent text-sm text-white placeholder:text-slate-400 outline-none"
+                    placeholder="Enter your password"
+                  />
+                </div>
+              </div>
+              {error && <p className="text-sm text-rose-300">{error}</p>}
+              <div className="flex items-center justify-between text-sm text-slate-200">
+                <button type="button" className="font-semibold hover:text-white">
+                  Forgot password?
+                </button>
+                <span className="text-slate-400">AI-AMS Access</span>
+              </div>
+              <button
+                type="submit"
+                className="mt-2 w-full rounded-lg bg-orange-500 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-orange-600"
+              >
+                LOGIN
+              </button>
+            </form>
+          </Card>
+        </div>
+      </div>
     </div>
   );
 }
