@@ -9,12 +9,14 @@ import { Card } from "./Card";
 export default function AdminShell({ children }: { children: React.ReactNode }) {
   const [showLogout, setShowLogout] = useState(false);
   const [navOpen, setNavOpen] = useState(true);
+  const [role, setRole] = useState<"admin" | "warehouse" | null>(null);
   const router = useRouter();
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const isAdmin = sessionStorage.getItem("isAdminUser") === "true";
-    if (!isAdmin) {
+    const storedRole = (sessionStorage.getItem("userRole") as "admin" | "warehouse" | null) || null;
+    setRole(storedRole);
+    if (!storedRole) {
       router.push("/login");
     }
   }, [router]);
@@ -26,7 +28,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
 
   return (
     <div className="relative min-h-screen bg-slate-50 text-slate-900 px-3 md:px-6">
-      <SidebarAdmin open={navOpen} onLogout={() => setShowLogout(true)} />
+      <SidebarAdmin open={navOpen} onLogout={() => setShowLogout(true)} role={role || "admin"} />
       <div className="flex min-h-screen flex-col">
         <TopbarAdmin navOpen={navOpen} onToggleNav={() => setNavOpen((v) => !v)} />
         <main className={`flex-1 overflow-y-auto px-6 pb-10 pt-24 transition-all duration-200 md:px-12 ${

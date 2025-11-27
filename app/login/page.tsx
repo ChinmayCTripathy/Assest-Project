@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Card } from "@/app/components/Card";
 import { BadgeCheck, Lock, Mail } from "lucide-react";
 import Image from "next/image";
 
@@ -28,13 +27,18 @@ export default function LoginPage() {
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email.toLowerCase().endsWith(".admin@osmcl.com")) {
-      setError("Admin access requires an email ending with .admin@osmcl.com");
+    const lower = email.toLowerCase();
+    let role: "admin" | "warehouse" | null = null;
+    if (lower.endsWith(".admin@osmcl.com")) role = "admin";
+    if (lower.endsWith(".warehouse@osmcl.com")) role = "warehouse";
+
+    if (!role) {
+      setError("Access requires an email ending with .admin@osmcl.com or .warehouse@osmcl.com");
       return;
     }
     setError("");
     if (typeof window !== "undefined") {
-      sessionStorage.setItem("isAdminUser", "true");
+      sessionStorage.setItem("userRole", role);
     }
     router.push("/admin/dashboard");
   };
@@ -67,7 +71,7 @@ export default function LoginPage() {
         </div>
 
         <div className="flex-1">
-          <Card className="w-full rounded-3xl bg-[#0b2145] p-8 text-white shadow-xl">
+          <div className="w-full rounded-3xl border border-[#0b2145] bg-[#0b2145] p-8 text-white shadow-2xl">
             <div className="flex items-center gap-3">
               <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/10">
                 <BadgeCheck className="h-6 w-6 text-orange-400" />
@@ -80,26 +84,26 @@ export default function LoginPage() {
             <form onSubmit={submit} className="mt-6 space-y-4">
               <div>
                 <label className="text-sm font-semibold text-slate-100">Email Address</label>
-                <div className="mt-1 flex items-center gap-2 rounded-lg border border-slate-600 bg-slate-800/40 px-3 py-2">
-                  <Mail className="h-4 w-4 text-slate-400" />
+                <div className="mt-1 flex items-center gap-2 rounded-lg border border-slate-500 bg-white/10 px-3 py-2">
+                  <Mail className="h-4 w-4 text-slate-300" />
                   <input
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="w-full bg-transparent text-sm text-white placeholder:text-slate-400 outline-none"
+                    className="w-full bg-transparent text-sm text-white placeholder:text-slate-300 outline-none"
                     placeholder="user.admin@osmcl.com"
                   />
                 </div>
               </div>
               <div>
                 <label className="text-sm font-semibold text-slate-100">Password</label>
-                <div className="mt-1 flex items-center gap-2 rounded-lg border border-slate-600 bg-slate-800/40 px-3 py-2">
-                  <Lock className="h-4 w-4 text-slate-400" />
+                <div className="mt-1 flex items-center gap-2 rounded-lg border border-slate-500 bg-white/10 px-3 py-2">
+                  <Lock className="h-4 w-4 text-slate-300" />
                   <input
                     type="password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="w-full bg-transparent text-sm text-white placeholder:text-slate-400 outline-none"
+                    className="w-full bg-transparent text-sm text-white placeholder:text-slate-300 outline-none"
                     placeholder="Enter your password"
                   />
                 </div>
@@ -109,7 +113,7 @@ export default function LoginPage() {
                 <button type="button" className="font-semibold hover:text-white">
                   Forgot password?
                 </button>
-                <span className="text-slate-400">AI-AMS Access</span>
+                <span className="text-slate-300">AI-AMS Access</span>
               </div>
               <button
                 type="submit"
@@ -118,7 +122,7 @@ export default function LoginPage() {
                 LOGIN
               </button>
             </form>
-          </Card>
+          </div>
         </div>
       </div>
     </div>

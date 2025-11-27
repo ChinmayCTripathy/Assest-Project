@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { ChevronDown, LogOut } from "lucide-react";
 import { navGroups } from "./navConfig";
 
-export default function SidebarAdmin({ open = true, onLogout }: { open?: boolean; onLogout?: () => void }) {
+export default function SidebarAdmin({ open = true, onLogout, role = "admin" }: { open?: boolean; onLogout?: () => void; role?: "admin" | "warehouse" }) {
   const pathname = usePathname();
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
 
@@ -24,10 +24,27 @@ export default function SidebarAdmin({ open = true, onLogout }: { open?: boolean
         className="mt-2 flex-1 space-y-2 overflow-y-auto pr-2 text-sm"
         style={{ scrollbarWidth: "thin", scrollbarColor: "#4b5563 #00133c" }}
       >
-        {navGroups.map((group) => {
+        {navGroups
+          .filter((group) => {
+            if (role === "warehouse" && ["AI Analytics", "Maintenance", "Audit & Reports"].includes(group.label)) return false;
+            return true;
+          })
+          .map((group) => {
           const Icon = group.icon;
           const isLinkGroup = !!group.href;
           const groupOpen = openGroups[group.label] ?? true;
+          const items =
+            role === "warehouse"
+              ? group.items.filter((item) => {
+                  if (["/admin/movement-history"].includes(item.href)) return false;
+                  if (["/admin/inventory/low-stock-alerts", "/admin/inventory/overstock-alerts"].includes(item.href)) return false;
+                  if (["/admin/settings/user-management"].includes(item.href)) return false;
+                  return true;
+                })
+              : group.items;
+          const label = role === "warehouse" && group.label === "Settings" ? "Profile" : group.label;
+          const displayItems = role === "warehouse" && group.label === "Settings" ? items.filter((i) => i.href === "/admin/settings/profile-settings") : items;
+
           return (
             <div key={group.label} className="rounded-xl">
               {isLinkGroup ? (
@@ -37,7 +54,7 @@ export default function SidebarAdmin({ open = true, onLogout }: { open?: boolean
                 >
                   <span className="flex items-center gap-2">
                     {Icon && <Icon className="h-4 w-4" />}
-                    {group.label}
+                    {label}
                   </span>
                 </Link>
               ) : (
@@ -50,13 +67,13 @@ export default function SidebarAdmin({ open = true, onLogout }: { open?: boolean
                   >
                     <span className="flex items-center gap-2">
                       {Icon && <Icon className="h-4 w-4" />}
-                      {group.label}
+                      {label}
                     </span>
                     <ChevronDown className={`h-4 w-4 transition ${groupOpen ? "rotate-180" : ""}`} />
                   </button>
-                  {groupOpen && (
+                  {groupOpen && displayItems.length > 0 && (
                     <div className="mt-1 space-y-1 pl-5">
-                      {group.items.map((item) => {
+                      {displayItems.map((item) => {
                         const active = pathname === item.href;
                         return (
                           <Link

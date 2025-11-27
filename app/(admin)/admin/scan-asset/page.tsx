@@ -9,7 +9,7 @@ export default function ScanAssetPage() {
       <div className="grid gap-4 lg:grid-cols-2">
         <Card className="p-6">
           <h3 className="text-lg font-semibold text-slate-900">QR/Barcode Scanner</h3>
-          <div className="mt-4 flex h-64 items-center justify-center rounded-2xl bg-gradient-to-br from-slate-900 to-slate-800 text-white">
+          <div className="mt-4 flex h-64 items-center justify-center rounded-2xl bg-[#00133c] text-white">
             <QrCode className="h-16 w-16" />
           </div>
           <button className="mt-4 w-full rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white">Start Scanning</button>
