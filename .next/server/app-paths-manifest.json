@@ -1,7 +1,4 @@
 {
   "/login/page": "app/login/page.js",
-  "/(admin)/admin/ai-assistant/chatbot/page": "app/(admin)/admin/ai-assistant/chatbot/page.js",
-  "/(admin)/admin/ai-assistant/voice-assistant/page": "app/(admin)/admin/ai-assistant/voice-assistant/page.js",
-  "/(admin)/admin/dashboard/page": "app/(admin)/admin/dashboard/page.js",
-  "/(admin)/admin/audit-reports/depreciation-calculator/page": "app/(admin)/admin/audit-reports/depreciation-calculator/page.js"
+  "/(admin)/admin/dashboard/page": "app/(admin)/admin/dashboard/page.js"
 }

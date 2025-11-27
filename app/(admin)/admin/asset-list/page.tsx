@@ -2,11 +2,23 @@ import { Card } from "@/app/components/Card";
 import PageHeader from "@/app/components/PageHeader";
 import { assetList } from "@/lib/mockData/assets";
 import { Badge } from "@/app/components/Badge";
+import Link from "next/link";
 
 export default function AssetListPage() {
   return (
     <div className="space-y-4">
-      <PageHeader title="Asset List" subtitle="Manage and track all organizational assets" />
+      <PageHeader
+        title="Asset List"
+        subtitle="Manage and track all organizational assets"
+        actions={
+          <Link
+            href="/admin/add-asset"
+            className="rounded-lg bg-[#00133c] px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-[#102a63]"
+          >
+            Add Asset
+          </Link>
+        }
+      />
       <Card className="p-4">
         <div className="flex items-center justify-between gap-2">
           <input

@@ -1,11 +1,11 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Card } from "@/app/components/Card";
 import PageHeader from "@/app/components/PageHeader";
 import { stockDashboard } from "@/lib/mockData/inventory";
-import { Box, AlertCircle, ArrowUpRightSquare, TrendingUp, ArrowUpRight, ArrowDownRight } from "lucide-react";
+import { Box, AlertCircle, ArrowUpRightSquare, TrendingUp, ArrowUpRight, ArrowDownRight, Clock3, PackageSearch, Warehouse as WarehouseIcon } from "lucide-react";
 import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, ArcElement, Tooltip, Legend } from "chart.js";
 import { Line, Pie } from "react-chartjs-2";
 
@@ -14,7 +14,14 @@ ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, ArcEleme
 const badgeBase = "inline-flex items-center gap-2 rounded-full px-3 py-2 text-sm font-semibold";
 
 export default function StockDashboardPage() {
+  const [role, setRole] = useState<"admin" | "warehouse">("admin");
   const { totals, stockStatusTrend, distribution } = stockDashboard;
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const stored = sessionStorage.getItem("userRole");
+    if (stored === "warehouse") setRole("warehouse");
+  }, []);
 
   const lineData = useMemo(
     () => ({
@@ -70,10 +77,13 @@ export default function StockDashboardPage() {
   ];
 
   const alerts = [
-    { label: "Low Stock Alerts", value: "67 Items", helper: "Require immediate restocking", tone: "bg-rose-50 text-rose-700 border-rose-100" },
-    { label: "Expiring Soon", value: "23 Items", helper: "Expiring in next 30 days", tone: "bg-amber-50 text-amber-700 border-amber-100" },
-    { label: "Overstock Items", value: "51 Items", helper: "Consider redistribution", tone: "bg-blue-50 text-blue-700 border-blue-100" },
-  ];
+    { label: "Low Stock Alerts", value: "67 Items", helper: "Require immediate restocking", tone: "bg-rose-50 text-rose-700 border-rose-100", icon: <PackageSearch className="h-4 w-4" /> },
+    { label: "Expiring Soon", value: "23 Items", helper: "Expiring in next 30 days", tone: "bg-amber-50 text-amber-700 border-amber-100", icon: <Clock3 className="h-4 w-4" /> },
+    { label: "Overstock Items", value: "51 Items", helper: "Consider redistribution", tone: "bg-blue-50 text-blue-700 border-blue-100", icon: <WarehouseIcon className="h-4 w-4" /> },
+  ].filter((alert) => {
+    if (role === "warehouse" && (alert.label === "Low Stock Alerts" || alert.label === "Overstock Items")) return false;
+    return true;
+  });
 
   return (
     <div className="space-y-4">
@@ -136,11 +146,22 @@ export default function StockDashboardPage() {
       <div className="grid gap-4 lg:grid-cols-3">
         {alerts.map((alert) => (
           <Card key={alert.label} className={`border p-4 ${alert.tone}`}>
-            <p className="text-sm font-semibold">{alert.label}</p>
+            <div className="flex items-center gap-2 text-sm font-semibold">
+              {alert.icon}
+              <p>{alert.label}</p>
+            </div>
             <p className="mt-1 text-2xl font-bold">{alert.value}</p>
             <p className="text-xs">{alert.helper}</p>
           </Card>
         ))}
+      </div>
+      <div className="flex justify-end">
+        <Link
+          href="/admin/inventory/expiry-alerts"
+          className="inline-flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2 text-sm font-semibold text-amber-700 hover:bg-amber-100"
+        >
+          View All Expiring Items
+        </Link>
       </div>
     </div>
   );

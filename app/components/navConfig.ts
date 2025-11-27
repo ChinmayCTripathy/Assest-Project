@@ -14,7 +14,6 @@ export const navGroups: NavGroup[] = [
     icon: Boxes,
     items: [
       { label: "Asset List", href: "/admin/asset-list" },
-      { label: "Add Asset", href: "/admin/add-asset" },
       { label: "Scan Asset", href: "/admin/scan-asset" },
       { label: "Movement History", href: "/admin/movement-history" },
     ],
