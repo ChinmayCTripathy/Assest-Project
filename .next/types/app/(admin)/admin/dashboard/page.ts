@@ -1,4 +1,4 @@
-// File: C:\Users\Dell\Documents\IVTEX\AIAMS\app\(admin)\admin\dashboard\page.tsx
+// File: C:\Users\Dell\Documents\IVTEX\AIAMS\Assest-Project\app\(admin)\admin\dashboard\page.tsx
 import * as entry from '../../../../../../app/(admin)/admin/dashboard/page.js'
 import type { ResolvingMetadata, ResolvingViewport } from 'next/dist/lib/metadata/types/metadata-interface.js'
 

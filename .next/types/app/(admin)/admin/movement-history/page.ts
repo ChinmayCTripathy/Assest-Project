@@ -1,4 +1,4 @@
-// File: C:\Users\Dell\Documents\IVTEX\AIAMS\app\(admin)\admin\movement-history\page.tsx
+// File: C:\Users\Dell\Documents\IVTEX\AIAMS\Assest-Project\app\(admin)\admin\movement-history\page.tsx
 import * as entry from '../../../../../../app/(admin)/admin/movement-history/page.js'
 import type { ResolvingMetadata, ResolvingViewport } from 'next/dist/lib/metadata/types/metadata-interface.js'
 

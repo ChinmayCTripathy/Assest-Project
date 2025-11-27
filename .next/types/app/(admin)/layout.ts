@@ -1,4 +1,4 @@
-// File: C:\Users\Dell\Documents\IVTEX\AIAMS\app\(admin)\layout.tsx
+// File: C:\Users\Dell\Documents\IVTEX\AIAMS\Assest-Project\app\(admin)\layout.tsx
 import * as entry from '../../../../app/(admin)/layout.js'
 import type { ResolvingMetadata, ResolvingViewport } from 'next/dist/lib/metadata/types/metadata-interface.js'
 

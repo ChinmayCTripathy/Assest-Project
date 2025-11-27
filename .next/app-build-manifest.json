@@ -6,50 +6,105 @@
       "static/css/app/layout.css",
       "static/chunks/app/layout.js"
     ],
-    "/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/page.js"
-    ],
-    "/login/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/login/page.js"
-    ],
     "/(admin)/layout": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
       "static/chunks/app/(admin)/layout.js"
+    ],
+    "/(admin)/admin/inventory/stock-in/page": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/(admin)/admin/inventory/stock-in/page.js"
     ],
     "/(admin)/admin/dashboard/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
       "static/chunks/app/(admin)/admin/dashboard/page.js"
     ],
-    "/(admin)/admin/add-asset/page": [
+    "/(admin)/admin/inventory/stock-dashboard/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/chunks/app/(admin)/admin/add-asset/page.js"
+      "static/chunks/app/(admin)/admin/inventory/stock-dashboard/page.js"
+    ],
+    "/(admin)/admin/inventory/stock-out/page": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/(admin)/admin/inventory/stock-out/page.js"
+    ],
+    "/(admin)/admin/inventory/warehouse-inventory/page": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/(admin)/admin/inventory/warehouse-inventory/page.js"
     ],
     "/(admin)/admin/asset-list/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
       "static/chunks/app/(admin)/admin/asset-list/page.js"
     ],
+    "/(admin)/admin/add-asset/page": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/(admin)/admin/add-asset/page.js"
+    ],
+    "/(admin)/admin/scan-asset/page": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/(admin)/admin/scan-asset/page.js"
+    ],
     "/(admin)/admin/movement-history/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
       "static/chunks/app/(admin)/admin/movement-history/page.js"
     ],
-    "/(admin)/admin/inventory/stock-dashboard/page": [
+    "/(admin)/admin/inventory/low-stock-alerts/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/chunks/app/(admin)/admin/inventory/stock-dashboard/page.js"
+      "static/chunks/app/(admin)/admin/inventory/low-stock-alerts/page.js"
     ],
-    "/(admin)/admin/inventory/stock-in/page": [
+    "/(admin)/admin/inventory/expiry-alerts/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/chunks/app/(admin)/admin/inventory/stock-in/page.js"
+      "static/chunks/app/(admin)/admin/inventory/expiry-alerts/page.js"
+    ],
+    "/(admin)/admin/inventory/overstock-alerts/page": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/(admin)/admin/inventory/overstock-alerts/page.js"
+    ],
+    "/(admin)/admin/ai-analytics/insights/page": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/(admin)/admin/ai-analytics/insights/page.js"
+    ],
+    "/(admin)/admin/ai-assistant/chatbot/page": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/(admin)/admin/ai-assistant/chatbot/page.js"
+    ],
+    "/api/chat/route": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/api/chat/route.js"
+    ],
+    "/(admin)/admin/ai-assistant/voice-assistant/page": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/(admin)/admin/ai-assistant/voice-assistant/page.js"
+    ],
+    "/(admin)/admin/audit-reports/depreciation-calculator/page": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/(admin)/admin/audit-reports/depreciation-calculator/page.js"
+    ],
+    "/(admin)/admin/settings/user-management/page": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/(admin)/admin/settings/user-management/page.js"
+    ],
+    "/login/page": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/login/page.js"
     ]
   }
 }
