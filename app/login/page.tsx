@@ -39,6 +39,7 @@ export default function LoginPage() {
     setError("");
     if (typeof window !== "undefined") {
       sessionStorage.setItem("userRole", role);
+      sessionStorage.setItem("userEmail", email);
     }
     router.push("/admin/dashboard");
   };

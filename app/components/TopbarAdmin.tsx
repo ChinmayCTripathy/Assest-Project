@@ -1,10 +1,29 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { Bell, Menu, Search, X } from "lucide-react";
 import { usePathname } from "next/navigation";
 
 export default function TopbarAdmin({ navOpen, onToggleNav }: { navOpen: boolean; onToggleNav: () => void }) {
   const pathname = usePathname();
+  const [userLabel, setUserLabel] = useState("Admin User");
+  const [userEmail, setUserEmail] = useState("user@osmcl.com");
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const role = sessionStorage.getItem("userRole");
+    const email = sessionStorage.getItem("userEmail");
+    setUserLabel(role === "warehouse" ? "Warehouse User" : "Admin User");
+    if (email) setUserEmail(email);
+  }, []);
+
+  const initials = userLabel
+    .split(" ")
+    .map((p) => p[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
+
   return (
     <header className="fixed top-0 left-0 right-0 z-40 flex min-h-[72px] items-center justify-between border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur md:px-6">
       <div className="flex items-center gap-3 pl-1 md:pl-0">
@@ -35,10 +54,10 @@ export default function TopbarAdmin({ navOpen, onToggleNav }: { navOpen: boolean
           <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-rose-500"></span>
         </button>
         <div className="flex items-center gap-3 rounded-full border border-slate-200 bg-white px-3 py-2 shadow-sm">
-          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-900 text-white">A</div>
+          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-900 text-white">{initials}</div>
           <div>
-            <p className="text-sm font-semibold text-slate-900">Admin User</p>
-            <p className="text-xs text-slate-500">user@osmcl.com</p>
+            <p className="text-sm font-semibold text-slate-900">{userLabel}</p>
+            <p className="text-xs text-slate-500">{userEmail}</p>
             <p className="sr-only">{pathname}</p>
           </div>
         </div>

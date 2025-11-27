@@ -1,4 +1,5 @@
 {
   "/login/page": "app/login/page.js",
+  "/(admin)/admin/ai-assistant/chatbot/page": "app/(admin)/admin/ai-assistant/chatbot/page.js",
   "/(admin)/admin/dashboard/page": "app/(admin)/admin/dashboard/page.js"
 }
