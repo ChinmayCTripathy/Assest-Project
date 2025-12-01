@@ -13,7 +13,9 @@ export default function TopbarAdmin({ navOpen, onToggleNav }: { navOpen: boolean
     if (typeof window === "undefined") return;
     const role = sessionStorage.getItem("userRole");
     const email = sessionStorage.getItem("userEmail");
-    setUserLabel(role === "warehouse" ? "Warehouse User" : "Admin User");
+    if (role === "warehouse") setUserLabel("Warehouse User");
+    else if (role === "auditor") setUserLabel("Auditor User");
+    else setUserLabel("Admin User");
     if (email) setUserEmail(email);
   }, []);
 

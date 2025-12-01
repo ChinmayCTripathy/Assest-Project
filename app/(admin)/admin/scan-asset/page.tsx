@@ -12,12 +12,12 @@ export default function ScanAssetPage() {
           <div className="mt-4 flex h-64 items-center justify-center rounded-2xl bg-[#00133c] text-white">
             <QrCode className="h-16 w-16" />
           </div>
-          <button className="mt-4 w-full rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white">Start Scanning</button>
+          <button className="mt-4 w-full rounded-lg bg-[#00133c] px-4 py-2 text-sm font-semibold text-white hover:bg-[#102a63]">Start Scanning</button>
           <div className="mt-4">
             <p className="text-sm font-semibold text-slate-800">Or enter code manually:</p>
             <div className="mt-2 flex items-center gap-2">
               <input className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" placeholder="Enter QR/Barcode" />
-              <button className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700">Search</button>
+              <button className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-[#00133c] hover:bg-slate-50">Search</button>
             </div>
           </div>
         </Card>

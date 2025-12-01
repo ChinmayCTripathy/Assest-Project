@@ -1,32 +1,48 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Card } from "@/app/components/Card";
 import { Badge } from "@/app/components/Badge";
 import PageHeader from "@/app/components/PageHeader";
-import { warehouseInventory } from "@/lib/mockData/inventory";
+
+type WarehouseRow = { name: string; category: string; quantity: number; unit: string; location: string; value: string; status: string };
 
 export default function WarehouseInventoryPage() {
+  const [items, setItems] = useState<WarehouseRow[]>([]);
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("");
   const [status, setStatus] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const base = process.env.NEXT_PUBLIC_BACKEND_URL || "";
 
-  const categories = useMemo(() => Array.from(new Set(warehouseInventory.map((item) => item.category))).sort(), []);
-  const statuses = useMemo(() => Array.from(new Set(warehouseInventory.map((item) => item.status))).sort(), []);
+  useEffect(() => {
+    const load = async () => {
+      try {
+        setLoading(true);
+        const url = new URL(`${base}/api/inventory/warehouse`);
+        if (search.trim()) url.searchParams.set("q", search.trim());
+        const res = await fetch(url.toString());
+        if (!res.ok) throw new Error("Failed to load inventory");
+        const data = await res.json();
+        setItems(data || []);
+      } catch (err: any) {
+        setError(err.message || "Failed to load inventory");
+      } finally {
+        setLoading(false);
+      }
+    };
+    load();
+  }, [base, search]);
+
+  const categories = useMemo(() => Array.from(new Set(items.map((item) => item.category))).sort(), [items]);
+  const statuses = useMemo(() => Array.from(new Set(items.map((item) => item.status))).sort(), [items]);
 
   const filtered = useMemo(() => {
-    return warehouseInventory.filter((row) => {
+    return items.filter((row) => {
       const term = search.toLowerCase();
       const matchesSearch = term
-        ? [
-            row.name,
-            row.category,
-            row.quantity,
-            row.unit,
-            row.location,
-            row.value,
-            row.status,
-          ]
+        ? [row.name, row.category, row.quantity, row.unit, row.location, row.value, row.status]
             .map((field) => String(field).toLowerCase())
             .some((field) => field.includes(term))
         : true;
@@ -34,7 +50,7 @@ export default function WarehouseInventoryPage() {
       const matchesStatus = status ? row.status === status : true;
       return matchesSearch && matchesCategory && matchesStatus;
     });
-  }, [search, category, status]);
+  }, [search, category, status, items]);
 
   const exportCsv = () => {
     const header = ["Item Name", "Category", "Quantity", "Unit", "Location", "Value", "Status"];
@@ -109,26 +125,44 @@ export default function WarehouseInventoryPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {filtered.length === 0 && (
+              {loading && (
                 <tr>
                   <td colSpan={7} className="px-2 py-4 text-center text-slate-500">
-                    No items match your filters.
+                    Loading...
                   </td>
                 </tr>
               )}
-              {filtered.map((row) => (
-                <tr key={row.name} className="text-slate-800">
-                  <td className="px-2 py-2">{row.name}</td>
-                  <td className="px-2 py-2 text-slate-600">{row.category}</td>
-                  <td className="px-2 py-2">{row.quantity}</td>
-                  <td className="px-2 py-2 text-slate-600">{row.unit}</td>
-                  <td className="px-2 py-2 text-slate-600">{row.location}</td>
-                  <td className="px-2 py-2 text-slate-900">{row.value}</td>
-                  <td className="px-2 py-2">
-                    <Badge label={row.status.toLowerCase()} tone={row.status === "Low Stock" ? "high" : "low"} />
+              {error && !loading && (
+                <tr>
+                  <td colSpan={7} className="px-2 py-4 text-center text-rose-600">
+                    {error}
                   </td>
                 </tr>
-              ))}
+              )}
+              {!loading &&
+                !error &&
+                filtered.length === 0 && (
+                  <tr>
+                    <td colSpan={7} className="px-2 py-4 text-center text-slate-500">
+                      No items match your filters.
+                    </td>
+                  </tr>
+                )}
+              {!loading &&
+                !error &&
+                filtered.map((row) => (
+                  <tr key={row.name} className="text-slate-800">
+                    <td className="px-2 py-2">{row.name}</td>
+                    <td className="px-2 py-2 text-slate-600">{row.category}</td>
+                    <td className="px-2 py-2">{row.quantity}</td>
+                    <td className="px-2 py-2 text-slate-600">{row.unit}</td>
+                    <td className="px-2 py-2 text-slate-600">{row.location}</td>
+                    <td className="px-2 py-2 text-slate-900">{row.value}</td>
+                    <td className="px-2 py-2">
+                      <Badge label={row.status.toLowerCase()} tone={row.status === "Low Stock" ? "high" : "low"} />
+                    </td>
+                  </tr>
+                ))}
             </tbody>
           </table>
         </div>
