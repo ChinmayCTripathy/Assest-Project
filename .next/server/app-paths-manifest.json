@@ -1,6 +1,3 @@
 {
-  "/login/page": "app/login/page.js",
-  "/(admin)/admin/movement-history/page": "app/(admin)/admin/movement-history/page.js",
-  "/(admin)/admin/asset-list/page": "app/(admin)/admin/asset-list/page.js",
-  "/(admin)/admin/dashboard/page": "app/(admin)/admin/dashboard/page.js"
+  "/(admin)/admin/asset-list/page": "app/(admin)/admin/asset-list/page.js"
 }
