@@ -210,10 +210,9 @@ export default function AssetListPage() {
                     <td className="px-2 py-2">
                       <Badge label={asset.status.toLowerCase()} tone={asset.status === "Maintenance" ? "high" : "low"} />
                     </td>
-                  <td className="px-2 py-2 text-slate-900">{asset.value}</td>
-                  <td className="px-2 py-2">
-                    <div className="flex flex-col gap-2 text-[#00133c]">
-                      <div className="flex items-center gap-2">
+                    <td className="px-2 py-2 text-slate-900">{asset.value}</td>
+                    <td className="px-2 py-2">
+                      <div className="flex items-center gap-2 whitespace-nowrap text-[#00133c] overflow-x-auto">
                         <button aria-label="View">
                           <Eye className="h-4 w-4" />
                         </button>
@@ -229,8 +228,6 @@ export default function AssetListPage() {
                         >
                           History
                         </Link>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-2">
                         <button
                           aria-label="Forward"
                           disabled={userLevel === "block"}
@@ -245,7 +242,7 @@ export default function AssetListPage() {
                           Forward to
                         </button>
                         {forwardingId === asset.id && userLevel !== "block" && (
-                          <div className="flex flex-wrap items-center gap-2 text-xs">
+                          <div className="flex items-center gap-2 text-xs whitespace-nowrap">
                             {userLevel === "state" && (
                               <select
                                 className="rounded border border-slate-200 px-2 py-1"
@@ -282,8 +279,7 @@ export default function AssetListPage() {
                           </div>
                         )}
                       </div>
-                    </div>
-                  </td>
+                    </td>
                 </tr>
               ))}
             </tbody>
