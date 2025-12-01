@@ -10,6 +10,15 @@ export default function AddAssetPage() {
   const [form, setForm] = useState({ name: "", type: "", category: "", location: "", status: "Active", value: "" });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [userMeta] = useState(() => {
+    if (typeof window === "undefined") return { level: "state", district: "", block: "", email: "" } as any;
+    return {
+      level: (sessionStorage.getItem("userLevel") as any) || "state",
+      district: sessionStorage.getItem("userDistrict") || "",
+      block: sessionStorage.getItem("userBlock") || "",
+      email: sessionStorage.getItem("userEmail") || "",
+    };
+  });
 
   const base = process.env.NEXT_PUBLIC_BACKEND_URL || "";
 
@@ -20,8 +29,14 @@ export default function AddAssetPage() {
     try {
       const res = await fetch(`${base}/api/assets/admin-list`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
+        headers: {
+          "Content-Type": "application/json",
+          ...(userMeta.email ? { "x-user-email": userMeta.email } : {}),
+          ...(userMeta.level ? { "x-user-level": userMeta.level } : {}),
+          ...(userMeta.district ? { "x-user-district": userMeta.district } : {}),
+          ...(userMeta.block ? { "x-user-block": userMeta.block } : {}),
+        },
+        body: JSON.stringify({ ...form, level: userMeta.level, district: userMeta.district, block: userMeta.block }),
       });
       if (!res.ok) {
         const data = await res.json();

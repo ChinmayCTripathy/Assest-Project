@@ -15,6 +15,9 @@ type SimpleAsset = {
   location: string;
   status: string;
   value: string;
+  level?: "state" | "district" | "block";
+  district?: string;
+  block?: string;
 };
 
 export default function AssetListPage() {
@@ -22,15 +25,49 @@ export default function AssetListPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [userLevel, setUserLevel] = useState<"state" | "district" | "block">("state");
+  const [userDistrict, setUserDistrict] = useState("");
+  const [userBlock, setUserBlock] = useState("");
+  const [userEmail, setUserEmail] = useState("");
+
+  const [forwardingId, setForwardingId] = useState<string | null>(null);
+  const [selectedDistrict, setSelectedDistrict] = useState("");
+  const [selectedBlock, setSelectedBlock] = useState("");
+  const [actionMessage, setActionMessage] = useState<string | null>(null);
   const base = process.env.NEXT_PUBLIC_BACKEND_URL || "";
+
+  const districts = ["Khordha", "Cuttack", "Sambalpur"];
+  const blocksByDistrict: Record<string, string[]> = {
+    Khordha: ["Block A", "Block B", "Block C"],
+    Cuttack: ["Block X", "Block Y"],
+    Sambalpur: ["Block 1", "Block 2"],
+  };
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const level = (sessionStorage.getItem("userLevel") as any) || "state";
+    setUserLevel(level);
+    setUserDistrict(sessionStorage.getItem("userDistrict") || "");
+    setUserBlock(sessionStorage.getItem("userBlock") || "");
+    setUserEmail(sessionStorage.getItem("userEmail") || "");
+  }, []);
 
   useEffect(() => {
     const load = async () => {
       try {
         setLoading(true);
+        setActionMessage(null);
         const url = new URL(`${base}/api/assets/admin-list`);
         if (search.trim()) url.searchParams.set("q", search.trim());
-        const res = await fetch(url.toString());
+        const res = await fetch(url.toString(), {
+          headers: {
+            ...(userEmail ? { "x-user-email": userEmail } : {}),
+            ...(userLevel ? { "x-user-level": userLevel } : {}),
+            ...(userDistrict ? { "x-user-district": userDistrict } : {}),
+            ...(userBlock ? { "x-user-block": userBlock } : {}),
+          },
+        });
         if (!res.ok) throw new Error("Failed to load assets");
         const data = await res.json();
         setAssets(data || []);
@@ -41,7 +78,46 @@ export default function AssetListPage() {
       }
     };
     load();
-  }, [base, search]);
+  }, [base, search, refreshKey, userEmail, userLevel, userDistrict, userBlock]);
+
+  const startForward = (asset: SimpleAsset) => {
+    if (userLevel === "block") return;
+    setForwardingId(asset.id);
+    setSelectedDistrict(asset.district || userDistrict || districts[0]);
+    const blocks = blocksByDistrict[asset.district || userDistrict || districts[0]] || [];
+    setSelectedBlock(asset.block || blocks[0] || "");
+  };
+
+  const confirmForward = async (assetId: string) => {
+    if (!base) return;
+    try {
+      const payload: any = {};
+      if (userLevel !== "block") {
+        payload.district = selectedDistrict || userDistrict;
+        payload.block = selectedBlock || userBlock;
+      }
+      const res = await fetch(`${base}/api/assets/${encodeURIComponent(assetId)}/forward`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(userEmail ? { "x-user-email": userEmail } : {}),
+          ...(userLevel ? { "x-user-level": userLevel } : {}),
+          ...(userDistrict ? { "x-user-district": userDistrict } : {}),
+          ...(userBlock ? { "x-user-block": userBlock } : {}),
+        },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || "Forwarding failed");
+      }
+      setActionMessage("Asset forwarded and history updated");
+      setForwardingId(null);
+      setRefreshKey((k) => k + 1);
+    } catch (err: any) {
+      setError(err.message || "Forwarding failed");
+    }
+  };
 
   return (
     <div className="space-y-4">
@@ -86,6 +162,7 @@ export default function AssetListPage() {
             </Link>
           </div>
         </div>
+        {actionMessage && <p className="mt-2 text-xs text-emerald-600">{actionMessage}</p>}
         <div className="mt-4 overflow-x-auto">
           <table className="min-w-full text-sm">
             <thead>
@@ -94,6 +171,7 @@ export default function AssetListPage() {
                 <th className="px-2 py-2">Type</th>
                 <th className="px-2 py-2">Category</th>
                 <th className="px-2 py-2">Location</th>
+                <th className="px-2 py-2">Level</th>
                 <th className="px-2 py-2">Status</th>
                 <th className="px-2 py-2">Value</th>
                 <th className="px-2 py-2">Actions</th>
@@ -122,27 +200,88 @@ export default function AssetListPage() {
                     <td className="px-2 py-2 text-slate-600">{asset.type}</td>
                     <td className="px-2 py-2 text-slate-600">{asset.category}</td>
                     <td className="px-2 py-2 text-slate-600">{asset.location}</td>
+                    <td className="px-2 py-2 text-slate-600">
+                      <div className="flex flex-col text-xs">
+                        <span className="font-semibold capitalize">{asset.level || "state"}</span>
+                        {asset.district && <span>District: {asset.district}</span>}
+                        {asset.block && <span>Block: {asset.block}</span>}
+                      </div>
+                    </td>
                     <td className="px-2 py-2">
                       <Badge label={asset.status.toLowerCase()} tone={asset.status === "Maintenance" ? "high" : "low"} />
                     </td>
                   <td className="px-2 py-2 text-slate-900">{asset.value}</td>
                   <td className="px-2 py-2">
-                    <div className="flex items-center gap-2 text-[#00133c]">
-                      <button aria-label="View">
-                        <Eye className="h-4 w-4" />
-                      </button>
-                      <button aria-label="Edit">
-                        <Pencil className="h-4 w-4" />
-                      </button>
-                      <button aria-label="Delete" className="text-rose-600 hover:text-rose-700">
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                      <Link
-                        href={`/admin/movement-history?assetId=${encodeURIComponent(asset.id)}`}
-                        className="rounded-md bg-[#00133c]/10 px-2 py-1 text-xs font-semibold text-[#00133c] hover:bg-[#00133c]/20"
-                      >
-                        History
-                      </Link>
+                    <div className="flex flex-col gap-2 text-[#00133c]">
+                      <div className="flex items-center gap-2">
+                        <button aria-label="View">
+                          <Eye className="h-4 w-4" />
+                        </button>
+                        <button aria-label="Edit">
+                          <Pencil className="h-4 w-4" />
+                        </button>
+                        <button aria-label="Delete" className="text-rose-600 hover:text-rose-700">
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                        <Link
+                          href={`/admin/movement-history?assetId=${encodeURIComponent(asset.id)}`}
+                          className="rounded-md bg-[#00133c]/10 px-2 py-1 text-xs font-semibold text-[#00133c] hover:bg-[#00133c]/20"
+                        >
+                          History
+                        </Link>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          aria-label="Forward"
+                          disabled={userLevel === "block"}
+                          onClick={() => startForward(asset)}
+                          className={`rounded-md px-2 py-1 text-xs font-semibold ${
+                            userLevel === "block"
+                              ? "bg-slate-100 text-slate-400 cursor-not-allowed"
+                              : "bg-[#00133c]/10 text-[#00133c] hover:bg-[#00133c]/20"
+                          }`}
+                          title={userLevel === "block" ? "Forwarding not allowed at block level" : "Forward asset"}
+                        >
+                          Forward to
+                        </button>
+                        {forwardingId === asset.id && userLevel !== "block" && (
+                          <div className="flex flex-wrap items-center gap-2 text-xs">
+                            {userLevel === "state" && (
+                              <select
+                                className="rounded border border-slate-200 px-2 py-1"
+                                value={selectedDistrict}
+                                onChange={(e) => {
+                                  setSelectedDistrict(e.target.value);
+                                  const first = (blocksByDistrict[e.target.value] || [])[0] || "";
+                                  setSelectedBlock(first);
+                                }}
+                              >
+                                {districts.map((d) => (
+                                  <option key={d}>{d}</option>
+                                ))}
+                              </select>
+                            )}
+                            <select
+                              className="rounded border border-slate-200 px-2 py-1"
+                              value={selectedBlock}
+                              onChange={(e) => setSelectedBlock(e.target.value)}
+                            >
+                              {(blocksByDistrict[selectedDistrict || userDistrict || districts[0]] || []).map((b) => (
+                                <option key={b}>{b}</option>
+                              ))}
+                            </select>
+                            <button
+                              onClick={() => confirmForward(asset.id)}
+                              className="rounded bg-[#00133c] px-2 py-1 text-white"
+                            >
+                              Send
+                            </button>
+                            <button className="text-xs text-slate-500" onClick={() => setForwardingId(null)}>
+                              Cancel
+                            </button>
+                          </div>
+                        )}
+                      </div>
                     </div>
                   </td>
                 </tr>

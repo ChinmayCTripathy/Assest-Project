@@ -779,6 +779,9 @@ video {
 .animate-pulse {
   animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
+.cursor-not-allowed {
+  cursor: not-allowed;
+}
 .list-disc {
   list-style-type: disc;
 }
@@ -883,6 +886,9 @@ video {
 }
 .overflow-y-auto {
   overflow-y: auto;
+}
+.whitespace-nowrap {
+  white-space: nowrap;
 }
 .whitespace-pre-line {
   white-space: pre-line;
@@ -1297,6 +1303,9 @@ video {
 .uppercase {
   text-transform: uppercase;
 }
+.capitalize {
+  text-transform: capitalize;
+}
 .tracking-wide {
   letter-spacing: 0.025em;
 }
@@ -1691,6 +1700,10 @@ button:hover,
 
   .md\:w-80 {
     width: 20rem;
+  }
+
+  .md\:w-96 {
+    width: 24rem;
   }
 
   .md\:flex-1 {

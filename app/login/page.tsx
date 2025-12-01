@@ -28,19 +28,39 @@ export default function LoginPage() {
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     const lower = email.toLowerCase();
-    let role: "admin" | "warehouse" | "auditor" | null = null;
-    if (lower.endsWith(".admin@osmcl.com")) role = "admin";
-    if (lower.endsWith(".warehouse@osmcl.com")) role = "warehouse";
-    if (lower.endsWith(".auditor@osmcl.com")) role = "auditor";
 
-    if (!role) {
-      setError("Access requires an email ending with .admin@osmcl.com, .warehouse@osmcl.com, or .auditor@osmcl.com");
+    const variants = [
+      { suffix: ".admin.state@osmcl.com", role: "admin", level: "state" },
+      { suffix: ".warehouse.state@osmcl.com", role: "warehouse", level: "state" },
+      { suffix: ".auditor.state@osmcl.com", role: "auditor", level: "state" },
+      { suffix: ".admin.district@osmcl.com", role: "admin", level: "district" },
+      { suffix: ".warehouse.district@osmcl.com", role: "warehouse", level: "district" },
+      { suffix: ".auditor.district@osmcl.com", role: "auditor", level: "district" },
+      { suffix: ".admin.block@osmcl.com", role: "admin", level: "block" },
+      { suffix: ".warehouse.block@osmcl.com", role: "warehouse", level: "block" },
+      { suffix: ".auditor.block@osmcl.com", role: "auditor", level: "block" },
+    ] as const;
+
+    const match = variants.find((v) => lower.endsWith(v.suffix));
+    if (!match) {
+      setError(
+        "Access requires an email ending with .admin/.warehouse/.auditor.(state|district|block)@osmcl.com"
+      );
       return;
     }
+
+    const defaults = {
+      district: match.level === "state" ? "" : "Khordha",
+      block: match.level === "block" ? "Block A" : "",
+    };
+
     setError("");
     if (typeof window !== "undefined") {
-      sessionStorage.setItem("userRole", role);
+      sessionStorage.setItem("userRole", match.role);
+      sessionStorage.setItem("userLevel", match.level);
       sessionStorage.setItem("userEmail", email);
+      sessionStorage.setItem("userDistrict", defaults.district);
+      sessionStorage.setItem("userBlock", defaults.block);
     }
     router.push("/admin/dashboard");
   };
