@@ -9,7 +9,13 @@ import { Card } from "./Card";
 export default function AdminShell({ children }: { children: React.ReactNode }) {
   const [showLogout, setShowLogout] = useState(false);
   const [navOpen, setNavOpen] = useState(true);
-  const [role, setRole] = useState<"admin" | "warehouse" | null>(null);
+  const [role, setRole] = useState<"admin" | "warehouse" | "auditor" | null>(() => {
+    if (typeof window !== "undefined") {
+      const stored = sessionStorage.getItem("userRole");
+      if (stored === "admin" || stored === "warehouse" || stored === "auditor") return stored;
+    }
+    return null;
+  });
   const router = useRouter();
 
   useEffect(() => {

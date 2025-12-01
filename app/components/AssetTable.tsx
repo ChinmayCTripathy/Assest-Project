@@ -15,7 +15,8 @@ export default function AssetTable() {
   useEffect(() => {
     const fetchAssets = async () => {
       try {
-        const res = await fetch("/api/assets?pageSize=500");
+        const base = process.env.NEXT_PUBLIC_BACKEND_URL || "";
+        const res = await fetch(`${base}/api/assets?pageSize=500`);
         const json = await res.json();
         setAssets(json.data || []);
       } catch (err) {

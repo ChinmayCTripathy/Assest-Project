@@ -28,12 +28,13 @@ export default function LoginPage() {
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     const lower = email.toLowerCase();
-    let role: "admin" | "warehouse" | null = null;
+    let role: "admin" | "warehouse" | "auditor" | null = null;
     if (lower.endsWith(".admin@osmcl.com")) role = "admin";
     if (lower.endsWith(".warehouse@osmcl.com")) role = "warehouse";
+    if (lower.endsWith(".auditor@osmcl.com")) role = "auditor";
 
     if (!role) {
-      setError("Access requires an email ending with .admin@osmcl.com or .warehouse@osmcl.com");
+      setError("Access requires an email ending with .admin@osmcl.com, .warehouse@osmcl.com, or .auditor@osmcl.com");
       return;
     }
     setError("");

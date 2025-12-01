@@ -15,7 +15,8 @@ export default function AssistantChat() {
     setAnswer("");
     setSources([]);
     try {
-      const res = await fetch("/api/chat", {
+      const base = process.env.NEXT_PUBLIC_BACKEND_URL || "";
+      const res = await fetch(`${base}/api/chat`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ query }),
