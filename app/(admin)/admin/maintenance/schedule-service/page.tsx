@@ -1,0 +1,105 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import PageHeader from "@/app/components/PageHeader";
+import { Card } from "@/app/components/Card";
+
+export default function ScheduleServicePage() {
+  const router = useRouter();
+  const [form, setForm] = useState({ assetId: "", date: "", priority: "Medium", notes: "" });
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const backendBase = (process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:4000/api").replace(/\/+$/g, "");
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    setError(null);
+    try {
+      const res = await fetch(`${backendBase}/maintenance/schedule`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "ngrok-skip-browser-warning": "true",
+          ...(typeof window !== "undefined" && sessionStorage.getItem("userEmail")
+            ? { "x-user-email": sessionStorage.getItem("userEmail") as string }
+            : {}),
+        },
+        body: JSON.stringify(form),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || "Failed to schedule service");
+      }
+      router.push("/admin/maintenance/amc-list");
+    } catch (err: any) {
+      setError(err.message || "Failed to schedule service");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      <PageHeader title="Schedule Maintenance Service" subtitle="Create a maintenance schedule for an asset" backHref="/admin/maintenance/amc-list" />
+      <Card className="p-4">
+        <form onSubmit={submit} className="space-y-4">
+          <div className="grid gap-3 md:grid-cols-2">
+            <div>
+              <label className="text-sm font-semibold text-slate-800">Asset ID *</label>
+              <input
+                className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                placeholder="e.g., AST-2025-1234"
+                value={form.assetId}
+                onChange={(e) => setForm({ ...form, assetId: e.target.value })}
+                required
+              />
+            </div>
+            <div>
+              <label className="text-sm font-semibold text-slate-800">Service Date *</label>
+              <input
+                type="date"
+                className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                value={form.date}
+                onChange={(e) => setForm({ ...form, date: e.target.value })}
+                required
+              />
+            </div>
+            <div>
+              <label className="text-sm font-semibold text-slate-800">Priority *</label>
+              <select
+                className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                value={form.priority}
+                onChange={(e) => setForm({ ...form, priority: e.target.value })}
+              >
+                <option>High</option>
+                <option>Medium</option>
+                <option>Low</option>
+              </select>
+            </div>
+            <div className="md:col-span-2">
+              <label className="text-sm font-semibold text-slate-800">Notes</label>
+              <textarea
+                className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                rows={3}
+                placeholder="Add any instructions or details"
+                value={form.notes}
+                onChange={(e) => setForm({ ...form, notes: e.target.value })}
+              />
+            </div>
+          </div>
+          {error && <p className="text-sm text-rose-600">{error}</p>}
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={() => router.back()} className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700">
+              Cancel
+            </button>
+            <button type="submit" disabled={saving} className="rounded-lg bg-[#00133c] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+              {saving ? "Saving..." : "Schedule Service"}
+            </button>
+          </div>
+        </form>
+      </Card>
+    </div>
+  );
+}

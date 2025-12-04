@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { Card } from "@/app/components/Card";
 import KpiStat from "@/app/components/KpiStat";
 import PageHeader from "@/app/components/PageHeader";
@@ -28,17 +29,17 @@ export default function AdminDashboardPage() {
   const kpis =
     role === "warehouse"
       ? [
-          { label: "Stock In (Today)", value: "127", helper: "+15.2%" },
-          { label: "Stock Out (Today)", value: "94", helper: "+8.5%" },
-          { label: "Items Expiring Soon", value: "23", helper: "Next 30 days" },
-          { label: "Slow-Moving Items", value: "18", helper: ">90 days" },
+          { label: "Stock In (Today)", value: "127", helper: "+15.2%", href: "/admin/inventory/stock-in" },
+          { label: "Stock Out (Today)", value: "94", helper: "+8.5%", href: "/admin/inventory/stock-out" },
+          { label: "Items Expiring Soon", value: "23", helper: "Next 30 days", href: "/admin/inventory/expiry-alerts" },
+          { label: "Slow-Moving Items", value: "18", helper: ">90 days", href: "/admin/inventory/stock-dashboard" },
         ]
       : [
-          { label: "Total Assets", value: "2,847", helper: "+12.5%" },
-          { label: "Inventory Value", value: "₹45.2M", helper: "+8.2%" },
-          { label: "Upcoming AMC", value: "23", helper: "Next 30 days" },
-          { label: "Low Stock Alerts", value: "15", helper: "Requires action" },
-          { label: "Fraud Risk Alerts", value: "3", helper: "High priority" },
+          { label: "Total Assets", value: "2,847", helper: "+12.5%", href: "/admin/asset-list" },
+          { label: "Inventory Value", value: "₹45.2M", helper: "+8.2%", href: "/admin/inventory/warehouse-inventory" },
+          { label: "Upcoming AMC", value: "23", helper: "Next 30 days", href: "/admin/maintenance/amc-list" },
+          { label: "Low Stock Alerts", value: "15", helper: "Requires action", href: "/admin/inventory/low-stock-alerts" },
+          { label: "Fraud Risk Alerts", value: "3", helper: "High priority", href: "/admin/ai-analytics/fraud-detection" },
         ];
 
   const quickAccess =
@@ -221,7 +222,7 @@ const barData = useMemo(
 
       <div className={`grid gap-4 ${role === "warehouse" ? "md:grid-cols-2 lg:grid-cols-4" : "md:grid-cols-2 lg:grid-cols-5"}`}>
         {kpis.map((kpi) => (
-          <KpiStat key={kpi.label} label={kpi.label} value={kpi.value} helper={kpi.helper} />
+          <KpiStat key={kpi.label} label={kpi.label} value={kpi.value} helper={kpi.helper} href={kpi.href} />
         ))}
       </div>
 
@@ -230,20 +231,24 @@ const barData = useMemo(
         <div className={`mt-3 grid gap-3 ${role === "warehouse" || role === "auditor" ? "md:grid-cols-2" : "md:grid-cols-2 lg:grid-cols-3"}`}>
           {quickAccess.map((item) => {
             const Icon = item.icon;
-            return (
-              <a
-                key={item.title}
-                href={
-                  item.title.includes("Inventory")
-                    ? "/admin/inventory/stock-dashboard"
-                    : item.title.includes("Asset Management")
-                      ? "/admin/asset-list"
-                      : item.title.includes("AI Assistant")
+            const href = item.title.includes("Inventory")
+              ? "/admin/inventory/stock-dashboard"
+              : item.title.includes("Asset Management")
+                ? "/admin/asset-list"
+                : item.title.includes("AI Analytics")
+                  ? "/admin/ai-analytics/insights"
+                  : item.title.includes("Maintenance")
+                    ? "/admin/maintenance/amc-list"
+                    : item.title.includes("Audit")
+                      ? "/admin/audit-reports/audit-log"
+                      : item.title.includes("Assistant")
                         ? "/admin/ai-assistant/chatbot"
-                        : item.title.includes("Audit")
-                          ? "/admin/audit-reports/generate-report"
-                          : "#"
-                }
+                        : "/admin/settings/profile-settings";
+
+            return (
+              <Link
+                key={item.title}
+                href={href}
                 className="flex items-center gap-3 rounded-xl border border-slate-100 bg-slate-50 px-4 py-3 hover:border-slate-200"
               >
                 <div className={`flex h-12 w-12 items-center justify-center rounded-xl ${item.tone}`}>
@@ -253,7 +258,7 @@ const barData = useMemo(
                   <p className="font-semibold text-slate-900">{item.title}</p>
                   <p className="text-sm text-slate-600">{item.description}</p>
                 </div>
-              </a>
+              </Link>
             );
           })}
         </div>
@@ -264,13 +269,22 @@ const barData = useMemo(
           <Card className="p-4">
             <h3 className="text-lg font-semibold text-slate-900">AI Insights Preview</h3>
             <div className="mt-3 space-y-3">
-              {aiPreview.map((item) => (
-                <div key={item.title} className="rounded-xl border border-slate-100 bg-white px-4 py-3 shadow-inner">
-                  <p className="font-semibold text-slate-900">{item.title}</p>
-                  <p className="text-sm text-slate-600">{item.text}</p>
-                  <button className="mt-2 text-sm font-semibold text-orange-600">{item.action}</button>
-                </div>
-              ))}
+              {aiPreview.map((item) => {
+                const href = item.title.includes("Demand")
+                  ? "/admin/ai-analytics/demand-forecast"
+                  : item.title.includes("Expiry")
+                    ? "/admin/ai-analytics/expiry-prediction"
+                    : "/admin/maintenance/schedule-service";
+                return (
+                  <div key={item.title} className="rounded-xl border border-slate-100 bg-white px-4 py-3 shadow-inner">
+                    <p className="font-semibold text-slate-900">{item.title}</p>
+                    <p className="text-sm text-slate-600">{item.text}</p>
+                    <Link href={href} className="mt-2 inline-block text-sm font-semibold text-orange-600">
+                      {item.action}
+                    </Link>
+                  </div>
+                );
+              })}
             </div>
           </Card>
           <Card className="p-4">

@@ -20,9 +20,11 @@ export default function WarehouseInventoryPage() {
     const load = async () => {
       try {
         setLoading(true);
-        const url = new URL(`${base}/api/inventory/warehouse`);
+        const url = new URL(`${base}/inventory/warehouse`);
         if (search.trim()) url.searchParams.set("q", search.trim());
-        const res = await fetch(url.toString());
+        const res = await fetch(url.toString(), {
+          headers: { "ngrok-skip-browser-warning": "true" },
+        });
         if (!res.ok) throw new Error("Failed to load inventory");
         const data = await res.json();
         setItems(data || []);

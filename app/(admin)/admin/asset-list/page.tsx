@@ -35,7 +35,13 @@ export default function AssetListPage() {
   const [selectedDistrict, setSelectedDistrict] = useState("");
   const [selectedBlock, setSelectedBlock] = useState("");
   const [actionMessage, setActionMessage] = useState<string | null>(null);
-  const base = process.env.NEXT_PUBLIC_BACKEND_URL || "";
+  const normalizeBase = () => {
+    const raw = process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:4000/api";
+    // drop trailing slashes only
+    return raw.replace(/\/+$/g, "");
+  };
+
+  const backendBase = normalizeBase();
 
   const districts = ["Khordha", "Cuttack", "Sambalpur"];
   const blocksByDistrict: Record<string, string[]> = {
@@ -58,10 +64,11 @@ export default function AssetListPage() {
       try {
         setLoading(true);
         setActionMessage(null);
-        const url = new URL(`${base}/api/assets/admin-list`);
+        const url = new URL(`${backendBase}/assets/admin-list`);
         if (search.trim()) url.searchParams.set("q", search.trim());
         const res = await fetch(url.toString(), {
           headers: {
+            "ngrok-skip-browser-warning": "true",
             ...(userEmail ? { "x-user-email": userEmail } : {}),
             ...(userLevel ? { "x-user-level": userLevel } : {}),
             ...(userDistrict ? { "x-user-district": userDistrict } : {}),
@@ -78,7 +85,7 @@ export default function AssetListPage() {
       }
     };
     load();
-  }, [base, search, refreshKey, userEmail, userLevel, userDistrict, userBlock]);
+  }, [backendBase, search, refreshKey, userEmail, userLevel, userDistrict, userBlock]);
 
   const startForward = (asset: SimpleAsset) => {
     if (userLevel === "block") return;
@@ -89,14 +96,14 @@ export default function AssetListPage() {
   };
 
   const confirmForward = async (assetId: string) => {
-    if (!base) return;
+    if (!backendBase) return;
     try {
       const payload: any = {};
       if (userLevel !== "block") {
         payload.district = selectedDistrict || userDistrict;
         payload.block = selectedBlock || userBlock;
       }
-      const res = await fetch(`${base}/api/assets/${encodeURIComponent(assetId)}/forward`, {
+      const res = await fetch(`${backendBase}/assets/${encodeURIComponent(assetId)}/forward`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
