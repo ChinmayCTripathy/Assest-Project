@@ -18,9 +18,11 @@ export default function AuditLogPage() {
     const load = async () => {
       try {
         setLoading(true);
-        const url = new URL(`${base}/api/audit/log`);
+        const url = new URL(`${base}/audit/log`);
         if (search.trim()) url.searchParams.set("q", search.trim());
-        const res = await fetch(url.toString());
+        const res = await fetch(url.toString(), {
+          headers: { "ngrok-skip-browser-warning": "true" },
+        });
         if (!res.ok) throw new Error("Failed to load audit log");
         const data = await res.json();
         setEntries(data || []);

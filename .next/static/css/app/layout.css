@@ -613,6 +613,9 @@ video {
 .block {
   display: block;
 }
+.inline-block {
+  display: inline-block;
+}
 .flex {
   display: flex;
 }
@@ -685,6 +688,9 @@ video {
 .h-full {
   height: 100%;
 }
+.h-56 {
+  height: 14rem;
+}
 .min-h-\[72px\] {
   min-height: 72px;
 }
@@ -739,6 +745,9 @@ video {
 .min-w-full {
   min-width: 100%;
 }
+.min-w-\[240px\] {
+  min-width: 240px;
+}
 .max-w-6xl {
   max-width: 72rem;
 }
@@ -750,6 +759,9 @@ video {
 }
 .max-w-xl {
   max-width: 36rem;
+}
+.max-w-lg {
+  max-width: 32rem;
 }
 .flex-1 {
   flex: 1 1 0%;
@@ -781,6 +793,9 @@ video {
 }
 .cursor-not-allowed {
   cursor: not-allowed;
+}
+.cursor-pointer {
+  cursor: pointer;
 }
 .list-disc {
   list-style-type: disc;
@@ -1135,6 +1150,12 @@ video {
 }
 .bg-white\/95 {
   background-color: rgb(255 255 255 / 0.95);
+}
+.bg-\[\#00133c\]\/90 {
+  background-color: rgb(0 19 60 / 0.9);
+}
+.bg-black\/40 {
+  background-color: rgb(0 0 0 / 0.4);
 }
 .bg-gradient-to-br {
   background-image: linear-gradient(to bottom right, var(--tw-gradient-stops));
@@ -1560,6 +1581,11 @@ button:hover,
   color: rgb(203 213 225 / var(--tw-text-opacity, 1));
 }
 
+.hover\:-translate-y-0\.5:hover {
+  --tw-translate-y: -0.125rem;
+  transform: translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y));
+}
+
 .hover\:border-brand-500:hover {
   --tw-border-opacity: 1;
   border-color: rgb(46 112 246 / var(--tw-border-opacity, 1));
@@ -1685,6 +1711,10 @@ button:hover,
 }
 
 @media (min-width: 768px) {
+
+  .md\:col-span-2 {
+    grid-column: span 2 / span 2;
+  }
 
   .md\:flex {
     display: flex;

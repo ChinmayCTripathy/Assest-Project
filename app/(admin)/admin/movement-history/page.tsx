@@ -60,14 +60,19 @@ export default function MovementHistoryPage() {
       block: sessionStorage.getItem("userBlock") || "",
     };
   });
-  const base = process.env.NEXT_PUBLIC_BACKEND_URL || "";
+  const normalizeBase = () => {
+    const raw = process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:4000/api";
+    return raw.replace(/\/+$/g, "");
+  };
+  const backendBase = normalizeBase();
 
   useEffect(() => {
     const load = async () => {
       try {
         setLoading(true);
-        const res = await fetch(`${base}/api/assets/movements/all`, {
+        const res = await fetch(`${backendBase}/assets/movements/all`, {
           headers: {
+            "ngrok-skip-browser-warning": "true",
             ...(userMeta.email ? { "x-user-email": userMeta.email } : {}),
             ...(userMeta.level ? { "x-user-level": userMeta.level } : {}),
             ...(userMeta.district ? { "x-user-district": userMeta.district } : {}),
@@ -90,7 +95,7 @@ export default function MovementHistoryPage() {
       }
     };
     load();
-  }, [base, assetIdParam, userMeta.email, userMeta.level, userMeta.district, userMeta.block]);
+  }, [backendBase, assetIdParam, userMeta.email, userMeta.level, userMeta.district, userMeta.block]);
 
   const filteredBundles = useMemo(() => {
     if (!search.trim()) return bundles;

@@ -1,3 +1,10 @@
 {
-  "/(admin)/admin/asset-list/page": "app/(admin)/admin/asset-list/page.js"
+  "/(admin)/admin/dashboard/page": "app/(admin)/admin/dashboard/page.js",
+  "/(admin)/admin/inventory/expiry-alerts/page": "app/(admin)/admin/inventory/expiry-alerts/page.js",
+  "/(admin)/admin/ai-analytics/expiry-prediction/page": "app/(admin)/admin/ai-analytics/expiry-prediction/page.js",
+  "/(admin)/admin/ai-analytics/maintenance-prediction/page": "app/(admin)/admin/ai-analytics/maintenance-prediction/page.js",
+  "/(admin)/admin/maintenance/amc-list/page": "app/(admin)/admin/maintenance/amc-list/page.js",
+  "/(admin)/admin/asset-list/page": "app/(admin)/admin/asset-list/page.js",
+  "/(admin)/admin/inventory/stock-dashboard/page": "app/(admin)/admin/inventory/stock-dashboard/page.js",
+  "/(admin)/admin/ai-analytics/insights/page": "app/(admin)/admin/ai-analytics/insights/page.js"
 }

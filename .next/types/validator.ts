@@ -254,6 +254,15 @@ type RouteHandlerConfig<Route extends AppRouteHandlerRoutes = AppRouteHandlerRou
   type __Unused = __Check
 }
 
+// Validate ../../app/(admin)/admin/maintenance/schedule-service/page.tsx
+{
+  type __IsExpected<Specific extends AppPageConfig<"/admin/maintenance/schedule-service">> = Specific
+  const handler = {} as typeof import("../../app/(admin)/admin/maintenance/schedule-service/page.js")
+  type __Check = __IsExpected<typeof handler>
+  // @ts-ignore
+  type __Unused = __Check
+}
+
 // Validate ../../app/(admin)/admin/maintenance/warranty-alerts/page.tsx
 {
   type __IsExpected<Specific extends AppPageConfig<"/admin/maintenance/warranty-alerts">> = Specific
