@@ -1,12 +1,57 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Card } from "@/app/components/Card";
 import PageHeader from "@/app/components/PageHeader";
-import { profile } from "@/lib/mockData/users";
+
+type Profile = {
+  name: string;
+  initials: string;
+  email: string;
+  phone: string;
+  department: string;
+  employeeId: string;
+  role: string;
+};
 
 export default function ProfileSettingsPage() {
+  const base = process.env.NEXT_PUBLIC_BACKEND_URL || "";
   const [tab, setTab] = useState<"profile" | "security">("profile");
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [form, setForm] = useState<Profile | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    const load = async () => {
+      try {
+        const res = await fetch(`${base}/users/profile`, { headers: { "ngrok-skip-browser-warning": "true" } });
+        const data = await res.json();
+        setProfile(data);
+        setForm(data);
+      } catch (err) {
+        console.error(err);
+      }
+    };
+    if (base) load();
+  }, [base]);
+
+  const save = async () => {
+    if (!form) return;
+    setMessage(null);
+    try {
+      const res = await fetch(`${base}/users/profile`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", "ngrok-skip-browser-warning": "true" },
+        body: JSON.stringify(form),
+      });
+      const data = await res.json();
+      setProfile(data.profile);
+      setForm(data.profile);
+      setMessage("Profile updated.");
+    } catch (err) {
+      setMessage("Failed to update profile.");
+    }
+  };
 
   return (
     <div className="space-y-4">
@@ -25,18 +70,18 @@ export default function ProfileSettingsPage() {
           Security
         </button>
       </div>
-      {tab === "profile" && (
+      {tab === "profile" && form && (
         <div className="grid gap-4 lg:grid-cols-3">
           <Card className="p-4">
             <div className="flex flex-col items-center gap-3">
-              <div className="flex h-20 w-20 items-center justify-center rounded-full bg-slate-900 text-2xl font-semibold text-white">{profile.initials}</div>
-              <p className="text-lg font-semibold text-slate-900">{profile.name}</p>
-              <p className="text-sm text-slate-600">{profile.role}</p>
+              <div className="flex h-20 w-20 items-center justify-center rounded-full bg-slate-900 text-2xl font-semibold text-white">{form.initials}</div>
+              <p className="text-lg font-semibold text-slate-900">{form.name}</p>
+              <p className="text-sm text-slate-600">{form.role}</p>
               <div className="space-y-1 text-sm text-slate-600">
-                <p>{profile.email}</p>
-                <p>{profile.phone}</p>
-                <p>{profile.department}</p>
-                <p>{profile.employeeId}</p>
+                <p>{form.email}</p>
+                <p>{form.phone}</p>
+                <p>{form.department}</p>
+                <p>{form.employeeId}</p>
               </div>
             </div>
           </Card>
@@ -44,20 +89,32 @@ export default function ProfileSettingsPage() {
             <h3 className="text-lg font-semibold text-slate-900">Personal Information</h3>
             <div className="mt-3 grid gap-3 md:grid-cols-2">
               {[
-                { label: "Full Name", value: profile.name },
-                { label: "Employee ID", value: profile.employeeId },
-                { label: "Email Address", value: profile.email },
-                { label: "Phone Number", value: profile.phone },
-                { label: "Department", value: profile.department },
-                { label: "Role", value: profile.role },
+                { label: "Full Name", key: "name" },
+                { label: "Employee ID", key: "employeeId" },
+                { label: "Email Address", key: "email" },
+                { label: "Phone Number", key: "phone" },
+                { label: "Department", key: "department" },
+                { label: "Role", key: "role" },
               ].map((field) => (
-                <div key={field.label}>
+                <div key={field.key}>
                   <label className="text-sm font-semibold text-slate-800">{field.label}</label>
-                  <input className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" defaultValue={field.value} />
+                  <input
+                    className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                    value={(form as any)[field.key] || ""}
+                    onChange={(e) =>
+                      setForm((prev) => {
+                        if (!prev) return prev;
+                        return { ...prev, [field.key]: e.target.value };
+                      })
+                    }
+                  />
                 </div>
               ))}
             </div>
-            <button className="mt-4 rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white">Save Changes</button>
+            <button onClick={save} className="mt-4 rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white">
+              Save Changes
+            </button>
+            {message && <p className="mt-2 text-sm text-slate-600">{message}</p>}
           </Card>
         </div>
       )}
@@ -66,11 +123,7 @@ export default function ProfileSettingsPage() {
           <Card className="p-4 lg:col-span-2">
             <h3 className="text-lg font-semibold text-slate-900">Change Password</h3>
             <div className="mt-3 space-y-3">
-              {[
-                "Current Password",
-                "New Password",
-                "Confirm New Password",
-              ].map((label) => (
+              {["Current Password", "New Password", "Confirm New Password"].map((label) => (
                 <div key={label}>
                   <label className="text-sm font-semibold text-slate-800">{label}</label>
                   <input className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" type="password" />
@@ -90,9 +143,15 @@ export default function ProfileSettingsPage() {
           </Card>
           <Card className="p-4 bg-rose-50">
             <h3 className="text-lg font-semibold text-slate-900">Security Information</h3>
-            <p className="mt-2 text-sm text-slate-600">Last Password Change: <strong>30 days ago</strong></p>
-            <p className="text-sm text-slate-600">Last Login: <strong>2025-11-20 09:30 AM</strong></p>
-            <p className="text-sm text-slate-600">Login Location: <strong>Mumbai, India</strong></p>
+            <p className="mt-2 text-sm text-slate-600">
+              Last Password Change: <strong>30 days ago</strong>
+            </p>
+            <p className="text-sm text-slate-600">
+              Last Login: <strong>2025-11-20 09:30 AM</strong>
+            </p>
+            <p className="text-sm text-slate-600">
+              Login Location: <strong>Mumbai, India</strong>
+            </p>
           </Card>
         </div>
       )}

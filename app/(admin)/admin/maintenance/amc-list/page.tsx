@@ -41,10 +41,10 @@ export default function AmcListPage() {
   }, [base]);
 
   const summary = [
-    { label: "Total AMCs", value: 4 },
-    { label: "Active Contracts", value: 2 },
-    { label: "Expiring Soon", value: 1 },
-    { label: "Expired", value: 1 },
+    { label: "Total AMCs", value: amcList.length },
+    { label: "Active Contracts", value: amcList.filter((a) => a.status.includes("active")).length },
+    { label: "Expiring Soon", value: amcList.filter((a) => a.status.includes("expiring")).length },
+    { label: "Expired", value: amcList.filter((a) => a.status.includes("expired")).length },
   ];
   return (
     <div className="space-y-4">

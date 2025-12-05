@@ -16,6 +16,7 @@ export const navGroups: NavGroup[] = [
       { label: "Asset List", href: "/admin/asset-list" },
       { label: "Scan Asset", href: "/admin/scan-asset" },
       { label: "Movement History", href: "/admin/movement-history" },
+      { label: "Challan History", href: "/admin/challans" },
     ],
   },
   {
@@ -29,6 +30,7 @@ export const navGroups: NavGroup[] = [
       { label: "Low Stock Alerts", href: "/admin/inventory/low-stock-alerts" },
       { label: "Expiry Alerts", href: "/admin/inventory/expiry-alerts" },
       { label: "Overstock Alerts", href: "/admin/inventory/overstock-alerts" },
+      { label: "Purchase Orders", href: "/admin/purchase-orders" },
     ],
   },
   {

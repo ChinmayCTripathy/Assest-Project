@@ -6,14 +6,63 @@ import PageHeader from "@/app/components/PageHeader";
 import { stockOutDefaultItem, stockOutGuidelines } from "@/lib/mockData/inventory";
 
 export default function StockOutPage() {
+  const base = process.env.NEXT_PUBLIC_BACKEND_URL || "";
   const [items, setItems] = useState([{ ...stockOutDefaultItem }]);
   const [errorIdx, setErrorIdx] = useState<number | null>(null);
+  const [issueInfo, setIssueInfo] = useState({ issueDate: "", issuedTo: "", requestedBy: "", requestNumber: "" });
+  const [message, setMessage] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
   const addItem = () => setItems((prev) => [...prev, { ...stockOutDefaultItem }]);
 
-  const validate = () => {
+  const fetchDetails = async (name: string, idx: number) => {
+    if (!name) return;
+    try {
+      const res = await fetch(`${base}/inventory/item?name=${encodeURIComponent(name)}`, {
+        headers: { "ngrok-skip-browser-warning": "true" },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setItems((prev) => {
+          const next = [...prev];
+          next[idx].available = data.quantity ?? next[idx].available;
+          next[idx].unit = data.unit || next[idx].unit;
+          return next;
+        });
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const validate = async () => {
     const invalid = items.findIndex((i) => i.quantity > i.available);
-    setErrorIdx(invalid >= 0 ? invalid : null);
+    if (invalid >= 0) {
+      setErrorIdx(invalid);
+      return;
+    }
+    setErrorIdx(null);
+    setSaving(true);
+    setMessage(null);
+    try {
+      await fetch(`${base}/inventory/stock-out`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "ngrok-skip-browser-warning": "true",
+        },
+        body: JSON.stringify({
+          ...issueInfo,
+          items,
+        }),
+      });
+      setMessage("Stock out recorded successfully.");
+      setItems([{ ...stockOutDefaultItem }]);
+    } catch (err) {
+      setMessage("Failed to record stock out");
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -24,14 +73,19 @@ export default function StockOutPage() {
           <h3 className="text-lg font-semibold text-slate-900">Issue Information</h3>
           <div className="mt-3 grid gap-3 md:grid-cols-2">
             {[
-              "Issue Date *",
-              "Issued To (Department) *",
-              "Requested By *",
-              "Request Number",
-            ].map((label) => (
-              <div key={label}>
-                <label className="text-sm font-semibold text-slate-800">{label}</label>
-                <input className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" placeholder={label.includes("Date") ? "mm/dd/yyyy" : ""} />
+              { label: "Issue Date *", key: "issueDate", placeholder: "mm/dd/yyyy" },
+              { label: "Issued To (Department) *", key: "issuedTo", placeholder: "" },
+              { label: "Requested By *", key: "requestedBy", placeholder: "" },
+              { label: "Request Number", key: "requestNumber", placeholder: "" },
+            ].map((field) => (
+              <div key={field.key}>
+                <label className="text-sm font-semibold text-slate-800">{field.label}</label>
+                <input
+                  className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                  placeholder={field.placeholder}
+                  value={(issueInfo as any)[field.key]}
+                  onChange={(e) => setIssueInfo((prev) => ({ ...prev, [field.key]: e.target.value }))}
+                />
               </div>
             ))}
           </div>
@@ -46,7 +100,19 @@ export default function StockOutPage() {
               <div key={idx} className={`rounded-xl border ${errorIdx === idx ? "border-rose-300 bg-rose-50" : "border-slate-200 bg-slate-50"} p-3`}>
                 <p className="text-sm font-semibold text-slate-700">Item {idx + 1}</p>
                 <div className="mt-2 grid gap-2 md:grid-cols-2">
-                  <input className="rounded-lg border border-slate-200 px-3 py-2 text-sm" placeholder="Item Name *" />
+                  <input
+                    className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                    placeholder="Item Name *"
+                    value={item.name}
+                    onBlur={() => fetchDetails(item.name, idx)}
+                    onChange={(e) =>
+                      setItems((prev) => {
+                        const next = [...prev];
+                        next[idx].name = e.target.value;
+                        return next;
+                      })
+                    }
+                  />
                   <div className="flex gap-2">
                     <div className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm bg-slate-100">Available: {item.available}</div>
                     <input
@@ -62,7 +128,18 @@ export default function StockOutPage() {
                       }
                     />
                   </div>
-                  <input className="rounded-lg border border-slate-200 px-3 py-2 text-sm" placeholder="Batch Number" />
+                  <input
+                    className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                    placeholder="Batch Number"
+                    value={(item as any).batchNumber || ""}
+                    onChange={(e) =>
+                      setItems((prev) => {
+                        const next = [...prev];
+                        (next[idx] as any).batchNumber = e.target.value;
+                        return next;
+                      })
+                    }
+                  />
                   <textarea className="rounded-lg border border-slate-200 px-3 py-2 text-sm" rows={2} placeholder="Remarks" />
                 </div>
                 {errorIdx === idx && <p className="mt-2 text-xs text-rose-600">Issue quantity cannot exceed available quantity.</p>}
@@ -74,8 +151,15 @@ export default function StockOutPage() {
           <Card className="p-4">
             <h3 className="text-lg font-semibold text-slate-900">Form Actions</h3>
             <div className="mt-3 space-y-2">
-              <button onClick={validate} className="w-full rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white">Record Stock Out</button>
+              <button
+                onClick={validate}
+                disabled={saving}
+                className="w-full rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+              >
+                {saving ? "Saving..." : "Record Stock Out"}
+              </button>
               <button className="w-full rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700">Cancel</button>
+              {message && <p className="text-xs text-slate-600">{message}</p>}
             </div>
           </Card>
           <Card className="p-4">

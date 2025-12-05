@@ -1,7 +1,9 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import { Card } from "@/app/components/Card";
 import { Badge } from "@/app/components/Badge";
 import PageHeader from "@/app/components/PageHeader";
-import { expiryCards, expiringItems } from "@/lib/mockData/inventory";
 import { Download } from "lucide-react";
 
 const toneClasses: Record<string, string> = {
@@ -12,11 +14,29 @@ const toneClasses: Record<string, string> = {
 };
 
 export default function ExpiryAlertsPage() {
+  const base = process.env.NEXT_PUBLIC_BACKEND_URL || "";
+  const [cards, setCards] = useState<any[]>([]);
+  const [items, setItems] = useState<any[]>([]);
+
+  useEffect(() => {
+    const load = async () => {
+      try {
+        const res = await fetch(`${base}/inventory/expiry-alerts`, { headers: { "ngrok-skip-browser-warning": "true" } });
+        const data = await res.json();
+        setCards(data.cards || []);
+        setItems(data.items || []);
+      } catch (err) {
+        console.error(err);
+      }
+    };
+    if (base) load();
+  }, [base]);
+
   return (
     <div className="space-y-4">
       <PageHeader title="Expiry Alerts" subtitle="Items nearing expiry date" backHref="/admin/inventory/stock-dashboard" />
       <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
-        {expiryCards.map((card) => {
+        {cards.map((card) => {
           const key = card.label.toLowerCase().includes("critical")
             ? "critical"
             : card.label.toLowerCase().includes("high")
@@ -36,7 +56,7 @@ export default function ExpiryAlertsPage() {
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2 text-sm font-semibold text-slate-800">
             <span className="text-amber-600">⚠️</span>
-            <h3 className="text-lg font-semibold text-slate-900">Expiring Items ({expiringItems.length})</h3>
+            <h3 className="text-lg font-semibold text-slate-900">Expiring Items ({items.length})</h3>
           </div>
           <button className="flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700">
             <Download className="h-4 w-4" />
@@ -57,7 +77,7 @@ export default function ExpiryAlertsPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {expiringItems.map((item) => (
+              {items.map((item) => (
                 <tr key={item.name} className="text-slate-800">
                   <td className="px-4 py-3 font-semibold">{item.name}</td>
                   <td className="px-4 py-3">{item.qty}</td>
