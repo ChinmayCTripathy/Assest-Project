@@ -11,50 +11,40 @@
       "static/chunks/main-app.js",
       "static/chunks/app/(admin)/layout.js"
     ],
-    "/(admin)/admin/dashboard/page": [
+    "/(admin)/admin/maintenance/breakdown-prediction/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/chunks/app/(admin)/admin/dashboard/page.js"
+      "static/chunks/app/(admin)/admin/maintenance/breakdown-prediction/page.js"
     ],
     "/login/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
       "static/chunks/app/login/page.js"
     ],
-    "/(admin)/admin/ai-analytics/demand-forecast/page": [
+    "/(admin)/admin/dashboard/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/chunks/app/(admin)/admin/ai-analytics/demand-forecast/page.js"
-    ],
-    "/(admin)/admin/ai-analytics/maintenance-prediction/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/(admin)/admin/ai-analytics/maintenance-prediction/page.js"
-    ],
-    "/(admin)/admin/ai-analytics/fraud-detection/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/(admin)/admin/ai-analytics/fraud-detection/page.js"
-    ],
-    "/(admin)/admin/maintenance/amc-list/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/(admin)/admin/maintenance/amc-list/page.js"
-    ],
-    "/(admin)/admin/audit-reports/audit-log/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/(admin)/admin/audit-reports/audit-log/page.js"
-    ],
-    "/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/page.js"
+      "static/chunks/app/(admin)/admin/dashboard/page.js"
     ],
     "/(admin)/admin/asset-list/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
       "static/chunks/app/(admin)/admin/asset-list/page.js"
+    ],
+    "/(admin)/admin/inventory/stock-dashboard/page": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/(admin)/admin/inventory/stock-dashboard/page.js"
+    ],
+    "/(admin)/admin/scan-asset/page": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/(admin)/admin/scan-asset/page.js"
+    ],
+    "/(admin)/admin/inventory/warehouse-inventory/page": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/(admin)/admin/inventory/warehouse-inventory/page.js"
     ],
     "/(admin)/admin/inventory/stock-in/page": [
       "static/chunks/webpack.js",
@@ -66,45 +56,40 @@
       "static/chunks/main-app.js",
       "static/chunks/app/(admin)/admin/inventory/stock-out/page.js"
     ],
-    "/(admin)/admin/inventory/stock-dashboard/page": [
+    "/(admin)/admin/ai-analytics/expiry-prediction/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/chunks/app/(admin)/admin/inventory/stock-dashboard/page.js"
-    ],
-    "/(admin)/admin/inventory/warehouse-inventory/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/(admin)/admin/inventory/warehouse-inventory/page.js"
+      "static/chunks/app/(admin)/admin/ai-analytics/expiry-prediction/page.js"
     ],
     "/(admin)/admin/inventory/low-stock-alerts/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
       "static/chunks/app/(admin)/admin/inventory/low-stock-alerts/page.js"
     ],
-    "/(admin)/admin/inventory/overstock-alerts/page": [
+    "/(admin)/admin/inventory/expiry-alerts/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/chunks/app/(admin)/admin/inventory/overstock-alerts/page.js"
+      "static/chunks/app/(admin)/admin/inventory/expiry-alerts/page.js"
     ],
-    "/(admin)/admin/maintenance/breakdown-prediction/page": [
+    "/(admin)/admin/ai-analytics/insights/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/chunks/app/(admin)/admin/maintenance/breakdown-prediction/page.js"
+      "static/chunks/app/(admin)/admin/ai-analytics/insights/page.js"
     ],
-    "/(admin)/admin/maintenance/warranty-alerts/page": [
+    "/(admin)/admin/audit-reports/audit-log/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/chunks/app/(admin)/admin/maintenance/warranty-alerts/page.js"
+      "static/chunks/app/(admin)/admin/audit-reports/audit-log/page.js"
     ],
-    "/(admin)/admin/purchase-orders/page": [
+    "/(admin)/admin/movement-history/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/chunks/app/(admin)/admin/purchase-orders/page.js"
+      "static/chunks/app/(admin)/admin/movement-history/page.js"
     ],
-    "/(admin)/admin/settings/profile-settings/page": [
+    "/(admin)/admin/challans/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/chunks/app/(admin)/admin/settings/profile-settings/page.js"
+      "static/chunks/app/(admin)/admin/challans/page.js"
     ]
   }
 }

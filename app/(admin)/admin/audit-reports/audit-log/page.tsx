@@ -10,6 +10,12 @@ type AuditEntry = { timestamp: string; user: string; action: string; details: st
 export default function AuditLogPage() {
   const [entries, setEntries] = useState<AuditEntry[]>([]);
   const [search, setSearch] = useState("");
+  const [user, setUser] = useState("");
+  const [action, setAction] = useState("");
+  const [ip, setIp] = useState("");
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
+  const [showFilters, setShowFilters] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const base = process.env.NEXT_PUBLIC_BACKEND_URL || "";
@@ -18,11 +24,7 @@ export default function AuditLogPage() {
     const load = async () => {
       try {
         setLoading(true);
-        const url = new URL(`${base}/audit/log`);
-        if (search.trim()) url.searchParams.set("q", search.trim());
-        const res = await fetch(url.toString(), {
-          headers: { "ngrok-skip-browser-warning": "true" },
-        });
+        const res = await fetch(`${base}/audit/log`, { headers: { "ngrok-skip-browser-warning": "true" } });
         if (!res.ok) throw new Error("Failed to load audit log");
         const data = await res.json();
         setEntries(data || []);
@@ -33,25 +35,88 @@ export default function AuditLogPage() {
       }
     };
     load();
-  }, [base, search]);
+  }, [base]);
 
-  const filtered = useMemo(() => entries, [entries]);
+  const filtered = useMemo(() => {
+    const q = search.toLowerCase();
+    return entries.filter((entry) => {
+      const matchesSearch =
+        !q ||
+        entry.user.toLowerCase().includes(q) ||
+        entry.action.toLowerCase().includes(q) ||
+        entry.details.toLowerCase().includes(q) ||
+        entry.timestamp.toLowerCase().includes(q) ||
+        entry.ip.toLowerCase().includes(q);
+
+      const matchesUser = user ? entry.user.toLowerCase().includes(user.toLowerCase()) : true;
+      const matchesAction = action ? entry.action.toLowerCase().includes(action.toLowerCase()) : true;
+      const matchesIp = ip ? entry.ip.toLowerCase().includes(ip.toLowerCase()) : true;
+
+      const dateVal = new Date(entry.timestamp).getTime();
+      const afterFrom = fromDate ? dateVal >= new Date(fromDate).getTime() : true;
+      const beforeTo = toDate ? dateVal <= new Date(toDate).getTime() : true;
+
+      return matchesSearch && matchesUser && matchesAction && matchesIp && afterFrom && beforeTo;
+    });
+  }, [entries, search, user, action, ip, fromDate, toDate]);
 
   return (
     <div className="space-y-4">
       <PageHeader title="Audit Log" subtitle="Complete activity log for compliance and tracking" backHref="/admin/audit-reports/generate-report" />
-      <Card className="p-4">
-        <div className="flex items-center justify-between gap-2">
-          <input
-            className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
-            placeholder="Search logs..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          <button className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+      <Card className="p-4 space-y-3">
+        <div className="flex flex-col gap-2 md:flex-row md:items-center md:gap-3">
+          <div className="flex flex-1 items-center gap-2">
+            <input
+              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+              placeholder="Search user, action, asset, time..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+          <button
+            onClick={() => setShowFilters((v) => !v)}
+            className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+          >
             <Filter className="h-4 w-4" /> Filters
           </button>
         </div>
+        {showFilters && (
+          <div className="grid gap-2 md:grid-cols-2">
+            <input
+              className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
+              placeholder="User"
+              value={user}
+              onChange={(e) => setUser(e.target.value)}
+            />
+            <input
+              className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
+              placeholder="Action"
+              value={action}
+              onChange={(e) => setAction(e.target.value)}
+            />
+            <input
+              className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
+              placeholder="IP address"
+              value={ip}
+              onChange={(e) => setIp(e.target.value)}
+            />
+            <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-2">
+              <input
+                type="date"
+                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                value={fromDate}
+                onChange={(e) => setFromDate(e.target.value)}
+              />
+              <span className="text-center text-xs font-semibold text-slate-500 sm:w-8">to</span>
+              <input
+                type="date"
+                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                value={toDate}
+                onChange={(e) => setToDate(e.target.value)}
+              />
+            </div>
+          </div>
+        )}
       </Card>
       <Card className="p-4">
         <h3 className="text-lg font-semibold text-slate-900">Activity Log ({filtered.length} entries)</h3>
@@ -79,7 +144,7 @@ export default function AuditLogPage() {
                   </tr>
                 )}
                 {filtered.map((entry) => (
-                  <tr key={entry.timestamp} className="text-slate-800">
+                  <tr key={entry.timestamp + entry.user} className="text-slate-800">
                     <td className="px-2 py-2">{entry.timestamp}</td>
                     <td className="px-2 py-2">{entry.user}</td>
                     <td className="px-2 py-2">{entry.action}</td>

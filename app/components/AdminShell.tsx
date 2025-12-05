@@ -9,6 +9,7 @@ import { Card } from "./Card";
 export default function AdminShell({ children }: { children: React.ReactNode }) {
   const [showLogout, setShowLogout] = useState(false);
   const [navOpen, setNavOpen] = useState(true);
+  const [isMobile, setIsMobile] = useState(false);
   const [role, setRole] = useState<"admin" | "warehouse" | "auditor" | null>(() => {
     if (typeof window !== "undefined") {
       const stored = sessionStorage.getItem("userRole");
@@ -25,6 +26,14 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
     if (!storedRole) {
       router.push("/login");
     }
+    const handleResize = () => {
+      const mobile = window.innerWidth < 768;
+      setIsMobile(mobile);
+      setNavOpen(!mobile);
+    };
+    handleResize();
+    window.addEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
   }, [router]);
 
   const handleLogout = () => {
@@ -34,16 +43,18 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
 
   return (
     <div className="relative min-h-screen bg-slate-50 text-slate-900 px-3 md:px-6">
-      <SidebarAdmin open={navOpen} onLogout={() => setShowLogout(true)} role={role || "admin"} />
+      <SidebarAdmin open={navOpen || !isMobile} onLogout={() => setShowLogout(true)} role={role || "admin"} />
       <div className="flex min-h-screen flex-col">
-        <TopbarAdmin navOpen={navOpen} onToggleNav={() => setNavOpen((v) => !v)} />
-        <main className={`flex-1 overflow-y-auto px-6 pb-10 pt-24 transition-all duration-200 md:px-12 ${
-          navOpen ? "md:pl-[18.5rem]" : "md:pl-4"
-        }`}>
+        <TopbarAdmin navOpen={navOpen} onToggleNav={() => isMobile && setNavOpen((v) => !v)} isMobile={isMobile} />
+        <main
+          className={`flex-1 overflow-y-auto px-4 pb-10 pt-24 transition-all duration-200 sm:px-6 md:px-10 ${
+            !isMobile ? "md:pl-[18.5rem]" : navOpen ? "pl-0" : ""
+          }`}
+        >
           {children}
         </main>
       </div>
-      {navOpen && <div className="fixed inset-0 z-20 bg-slate-900/40 backdrop-blur-sm md:hidden" onClick={() => setNavOpen(false)} />}
+      {isMobile && navOpen && <div className="fixed inset-0 z-20 bg-slate-900/40 backdrop-blur-sm md:hidden" onClick={() => setNavOpen(false)} />}
       {showLogout && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50">
           <Card className="w-full max-w-md p-6">
