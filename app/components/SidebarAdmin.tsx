@@ -79,7 +79,7 @@ export default function SidebarAdmin({ open = true, onLogout, role = "admin" }: 
   return (
     <aside
       className={`fixed left-0 top-[72px] z-30 flex h-[calc(100vh-72px)] w-64 flex-col bg-[#00133c] px-3 py-6 shadow-xl transition-transform duration-200 ${
-        open ? "translate-x-0" : "-translate-x-full"
+        open ? "translate-x-0" : "-translate-x-full md:translate-x-0"
       }`}
     >
       <nav

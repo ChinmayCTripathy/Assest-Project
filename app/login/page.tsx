@@ -66,15 +66,17 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-white px-4 py-10">
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-8 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex-1 text-center lg:text-left">
-          <h1 className="text-3xl font-bold text-indigo-600">AI-AMS</h1>
-          <p className="text-sm font-semibold text-slate-700">OSMCL (Odisha State Medical Corporation Limited)</p>
-          <p className="mt-2 text-base text-slate-600">AI-Enabled Asset Management System</p>
-          <div className="mt-8 grid gap-6 sm:grid-cols-2">
-            <div className="sm:col-span-2 flex flex-col items-center">
-              <div className="h-28 w-28 overflow-hidden rounded-full border-4 border-orange-100 shadow-sm">
+    <div className="min-h-screen bg-white px-4 py-10 sm:px-6 lg:px-10">
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-10 lg:flex-row lg:items-start lg:justify-between">
+        <div className="flex-1 text-center lg:text-left space-y-4">
+          <div>
+            <h1 className="text-3xl font-bold text-indigo-600 sm:text-4xl">AI-AMS</h1>
+            <p className="text-sm font-semibold text-slate-700">OSMCL (Odisha State Medical Corporation Limited)</p>
+            <p className="mt-1 text-base text-slate-600 sm:text-lg">AI-Enabled Asset Management System</p>
+          </div>
+          <div className="mt-4 grid gap-6 sm:grid-cols-2">
+            <div className="flex flex-col items-center sm:col-span-2">
+              <div className="h-24 w-24 overflow-hidden rounded-full border-4 border-orange-100 shadow-sm sm:h-28 sm:w-28">
                 <Image src={leaders[0].src} alt={leaders[0].name} className="h-full w-full object-cover" priority />
               </div>
               <p className="mt-3 text-base font-semibold text-slate-900">{leaders[0].name}</p>
@@ -82,25 +84,25 @@ export default function LoginPage() {
             </div>
             {leaders.slice(1).map((leader) => (
               <div key={leader.name} className="flex flex-col items-center">
-                <div className="h-24 w-24 overflow-hidden rounded-full border-4 border-orange-100 shadow-sm">
+                <div className="h-20 w-20 overflow-hidden rounded-full border-4 border-orange-100 shadow-sm sm:h-24 sm:w-24">
                   <Image src={leader.src} alt={leader.name} className="h-full w-full object-cover" />
                 </div>
-                <p className="mt-2 text-sm font-semibold text-slate-900 text-center">{leader.name}</p>
-                <p className="text-xs text-slate-600 text-center">{leader.title}</p>
+                <p className="mt-2 text-sm font-semibold text-slate-900 text-center sm:text-base">{leader.name}</p>
+                <p className="text-xs text-slate-600 text-center sm:text-sm">{leader.title}</p>
               </div>
             ))}
           </div>
         </div>
 
-        <div className="flex-1">
-          <div className="w-full rounded-3xl border border-[#0b2145] bg-[#0b2145] p-8 text-white shadow-2xl">
-            <div className="flex items-center gap-3">
+        <div className="flex-1 w-full">
+          <div className="w-full rounded-3xl border border-[#0b2145] bg-[#0b2145] p-6 text-white shadow-2xl sm:p-8">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
               <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/10">
                 <BadgeCheck className="h-6 w-6 text-orange-400" />
               </div>
               <div>
                 <p className="text-xs uppercase tracking-wide text-slate-300">OSMCL</p>
-                <h2 className="text-2xl font-bold">Sign In</h2>
+                <h2 className="text-2xl font-bold sm:text-3xl">Sign In</h2>
               </div>
             </div>
             <form onSubmit={submit} className="mt-6 space-y-4">
@@ -131,7 +133,7 @@ export default function LoginPage() {
                 </div>
               </div>
               {error && <p className="text-sm text-rose-300">{error}</p>}
-              <div className="flex items-center justify-between text-sm text-slate-200">
+              <div className="flex flex-col items-start justify-between gap-2 text-sm text-slate-200 sm:flex-row sm:items-center">
                 <button type="button" className="font-semibold hover:text-white">
                   Forgot password?
                 </button>

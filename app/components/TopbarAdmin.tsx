@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Bell, Menu, Search, X } from "lucide-react";
+import { Bell, Menu, X } from "lucide-react";
 import { usePathname } from "next/navigation";
 
-export default function TopbarAdmin({ navOpen, onToggleNav }: { navOpen: boolean; onToggleNav: () => void }) {
+export default function TopbarAdmin({ navOpen, onToggleNav, isMobile = false }: { navOpen: boolean; onToggleNav: () => void; isMobile?: boolean }) {
   const pathname = usePathname();
   const [userLabel, setUserLabel] = useState("Admin User");
   const [userEmail, setUserEmail] = useState("user@osmcl.com");
@@ -32,22 +32,15 @@ export default function TopbarAdmin({ navOpen, onToggleNav }: { navOpen: boolean
         <button
           onClick={onToggleNav}
           aria-label={navOpen ? "Close navigation" : "Open navigation"}
-          className="flex h-10 w-10 aspect-square items-center justify-center rounded-md border-2 border-slate-300 bg-white text-slate-700 shadow-sm hover:border-brand-500"
+          className={`flex h-10 w-10 aspect-square items-center justify-center rounded-md border-2 border-slate-300 bg-white text-slate-700 shadow-sm hover:border-brand-500 ${
+            isMobile ? "" : "hidden md:hidden"
+          }`}
         >
           {navOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </button>
-        <div className="hidden items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-1 shadow-sm md:flex">
+        <div className="flex items-center gap-2">
           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#00133c] text-sm font-semibold text-white">OS</div>
-          <span className="text-sm font-semibold text-[#FF9933]">OSMCL</span>
-        </div>
-        <div className="relative w-full max-w-xl">
-          <Search className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
-          <input
-            type="search"
-            className="w-full rounded-full border border-slate-200 bg-slate-50 pl-10 pr-4 py-2 text-sm focus:border-brand-500 focus:outline-none"
-            placeholder="Search assets, inventory, reports..."
-            defaultValue=""
-          />
+          <span className="text-base font-semibold text-[#FF9933]">OSMCL</span>
         </div>
       </div>
       <div className="flex items-center gap-4 pl-4">
