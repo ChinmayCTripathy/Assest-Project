@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { BadgeCheck, Lock, Mail } from "lucide-react";
+import { BadgeCheck, Eye, EyeOff, Lock, Mail } from "lucide-react";
 import Image from "next/image";
 
 import CmImg from "./cm.png";
@@ -16,6 +16,7 @@ export default function LoginPage() {
   const [email, setEmail] = useState("user@osmcl.com");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [showPwd, setShowPwd] = useState(false);
 
   const leaders = [
     { src: CmImg, name: "Shri Mohan Charan Majhi", title: "Hon'ble Chief Minister" },
@@ -43,9 +44,7 @@ export default function LoginPage() {
 
     const match = variants.find((v) => lower.endsWith(v.suffix));
     if (!match) {
-      setError(
-        "Access requires an email ending with .admin/.warehouse/.auditor.(state|district|block)@osmcl.com"
-      );
+      setError("Use an email ending with .admin/.warehouse/.auditor.(state|district|block)@osmcl.com");
       return;
     }
 
@@ -66,74 +65,71 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-white px-4 py-10 sm:px-6 lg:px-10">
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-10 lg:flex-row lg:items-start lg:justify-between">
-        <div className="flex-1 text-center lg:text-left space-y-4">
-          <div>
-            <h1 className="text-3xl font-bold text-indigo-600 sm:text-4xl">AI-AMS</h1>
-            <p className="text-sm font-semibold text-slate-700">OSMCL (Odisha State Medical Corporation Limited)</p>
-            <p className="mt-1 text-base text-slate-600 sm:text-lg">AI-Enabled Asset Management System</p>
+    <div className="min-h-screen bg-white px-4 py-10 lg:flex lg:items-center lg:px-14">
+      <div className="mx-auto flex w-full max-w-7xl flex-col items-center gap-16 lg:flex-row lg:items-center lg:justify-between lg:gap-32">
+        <div className="flex flex-col items-center gap-10 lg:basis-7/12">
+          <LeaderCard leader={leaders[0]} large />
+          <div className="grid grid-cols-2 gap-x-28 gap-y-18">
+            <LeaderCard leader={leaders[1]} />
+            <LeaderCard leader={leaders[2]} />
+            <LeaderCard leader={leaders[3]} />
+            <LeaderCard leader={leaders[4]} />
           </div>
-          <div className="mt-4 grid gap-6 sm:grid-cols-2">
-            <div className="flex flex-col items-center sm:col-span-2">
-              <div className="h-24 w-24 overflow-hidden rounded-full border-4 border-orange-100 shadow-sm sm:h-28 sm:w-28">
-                <Image src={leaders[0].src} alt={leaders[0].name} className="h-full w-full object-cover" priority />
-              </div>
-              <p className="mt-3 text-base font-semibold text-slate-900">{leaders[0].name}</p>
-              <p className="text-sm text-slate-600">{leaders[0].title}</p>
-            </div>
-            {leaders.slice(1).map((leader) => (
-              <div key={leader.name} className="flex flex-col items-center">
-                <div className="h-20 w-20 overflow-hidden rounded-full border-4 border-orange-100 shadow-sm sm:h-24 sm:w-24">
-                  <Image src={leader.src} alt={leader.name} className="h-full w-full object-cover" />
-                </div>
-                <p className="mt-2 text-sm font-semibold text-slate-900 text-center sm:text-base">{leader.name}</p>
-                <p className="text-xs text-slate-600 text-center sm:text-sm">{leader.title}</p>
-              </div>
-            ))}
+          <div className="pt-2 text-center">
+            <h1 className="text-3xl font-bold text-indigo-600">AI-AMS</h1>
+            <p className="text-sm font-semibold text-slate-700">OSMCL (Odisha State Medical Corporation Limited)</p>
+            <p className="mt-1 text-base text-slate-600">AI-Enabled Asset Management System</p>
           </div>
         </div>
 
-        <div className="flex-1 w-full">
-          <div className="w-full rounded-3xl border border-[#0b2145] bg-[#0b2145] p-6 text-white shadow-2xl sm:p-8">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/10">
-                <BadgeCheck className="h-6 w-6 text-orange-400" />
+        <div className="flex w-full justify-center lg:basis-5/12">
+          <div className="w-full max-w-[23rem] min-h-[23rem] rounded-3xl border border-[#0b2145] bg-[#0b2145] p-6 text-white shadow-2xl sm:p-11">
+            <div className="flex items-center gap-3">
+              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white/10">
+                <BadgeCheck className="h-8 w-8 text-orange-400" />
               </div>
               <div>
-                <p className="text-xs uppercase tracking-wide text-slate-300">OSMCL</p>
-                <h2 className="text-2xl font-bold sm:text-3xl">Sign In</h2>
+                <p className="text-s uppercase tracking-wide text-slate-300">OSMCL</p>
+                <h2 className="text-3xl font-semibold">Sign In</h2>
               </div>
             </div>
-            <form onSubmit={submit} className="mt-6 space-y-4">
+            <form onSubmit={submit} className="mt-6 space-y-5">
               <div>
-                <label className="text-sm font-semibold text-slate-100">Email Address</label>
-                <div className="mt-1 flex items-center gap-2 rounded-lg border border-slate-500 bg-white/10 px-3 py-2">
-                  <Mail className="h-4 w-4 text-slate-300" />
+                <label className="text-m font-semibold text-slate-100">Email Address</label>
+                <div className="mt-1 flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-3 shadow-sm">
+                  <Mail className="h-5 w-5 text-slate-500 opacity-70" />
                   <input
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="w-full bg-transparent text-sm text-white placeholder:text-slate-300 outline-none"
-                    placeholder="user.admin@osmcl.com"
+                    className="w-full bg-transparent text-sm text-slate-900 placeholder:text-slate-400 outline-none"
+                    placeholder="user@osmcl.com"
                   />
                 </div>
               </div>
               <div>
-                <label className="text-sm font-semibold text-slate-100">Password</label>
-                <div className="mt-1 flex items-center gap-2 rounded-lg border border-slate-500 bg-white/10 px-3 py-2">
-                  <Lock className="h-4 w-4 text-slate-300" />
+                <label className="text-m font-semibold text-slate-100">Password</label>
+                <div className="mt-1 flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-3 shadow-sm">
+                  <Lock className="h-5 w-5 text-slate-500 opacity-70" />
                   <input
-                    type="password"
+                    type={showPwd ? "text" : "password"}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="w-full bg-transparent text-sm text-white placeholder:text-slate-300 outline-none"
+                    className="w-full bg-transparent text-sm text-slate-900 placeholder:text-slate-400 outline-none"
                     placeholder="Enter your password"
                   />
+                  <button
+                    type="button"
+                    onClick={() => setShowPwd((v) => !v)}
+                    className="text-slate-500 opacity-70 hover:text-slate-700"
+                    aria-label={showPwd ? "Hide password" : "Show password"}
+                  >
+                    {showPwd ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                  </button>
                 </div>
               </div>
               {error && <p className="text-sm text-rose-300">{error}</p>}
-              <div className="flex flex-col items-start justify-between gap-2 text-sm text-slate-200 sm:flex-row sm:items-center">
+              <div className="flex items-center justify-between text-sm text-slate-200">
                 <button type="button" className="font-semibold hover:text-white">
                   Forgot password?
                 </button>
@@ -141,7 +137,7 @@ export default function LoginPage() {
               </div>
               <button
                 type="submit"
-                className="mt-2 w-full rounded-lg bg-orange-500 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-orange-600"
+                className="mt-2 w-full rounded-lg bg-orange-500 px-4 py-3 text-m font-bold text-white transition hover:bg-orange-600"
               >
                 LOGIN
               </button>
@@ -149,6 +145,20 @@ export default function LoginPage() {
           </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+function LeaderCard({ leader, large = false }: { leader: any; large?: boolean }) {
+  return (
+    <div className="flex flex-col items-center">
+      <div
+        className={`overflow-hidden rounded-full border-4 border-orange-100 shadow-sm ${large ? "h-32 w-32 sm:h-36 sm:w-36" : "h-24 w-24 sm:h-28 sm:w-28"}`}
+      >
+        <Image src={leader.src} alt={leader.name} className="h-full w-full object-cover" priority={large} />
+      </div>
+      <p className="mt-2 text-sm font-semibold text-slate-900 text-center">{leader.name}</p>
+      <p className="text-xs text-slate-600 text-center">{leader.title}</p>
     </div>
   );
 }

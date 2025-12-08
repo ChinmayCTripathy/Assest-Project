@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Card } from "@/app/components/Card";
 import PageHeader from "@/app/components/PageHeader";
 import { stockInDefaultItem, stockInGuidelines } from "@/lib/mockData/inventory";
+import { DateInput } from "@/app/components/DateInput";
 
 export default function StockInPage() {
   const base = process.env.NEXT_PUBLIC_BACKEND_URL || "";
@@ -150,12 +151,22 @@ export default function StockInPage() {
             ].map((field) => (
               <div key={field.key}>
                 <label className="text-sm font-semibold text-slate-800">{field.label}</label>
-                <input
-                  className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
-                  placeholder={field.placeholder}
-                  value={(receipt as any)[field.key]}
-                  onChange={(e) => setReceipt((prev) => ({ ...prev, [field.key]: e.target.value }))}
-                />
+                {field.key === "receiptDate" ? (
+                  <div className="mt-1">
+                    <DateInput
+                      placeholder={field.placeholder}
+                      value={(receipt as any)[field.key]}
+                      onChange={(e) => setReceipt((prev) => ({ ...prev, [field.key]: e.target.value }))}
+                    />
+                  </div>
+                ) : (
+                  <input
+                    className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                    placeholder={field.placeholder}
+                    value={(receipt as any)[field.key]}
+                    onChange={(e) => setReceipt((prev) => ({ ...prev, [field.key]: e.target.value }))}
+                  />
+                )}
               </div>
             ))}
           </div>

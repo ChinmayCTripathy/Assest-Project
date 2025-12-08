@@ -10,6 +10,7 @@ export default function AssetTable() {
   const [assets, setAssets] = useState<Asset[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
+  const [showFilters, setShowFilters] = useState(false);
   const [filters, setFilters] = useState({ district: "", category: "", status: "", criticality: "" });
 
   useEffect(() => {
@@ -56,7 +57,15 @@ export default function AssetTable() {
           onChange={(e) => setSearch(e.target.value)}
           className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm md:w-80"
         />
-        <div className="flex flex-wrap gap-2">
+        <button
+          onClick={() => setShowFilters((v) => !v)}
+          className="self-start rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+        >
+          Filters
+        </button>
+      </div>
+      {showFilters && (
+        <div className="mt-2 flex flex-wrap gap-2">
           <select
             className={selectClass}
             value={filters.district}
@@ -98,7 +107,7 @@ export default function AssetTable() {
             ))}
           </select>
         </div>
-      </div>
+      )}
 
       <div className="mt-4 overflow-x-auto">
         <table className="min-w-full text-sm">

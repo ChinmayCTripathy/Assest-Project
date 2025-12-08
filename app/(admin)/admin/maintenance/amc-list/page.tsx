@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Card } from "@/app/components/Card";
 import { Badge } from "@/app/components/Badge";
 import PageHeader from "@/app/components/PageHeader";
-import { amcList } from "@/lib/mockData/maintenance";
+import { DateInput } from "@/app/components/DateInput";
 
 type ScheduleEntry = {
   id: string;
@@ -19,12 +19,28 @@ export default function AmcListPage() {
   const [schedule, setSchedule] = useState<ScheduleEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [showFilters, setShowFilters] = useState(false);
+  const [statusFilter, setStatusFilter] = useState("");
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
+  const [amcList, setAmcList] = useState<any[]>([]);
+  const [detailAsset, setDetailAsset] = useState<any | null>(null);
+  const [renewing, setRenewing] = useState(false);
+  const [renewEnd, setRenewEnd] = useState("");
+  const [renewCost, setRenewCost] = useState("");
   const base = (process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:4000/api").replace(/\/+$/g, "");
 
   useEffect(() => {
     const load = async () => {
       try {
         setLoading(true);
+        const amcRes = await fetch(`${base}/maintenance/amc`, {
+          headers: { "ngrok-skip-browser-warning": "true" },
+        });
+        if (!amcRes.ok) throw new Error("Failed to load AMCs");
+        const amcData = await amcRes.json();
+        setAmcList(amcData || []);
+
         const res = await fetch(`${base}/maintenance/schedule`, {
           headers: { "ngrok-skip-browser-warning": "true" },
         });
@@ -40,11 +56,24 @@ export default function AmcListPage() {
     load();
   }, [base]);
 
+  const filteredAmc = amcList.filter((amc) => {
+    const statusMatch = statusFilter
+      ? statusFilter === "active"
+        ? amc.status.includes("active")
+        : statusFilter === "expiring"
+        ? amc.status.includes("expiring")
+        : amc.status.includes("expired")
+      : true;
+    const startOk = fromDate ? new Date(amc.start).getTime() >= new Date(fromDate).getTime() : true;
+    const endOk = toDate ? new Date(amc.end).getTime() <= new Date(toDate).getTime() : true;
+    return statusMatch && startOk && endOk;
+  });
+
   const summary = [
-    { label: "Total AMCs", value: amcList.length },
-    { label: "Active Contracts", value: amcList.filter((a) => a.status.includes("active")).length },
-    { label: "Expiring Soon", value: amcList.filter((a) => a.status.includes("expiring")).length },
-    { label: "Expired", value: amcList.filter((a) => a.status.includes("expired")).length },
+    { label: "Total AMCs", value: filteredAmc.length },
+    { label: "Active Contracts", value: filteredAmc.filter((a) => a.status.includes("active")).length },
+    { label: "Expiring Soon", value: filteredAmc.filter((a) => a.status.includes("expiring")).length },
+    { label: "Expired", value: filteredAmc.filter((a) => a.status.includes("expired")).length },
   ];
   return (
     <div className="space-y-4">
@@ -58,7 +87,31 @@ export default function AmcListPage() {
         ))}
       </div>
       <Card className="p-4">
-        <h3 className="text-lg font-semibold text-slate-900">AMC Contracts ({amcList.length})</h3>
+        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+          <h3 className="text-lg font-semibold text-slate-900">AMC Contracts ({amcList.length})</h3>
+          <button
+            onClick={() => setShowFilters((v) => !v)}
+            className="self-start rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            Filters
+          </button>
+        </div>
+        {showFilters && (
+          <div className="mt-2 grid gap-2 rounded-xl border border-slate-100 bg-slate-50 p-3 md:grid-cols-2 lg:grid-cols-4">
+            <select
+              className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+            >
+              <option value="">All Status</option>
+              <option value="active">Active</option>
+              <option value="expiring">Expiring Soon</option>
+              <option value="expired">Expired</option>
+            </select>
+            <DateInput value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
+            <DateInput value={toDate} onChange={(e) => setToDate(e.target.value)} />
+          </div>
+        )}
         <div className="mt-3 overflow-x-auto">
           <table className="min-w-full text-sm">
             <thead>
@@ -74,7 +127,7 @@ export default function AmcListPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {amcList.map((amc) => (
+              {filteredAmc.map((amc) => (
                 <tr key={amc.asset} className="text-slate-800">
                   <td className="px-2 py-2">{amc.asset}</td>
                   <td className="px-2 py-2">{amc.vendor}</td>
@@ -82,20 +135,105 @@ export default function AmcListPage() {
                   <td className="px-2 py-2">{amc.end}</td>
                   <td className="px-2 py-2">{amc.daysLeft}</td>
                   <td className="px-2 py-2">{amc.cost}</td>
-                  <td className="px-2 py-2">
-                    <Badge label={amc.status} tone={amc.status.includes("expired") ? "critical" : amc.status.includes("expiring") ? "high" : "low"} />
-                  </td>
-                  <td className="px-2 py-2">
-                    <button className="rounded-lg border border-slate-200 px-3 py-1 text-xs font-semibold text-slate-700">
-                      {amc.status === "expired" ? "Renew" : "View Details"}
-                    </button>
-                  </td>
-                </tr>
-              ))}
+                    <td className="px-2 py-2">
+                      <Badge label={amc.status} tone={amc.status.includes("expired") ? "critical" : amc.status.includes("expiring") ? "high" : "low"} />
+                    </td>
+                    <td className="px-2 py-2">
+                      <button
+                        onClick={() => {
+                          setDetailAsset(amc);
+                          setRenewEnd("");
+                          setRenewCost("");
+                        }}
+                        className="rounded-lg border border-slate-200 px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                      >
+                        {amc.status === "expired" ? "Renew" : "View Details"}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
             </tbody>
           </table>
         </div>
       </Card>
+      {detailAsset && (
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-900/40 px-4">
+          <div className="w-full max-w-lg rounded-2xl bg-white p-5 shadow-xl">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-semibold text-slate-500">AMC Detail</p>
+                <p className="text-lg font-semibold text-slate-900">{detailAsset.asset}</p>
+              </div>
+              <button
+                onClick={() => setDetailAsset(null)}
+                className="rounded-full border border-slate-200 px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                Close
+              </button>
+            </div>
+            <div className="mt-3 space-y-2 text-sm text-slate-700">
+              <p>
+                <span className="font-semibold">Vendor:</span> {detailAsset.vendor}
+              </p>
+              <p>
+                <span className="font-semibold">Start:</span> {detailAsset.start} &nbsp; | &nbsp;
+                <span className="font-semibold">End:</span> {detailAsset.end}
+              </p>
+              <p>
+                <span className="font-semibold">Annual Cost:</span> {detailAsset.cost}
+              </p>
+              <p>
+                <span className="font-semibold">Status:</span> {detailAsset.status}
+              </p>
+              <p>
+                <span className="font-semibold">Days Left:</span> {detailAsset.daysLeft}
+              </p>
+            </div>
+            {detailAsset.status?.includes("expired") && (
+              <div className="mt-4 space-y-2 rounded-xl border border-slate-200 p-3">
+                <p className="text-sm font-semibold text-slate-800">Renew AMC</p>
+                <DateInput value={renewEnd} onChange={(e) => setRenewEnd(e.target.value)} />
+                <input
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                  placeholder="Annual Cost (optional)"
+                  value={renewCost}
+                  onChange={(e) => setRenewCost(e.target.value)}
+                />
+                <button
+                  disabled={renewing || !renewEnd}
+                  onClick={async () => {
+                    try {
+                      setRenewing(true);
+                      const res = await fetch(`${base}/maintenance/amc/${encodeURIComponent(detailAsset.asset)}/renew`, {
+                        method: "POST",
+                        headers: {
+                          "Content-Type": "application/json",
+                          "ngrok-skip-browser-warning": "true",
+                        },
+                        body: JSON.stringify({ endDate: renewEnd, cost: renewCost }),
+                      });
+                      if (!res.ok) throw new Error("Failed to renew");
+                      const data = await res.json();
+                      if (data?.amc) {
+                        setAmcList((list) => list.map((a) => (a.asset === data.amc.asset ? data.amc : a)));
+                        setDetailAsset(data.amc);
+                      }
+                    } catch (err) {
+                      console.error(err);
+                      alert("Renewal failed");
+                    } finally {
+                      setRenewing(false);
+                    }
+                  }}
+                  className="rounded-lg bg-[#00133c] px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:bg-slate-400"
+                >
+                  {renewing ? "Saving..." : "Renew"}
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       <Card className="p-4">
         <div className="flex items-center justify-between">

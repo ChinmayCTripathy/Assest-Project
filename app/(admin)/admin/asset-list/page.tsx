@@ -6,6 +6,7 @@ import { Card } from "@/app/components/Card";
 import PageHeader from "@/app/components/PageHeader";
 import { Badge } from "@/app/components/Badge";
 import { Eye, Filter, Pencil, QrCode, Trash2, Upload } from "lucide-react";
+import { DateInput } from "@/app/components/DateInput";
 
 type SimpleAsset = {
   id: string;
@@ -30,6 +31,9 @@ export default function AssetListPage() {
   const [userDistrict, setUserDistrict] = useState("");
   const [userBlock, setUserBlock] = useState("");
   const [userEmail, setUserEmail] = useState("");
+  const [showFilters, setShowFilters] = useState(false);
+  const [levelFilter, setLevelFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
 
   const [forwardingId, setForwardingId] = useState<string | null>(null);
   const [selectedDistrict, setSelectedDistrict] = useState("");
@@ -66,6 +70,8 @@ export default function AssetListPage() {
         setActionMessage(null);
         const url = new URL(`${backendBase}/assets/admin-list`);
         if (search.trim()) url.searchParams.set("q", search.trim());
+        if (levelFilter) url.searchParams.set("level", levelFilter);
+        if (statusFilter) url.searchParams.set("status", statusFilter);
         const res = await fetch(url.toString(), {
           headers: {
             "ngrok-skip-browser-warning": "true",
@@ -126,6 +132,25 @@ export default function AssetListPage() {
     }
   };
 
+  const exportCsv = async () => {
+    const headers = ["Name", "Type", "Category", "Location", "Level", "Status", "Value"];
+    const rows = assets.map((a) => [a.name, a.type, a.category, a.location, a.level || "", a.status, a.value]);
+    try {
+      const res = await fetch(`${backendBase}/export/csv`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "ngrok-skip-browser-warning": "true",
+        },
+        body: JSON.stringify({ page: "asset-list", headers, rows }),
+      });
+      if (!res.ok) throw new Error("Export failed");
+      setActionMessage("Export saved to backend data folder");
+    } catch (err: any) {
+      setError(err.message || "Export failed");
+    }
+  };
+
   return (
     <div className="space-y-4">
       <PageHeader
@@ -149,15 +174,44 @@ export default function AssetListPage() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
-            <button className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+            <button
+              onClick={() => setShowFilters((v) => !v)}
+              className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+            >
               <Filter className="h-4 w-4" />
               Filters
             </button>
-            <button className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+            <button
+              onClick={exportCsv}
+              className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+            >
               <Upload className="h-4 w-4" />
               Export
             </button>
           </div>
+          {showFilters && (
+            <div className="grid gap-2 rounded-xl border border-slate-100 bg-slate-50 p-3 md:grid-cols-2 lg:grid-cols-3">
+              <select
+                className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                value={levelFilter}
+                onChange={(e) => setLevelFilter(e.target.value)}
+              >
+                <option value="">All Levels</option>
+                <option value="state">State</option>
+                <option value="district">District</option>
+                <option value="block">Block</option>
+              </select>
+              <select
+                className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+              >
+                <option value="">All Status</option>
+                <option value="active">Active</option>
+                <option value="maintenance">Maintenance</option>
+              </select>
+            </div>
+          )}
           <div className="flex items-center justify-between">
             <p className="text-sm font-semibold text-slate-700">All Assets ({assets.length})</p>
             <Link

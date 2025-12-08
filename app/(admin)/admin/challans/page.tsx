@@ -21,6 +21,9 @@ export default function ChallanHistoryPage() {
   const [list, setList] = useState<Challan[]>([]);
   const [selected, setSelected] = useState<Challan | null>(null);
   const [loading, setLoading] = useState(false);
+  const [showFilters, setShowFilters] = useState(false);
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
 
   useEffect(() => {
     const load = async () => {
@@ -40,14 +43,33 @@ export default function ChallanHistoryPage() {
     if (base) load();
   }, [base]);
 
+  const filtered = list.filter((c) => {
+    const created = new Date(c.createdAt).getTime();
+    const afterFrom = fromDate ? created >= new Date(fromDate).getTime() : true;
+    const beforeTo = toDate ? created <= new Date(toDate).getTime() : true;
+    return afterFrom && beforeTo;
+  });
+
   return (
     <div className="space-y-4">
       <PageHeader title="Challan / Receipt History" subtitle="Receipts generated for asset movements" backHref="/admin/dashboard" />
 
       <Card className="p-4">
-        <div className="flex items-center justify-between">
-          <p className="text-sm text-slate-600">{loading ? "Loading..." : `${list.length} challans`}</p>
+        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+          <p className="text-sm text-slate-600">{loading ? "Loading..." : `${filtered.length} challans`}</p>
+          <button
+            onClick={() => setShowFilters((v) => !v)}
+            className="self-start rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            Filters
+          </button>
         </div>
+        {showFilters && (
+          <div className="mt-2 grid gap-2 rounded-xl border border-slate-100 bg-slate-50 p-3 md:grid-cols-2 lg:grid-cols-4">
+            <DateInput value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
+            <DateInput value={toDate} onChange={(e) => setToDate(e.target.value)} />
+          </div>
+        )}
         <div className="mt-3 overflow-x-auto">
           <table className="min-w-full text-sm">
             <thead className="text-left text-slate-500">
@@ -61,7 +83,7 @@ export default function ChallanHistoryPage() {
               </tr>
             </thead>
             <tbody>
-              {list.map((c) => (
+              {filtered.map((c) => (
                 <tr key={c.id} className="border-b border-slate-100">
                   <td className="py-2 pr-3 font-semibold text-slate-800">{c.id}</td>
                   <td className="py-2 pr-3">{`${c.from.level}${c.from.district ? " / " + c.from.district : ""}${c.from.block ? " / " + c.from.block : ""}`}</td>

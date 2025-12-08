@@ -10,6 +10,7 @@ export default function DepreciationCalculatorPage() {
   const [salvage, setSalvage] = useState(100000);
   const [life, setLife] = useState(10);
   const [schedule, setSchedule] = useState<{ year: number; depreciation: number; bookValue: number }[] | null>(null);
+  const base = (process.env.NEXT_PUBLIC_BACKEND_URL || "").replace(/\/+$/g, "");
 
   const calculate = () => {
     const annual = (cost - salvage) / life;
@@ -53,7 +54,28 @@ export default function DepreciationCalculatorPage() {
         <Card className="p-4">
           <div className="flex items-center justify-between">
             <h3 className="text-lg font-semibold text-slate-900">Results</h3>
-            <button className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700">Export Report</button>
+            <button
+              disabled={!schedule}
+              onClick={async () => {
+                if (!schedule) return;
+                const headers = ["Year", "Annual Depreciation", "Book Value"];
+                const rows = schedule.map((row) => [row.year, row.depreciation, row.bookValue]);
+                try {
+                  const res = await fetch(`${base}/export/csv`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json", "ngrok-skip-browser-warning": "true" },
+                    body: JSON.stringify({ page: "depreciation-schedule", headers, rows }),
+                  });
+                  if (!res.ok) throw new Error("Export failed");
+                  alert("Depreciation report saved to backend data folder");
+                } catch (err: any) {
+                  alert(err.message || "Export failed");
+                }
+              }}
+              className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Export Report
+            </button>
           </div>
           {!schedule && (
             <div className="mt-10 flex flex-col items-center text-slate-500">

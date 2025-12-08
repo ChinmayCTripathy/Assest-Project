@@ -3,9 +3,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { Card } from "@/app/components/Card";
 import PageHeader from "@/app/components/PageHeader";
-import { Filter } from "lucide-react";
+import { Filter, Info } from "lucide-react";
+import { DateInput } from "@/app/components/DateInput";
 
-type AuditEntry = { timestamp: string; user: string; action: string; details: string; ip: string };
+type AuditEntry = { timestamp: string; user: string; action: string; details: string; ip: string; meta?: any };
 
 export default function AuditLogPage() {
   const [entries, setEntries] = useState<AuditEntry[]>([]);
@@ -18,6 +19,7 @@ export default function AuditLogPage() {
   const [showFilters, setShowFilters] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [selected, setSelected] = useState<AuditEntry | null>(null);
   const base = process.env.NEXT_PUBLIC_BACKEND_URL || "";
 
   useEffect(() => {
@@ -101,19 +103,9 @@ export default function AuditLogPage() {
               onChange={(e) => setIp(e.target.value)}
             />
             <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-2">
-              <input
-                type="date"
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
-                value={fromDate}
-                onChange={(e) => setFromDate(e.target.value)}
-              />
+              <DateInput value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
               <span className="text-center text-xs font-semibold text-slate-500 sm:w-8">to</span>
-              <input
-                type="date"
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
-                value={toDate}
-                onChange={(e) => setToDate(e.target.value)}
-              />
+              <DateInput value={toDate} onChange={(e) => setToDate(e.target.value)} />
             </div>
           </div>
         )}
@@ -133,12 +125,13 @@ export default function AuditLogPage() {
                   <th className="px-2 py-2">Action</th>
                   <th className="px-2 py-2">Details</th>
                   <th className="px-2 py-2">IP Address</th>
+                  <th className="px-2 py-2 text-center">Info</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {filtered.length === 0 && (
                   <tr>
-                    <td colSpan={5} className="px-2 py-4 text-center text-slate-500">
+                    <td colSpan={6} className="px-2 py-4 text-center text-slate-500">
                       No log entries match your search.
                     </td>
                   </tr>
@@ -150,6 +143,15 @@ export default function AuditLogPage() {
                     <td className="px-2 py-2">{entry.action}</td>
                     <td className="px-2 py-2">{entry.details}</td>
                     <td className="px-2 py-2">{entry.ip}</td>
+                    <td className="px-2 py-2 text-center">
+                      <button
+                        onClick={() => setSelected(entry)}
+                        className="rounded-full border border-slate-200 p-2 text-slate-600 hover:bg-slate-50"
+                        aria-label="View details"
+                      >
+                        <Info className="h-4 w-4" />
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -157,6 +159,69 @@ export default function AuditLogPage() {
           </div>
         )}
       </Card>
+      {selected && (
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-900/40 px-4">
+          <div className="w-full max-w-2xl rounded-2xl bg-white p-5 shadow-2xl">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-semibold text-slate-500">Activity Detail</p>
+                <p className="text-lg font-semibold text-slate-900">{selected.action}</p>
+              </div>
+              <button
+                onClick={() => setSelected(null)}
+                className="rounded-full border border-slate-200 px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                Close
+              </button>
+            </div>
+            <div className="mt-3 space-y-2 text-sm text-slate-700">
+              <p>
+                <span className="font-semibold">Timestamp:</span> {selected.timestamp}
+              </p>
+              <p>
+                <span className="font-semibold">User:</span> {selected.user}
+              </p>
+              <p>
+                <span className="font-semibold">IP:</span> {selected.ip}
+              </p>
+              <p className="rounded-lg bg-slate-50 p-3">
+                <span className="font-semibold">Details:</span> {selected.details}
+              </p>
+              {selected.meta && Object.keys(selected.meta || {}).length > 0 && (
+                <div className="rounded-lg bg-slate-50 p-3 space-y-2">
+                  <p className="font-semibold text-slate-800">Meta</p>
+                  <div className="grid gap-2 md:grid-cols-2">
+                    {Object.entries(selected.meta)
+                      .filter(([, value]) => {
+                        if (value === null || value === undefined) return false;
+                        if (typeof value === "object" && !Array.isArray(value) && Object.keys(value).length === 0) return false;
+                        if (Array.isArray(value) && value.length === 0) return false;
+                        return String(value).trim() !== "";
+                      })
+                      .map(([key, value]) => {
+                        let formatted: string;
+                        if (Array.isArray(value)) {
+                          formatted = value.join(", ");
+                        } else if (typeof value === "object") {
+                          formatted = Object.keys(value).length ? JSON.stringify(value) : "";
+                        } else {
+                          formatted = String(value);
+                        }
+                        if (!formatted) return null;
+                        return (
+                          <div key={key} className="rounded-lg border border-slate-100 bg-white px-3 py-2">
+                            <p className="text-xs font-semibold uppercase text-slate-500">{key}</p>
+                            <p className="text-sm text-slate-800 break-words">{formatted}</p>
+                          </div>
+                        );
+                      })}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Card } from "@/app/components/Card";
 import PageHeader from "@/app/components/PageHeader";
+import { Eye, EyeOff } from "lucide-react";
 
 type Profile = {
   name: string;
@@ -12,6 +13,10 @@ type Profile = {
   department: string;
   employeeId: string;
   role: string;
+  lastPasswordChange?: string;
+  lastLogin?: string;
+  location?: string;
+  ip?: string;
 };
 
 export default function ProfileSettingsPage() {
@@ -20,6 +25,9 @@ export default function ProfileSettingsPage() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [form, setForm] = useState<Profile | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [pwdForm, setPwdForm] = useState({ current: "", next: "", confirm: "" });
+  const [showPwd, setShowPwd] = useState({ current: false, next: false, confirm: false });
+  const [pwdMessage, setPwdMessage] = useState<string | null>(null);
 
   useEffect(() => {
     const load = async () => {
@@ -74,15 +82,24 @@ export default function ProfileSettingsPage() {
         <div className="grid gap-4 lg:grid-cols-3">
           <Card className="p-4">
             <div className="flex flex-col items-center gap-3">
-              <div className="flex h-20 w-20 items-center justify-center rounded-full bg-slate-900 text-2xl font-semibold text-white">{form.initials}</div>
-              <p className="text-lg font-semibold text-slate-900">{form.name}</p>
-              <p className="text-sm text-slate-600">{form.role}</p>
-              <div className="space-y-1 text-sm text-slate-600">
-                <p>{form.email}</p>
-                <p>{form.phone}</p>
-                <p>{form.department}</p>
-                <p>{form.employeeId}</p>
-              </div>
+              {(() => {
+                const display = profile || form;
+                return (
+                  <>
+                    <div className="flex h-20 w-20 items-center justify-center rounded-full bg-slate-900 text-2xl font-semibold text-white">
+                      {display?.initials}
+                    </div>
+                    <p className="text-lg font-semibold text-slate-900">{display?.name}</p>
+                    <p className="text-sm text-slate-600">{display?.role}</p>
+                    <div className="space-y-1 text-sm text-slate-600">
+                      <p>{display?.email}</p>
+                      <p>{display?.phone}</p>
+                      <p>{display?.department}</p>
+                      <p>{display?.employeeId}</p>
+                    </div>
+                  </>
+                );
+              })()}
             </div>
           </Card>
           <Card className="lg:col-span-2 p-4">
@@ -123,10 +140,34 @@ export default function ProfileSettingsPage() {
           <Card className="p-4 lg:col-span-2">
             <h3 className="text-lg font-semibold text-slate-900">Change Password</h3>
             <div className="mt-3 space-y-3">
-              {["Current Password", "New Password", "Confirm New Password"].map((label) => (
-                <div key={label}>
-                  <label className="text-sm font-semibold text-slate-800">{label}</label>
-                  <input className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" type="password" />
+              {[
+                { label: "Current Password", key: "current" },
+                { label: "New Password", key: "next" },
+                { label: "Confirm New Password", key: "confirm" },
+              ].map((field) => (
+                <div key={field.key}>
+                  <label className="text-sm font-semibold text-slate-800">{field.label}</label>
+                  <div className="mt-1 flex items-center rounded-lg border border-slate-200 bg-white px-3 py-2">
+                    <input
+                      className="w-full bg-transparent text-sm text-slate-900 placeholder:text-slate-400 outline-none"
+                      type={showPwd[field.key as keyof typeof showPwd] ? "text" : "password"}
+                      value={(pwdForm as any)[field.key]}
+                      onChange={(e) => setPwdForm((prev) => ({ ...prev, [field.key]: e.target.value }))}
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setShowPwd((prev) => ({
+                          ...prev,
+                          [field.key]: !prev[field.key as keyof typeof showPwd],
+                        }))
+                      }
+                      className="text-slate-500 hover:text-slate-700"
+                      aria-label="Toggle visibility"
+                    >
+                      {showPwd[field.key as keyof typeof showPwd] ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
@@ -139,18 +180,48 @@ export default function ProfileSettingsPage() {
                 <li>At least one special character</li>
               </ul>
             </div>
-            <button className="mt-4 rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white">Update Password</button>
+            <button
+              onClick={async () => {
+                setPwdMessage(null);
+                if (pwdForm.next !== pwdForm.confirm) {
+                  setPwdMessage("Passwords do not match.");
+                  return;
+                }
+                try {
+                  const res = await fetch(`${base}/users/change-password`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json", "ngrok-skip-browser-warning": "true" },
+                    body: JSON.stringify({ email: profile?.email, oldPassword: pwdForm.current, newPassword: pwdForm.next }),
+                  });
+                  const data = await res.json();
+                  if (!res.ok) throw new Error(data.error || "Failed to update password");
+                  setPwdMessage("Password updated successfully.");
+                  setPwdForm({ current: "", next: "", confirm: "" });
+                  setProfile((prev) => (prev ? { ...prev, lastPasswordChange: data.lastPasswordChange } : prev));
+                } catch (err: any) {
+                  setPwdMessage(err.message || "Failed to update password.");
+                }
+              }}
+              className="mt-4 rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white"
+            >
+              Update Password
+            </button>
+            {pwdMessage && <p className="mt-2 text-sm text-slate-600">{pwdMessage}</p>}
           </Card>
           <Card className="p-4 bg-rose-50">
             <h3 className="text-lg font-semibold text-slate-900">Security Information</h3>
             <p className="mt-2 text-sm text-slate-600">
-              Last Password Change: <strong>30 days ago</strong>
+              Last Password Change:{" "}
+              <strong>{profile?.lastPasswordChange ? new Date(profile.lastPasswordChange).toDateString() : "Unknown"}</strong>
             </p>
             <p className="text-sm text-slate-600">
-              Last Login: <strong>2025-11-20 09:30 AM</strong>
+              Last Login: <strong>{profile?.lastLogin || "Unknown"}</strong>
             </p>
             <p className="text-sm text-slate-600">
-              Login Location: <strong>Mumbai, India</strong>
+              Location: <strong>{profile?.location || "Unknown"}</strong>
+            </p>
+            <p className="text-sm text-slate-600">
+              IP Address: <strong>{profile?.ip || "Unknown"}</strong>
             </p>
           </Card>
         </div>
