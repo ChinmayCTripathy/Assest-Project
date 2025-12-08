@@ -54,17 +54,20 @@ export default function WarehouseInventoryPage() {
     });
   }, [search, category, status, items]);
 
-  const exportCsv = () => {
-    const header = ["Item Name", "Category", "Quantity", "Unit", "Location", "Value", "Status"];
+  const exportCsv = async () => {
+    const headers = ["Item Name", "Category", "Quantity", "Unit", "Location", "Value", "Status"];
     const rows = filtered.map((row) => [row.name, row.category, row.quantity, row.unit, row.location, row.value, row.status]);
-    const csv = [header, ...rows].map((r) => r.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(",")).join("\n");
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "warehouse_inventory.csv";
-    link.click();
-    URL.revokeObjectURL(url);
+    try {
+      const res = await fetch(`${base}/export/csv`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "ngrok-skip-browser-warning": "true" },
+        body: JSON.stringify({ page: "warehouse-inventory", headers, rows }),
+      });
+      if (!res.ok) throw new Error("Export failed");
+      alert("CSV saved to backend data folder");
+    } catch (err: any) {
+      alert(err.message || "Export failed");
+    }
   };
 
   return (

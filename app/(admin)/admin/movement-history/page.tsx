@@ -6,7 +6,8 @@ import { Card } from "@/app/components/Card";
 import PageHeader from "@/app/components/PageHeader";
 import { Badge } from "@/app/components/Badge";
 import Link from "next/link";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronRight, Filter } from "lucide-react";
+import { DateInput } from "@/app/components/DateInput";
 
 type MovementItem = {
   title?: string;
@@ -51,6 +52,9 @@ export default function MovementHistoryPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(assetIdParam || null);
+  const [showFilters, setShowFilters] = useState(false);
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
   const [userMeta] = useState(() => {
     if (typeof window === "undefined") return { email: "", level: "state", district: "", block: "" } as any;
     return {
@@ -98,37 +102,61 @@ export default function MovementHistoryPage() {
   }, [backendBase, assetIdParam, userMeta.email, userMeta.level, userMeta.district, userMeta.block]);
 
   const filteredBundles = useMemo(() => {
-    if (!search.trim()) return bundles;
-    const q = search.toLowerCase();
+    const q = search.trim().toLowerCase();
     return bundles.filter((bundle) => {
-      const headerFields = [bundle.assetName, bundle.assetId, bundle.level, bundle.district, bundle.block, bundle.location].filter(Boolean);
-      const matchHeader = headerFields.some((f) => String(f).toLowerCase().includes(q));
-      const matchLog = bundle.log?.some((row) =>
-        [row.date, row.from, row.to, row.by, row.reason, row.status, row.state, row.district, row.block]
-          .filter(Boolean)
-          .some((field) => String(field).toLowerCase().includes(q))
-      );
-      const matchTimeline = bundle.timeline?.some((item) =>
-        [item.title, item.description, item.by, item.status, item.state, item.district, item.block, item.time]
-          .filter(Boolean)
-          .some((field) => String(field).toLowerCase().includes(q))
-      );
-      return matchHeader || matchLog || matchTimeline;
+      const inSearch = !q
+        ? true
+        : [bundle.assetName, bundle.assetId, bundle.level, bundle.district, bundle.block, bundle.location]
+            .filter(Boolean)
+            .some((f) => String(f).toLowerCase().includes(q)) ||
+          bundle.log?.some((row) =>
+            [row.date, row.from, row.to, row.by, row.reason, row.status, row.state, row.district, row.block]
+              .filter(Boolean)
+              .some((field) => String(field).toLowerCase().includes(q))
+          ) ||
+          bundle.timeline?.some((item) =>
+            [item.title, item.description, item.by, item.status, item.state, item.district, item.block, item.time]
+              .filter(Boolean)
+              .some((field) => String(field).toLowerCase().includes(q))
+          );
+
+      const inDateRange = bundle.log?.some((row) => {
+        const ts = new Date(row.date).getTime();
+        const afterFrom = fromDate ? ts >= new Date(fromDate).getTime() : true;
+        const beforeTo = toDate ? ts <= new Date(toDate).getTime() : true;
+        return afterFrom && beforeTo;
+      });
+
+      return inSearch && (inDateRange || (!fromDate && !toDate));
     });
-  }, [bundles, search]);
+  }, [bundles, search, fromDate, toDate]);
 
   return (
     <div className="space-y-4">
       <PageHeader title="Asset Movement History" subtitle="Review movements across all assets" backHref="/admin/asset-list" />
 
-      <div className="flex flex-wrap items-center gap-2">
-        <input
-          className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm md:w-96"
-          placeholder="Search by asset, from/to, reason, state, district, block..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-      </div>
+      <Card className="p-4 space-y-2">
+        <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
+          <input
+            className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm md:w-96"
+            placeholder="Search by asset, from/to, reason, state, district, block..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+          <button
+            onClick={() => setShowFilters((v) => !v)}
+            className="self-start rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            <Filter className="h-4 w-4" /> Filters
+          </button>
+        </div>
+        {showFilters && (
+          <div className="grid gap-2 rounded-xl border border-slate-100 bg-slate-50 p-3 sm:grid-cols-2">
+            <DateInput value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
+            <DateInput value={toDate} onChange={(e) => setToDate(e.target.value)} />
+          </div>
+        )}
+      </Card>
 
       {error && <p className="text-sm text-rose-600">{error}</p>}
 

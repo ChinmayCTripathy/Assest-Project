@@ -1,7 +1,8 @@
 {
-  "/(admin)/admin/audit-reports/audit-log/page": "app/(admin)/admin/audit-reports/audit-log/page.js",
-  "/(admin)/admin/inventory/stock-dashboard/page": "app/(admin)/admin/inventory/stock-dashboard/page.js",
+  "/login/page": "app/login/page.js",
   "/(admin)/admin/dashboard/page": "app/(admin)/admin/dashboard/page.js",
-  "/(admin)/admin/asset-list/page": "app/(admin)/admin/asset-list/page.js",
-  "/(admin)/admin/challans/page": "app/(admin)/admin/challans/page.js"
+  "/(admin)/admin/settings/profile-settings/page": "app/(admin)/admin/settings/profile-settings/page.js",
+  "/(admin)/admin/ai-analytics/expiry-prediction/page": "app/(admin)/admin/ai-analytics/expiry-prediction/page.js",
+  "/(admin)/admin/challans/page": "app/(admin)/admin/challans/page.js",
+  "/(admin)/admin/asset-list/page": "app/(admin)/admin/asset-list/page.js"
 }

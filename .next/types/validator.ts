@@ -110,15 +110,6 @@ type RouteHandlerConfig<Route extends AppRouteHandlerRoutes = AppRouteHandlerRou
   type __Unused = __Check
 }
 
-// Validate ../../app/(admin)/admin/ai-assistant/voice-assistant/page.tsx
-{
-  type __IsExpected<Specific extends AppPageConfig<"/admin/ai-assistant/voice-assistant">> = Specific
-  const handler = {} as typeof import("../../app/(admin)/admin/ai-assistant/voice-assistant/page.js")
-  type __Check = __IsExpected<typeof handler>
-  // @ts-ignore
-  type __Unused = __Check
-}
-
 // Validate ../../app/(admin)/admin/asset-list/page.tsx
 {
   type __IsExpected<Specific extends AppPageConfig<"/admin/asset-list">> = Specific

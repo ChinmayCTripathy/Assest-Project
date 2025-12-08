@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Card } from "@/app/components/Card";
 import { Badge } from "@/app/components/Badge";
 import PageHeader from "@/app/components/PageHeader";
+import { DateInput } from "@/app/components/DateInput";
 
 type Warranty = {
   asset: string;
@@ -25,6 +26,9 @@ export default function WarrantyAlertsPage() {
   const base = process.env.NEXT_PUBLIC_BACKEND_URL || "";
   const [rows, setRows] = useState<Warranty[]>([]);
   const [selected, setSelected] = useState<WarrantyDetail | null>(null);
+  const [showFilters, setShowFilters] = useState(false);
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
 
   useEffect(() => {
     const load = async () => {
@@ -50,13 +54,34 @@ export default function WarrantyAlertsPage() {
     }
   };
 
+  const filteredRows = rows.filter((row) => {
+    const end = new Date(row.warrantyEnd).getTime();
+    const afterFrom = fromDate ? end >= new Date(fromDate).getTime() : true;
+    const beforeTo = toDate ? end <= new Date(toDate).getTime() : true;
+    return afterFrom && beforeTo;
+  });
+
   return (
     <div className="space-y-4">
       <PageHeader title="Warranty Alerts" subtitle="Track warranty status for all assets" backHref="/admin/maintenance/amc-list" />
       <Card className="p-4">
-        <div className="flex items-center gap-2 text-sm font-semibold text-slate-800">
-          <span>🛡️</span> Warranty Status
+        <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
+          <div className="flex items-center gap-2 text-sm font-semibold text-slate-800">
+            <span>🛡️</span> Warranty Status
+          </div>
+          <button
+            onClick={() => setShowFilters((v) => !v)}
+            className="self-start rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            Filters
+          </button>
         </div>
+        {showFilters && (
+          <div className="mt-2 grid gap-2 rounded-xl border border-slate-100 bg-slate-50 p-3 sm:grid-cols-2">
+            <DateInput value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
+            <DateInput value={toDate} onChange={(e) => setToDate(e.target.value)} />
+          </div>
+        )}
         <div className="mt-3 overflow-x-auto">
           <table className="min-w-full text-sm">
             <thead>
@@ -70,7 +95,7 @@ export default function WarrantyAlertsPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {rows.map((row) => (
+              {filteredRows.map((row) => (
                 <tr key={row.asset} className="text-slate-800">
                   <td className="px-2 py-2 font-semibold">{row.asset}</td>
                   <td className="px-2 py-2">{row.purchase}</td>

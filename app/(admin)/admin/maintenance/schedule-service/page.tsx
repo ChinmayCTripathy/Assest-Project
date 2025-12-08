@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import PageHeader from "@/app/components/PageHeader";
 import { Card } from "@/app/components/Card";
+import { DateInput } from "@/app/components/DateInput";
 
 export default function ScheduleServicePage() {
   const router = useRouter();
@@ -58,13 +59,9 @@ export default function ScheduleServicePage() {
             </div>
             <div>
               <label className="text-sm font-semibold text-slate-800">Service Date *</label>
-              <input
-                type="date"
-                className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
-                value={form.date}
-                onChange={(e) => setForm({ ...form, date: e.target.value })}
-                required
-              />
+              <div className="mt-1">
+                <DateInput value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} required />
+              </div>
             </div>
             <div>
               <label className="text-sm font-semibold text-slate-800">Priority *</label>

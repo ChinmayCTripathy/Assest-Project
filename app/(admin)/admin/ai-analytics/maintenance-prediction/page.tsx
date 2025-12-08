@@ -2,8 +2,10 @@ import { Card } from "@/app/components/Card";
 import { Badge } from "@/app/components/Badge";
 import PageHeader from "@/app/components/PageHeader";
 import { maintenancePrediction } from "@/lib/mockData/analytics";
+import { useRouter } from "next/navigation";
 
 export default function MaintenancePredictionPage() {
+  const router = useRouter();
   return (
     <div className="space-y-4">
       <PageHeader title="Maintenance Prediction" subtitle="AI-powered asset failure prediction" backHref="/admin/ai-analytics/insights" />
@@ -32,7 +34,12 @@ export default function MaintenancePredictionPage() {
                 <p className="text-sm text-slate-600">Estimated Days to Failure</p>
                 <p className="text-lg font-bold text-slate-900">{asset.days} days</p>
                 <Badge label={asset.risk} tone={asset.risk.toLowerCase().includes("high") ? "critical" : asset.risk.toLowerCase().includes("medium") ? "high" : "low"} />
-                <button className="mt-2 rounded-lg border border-slate-200 px-3 py-1 text-sm font-semibold text-slate-700">Schedule Service</button>
+                <button
+                  className="mt-2 rounded-lg border border-slate-200 px-3 py-1 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                  onClick={() => router.push("/admin/maintenance/schedule-service")}
+                >
+                  Schedule Service
+                </button>
               </div>
             </div>
           </Card>

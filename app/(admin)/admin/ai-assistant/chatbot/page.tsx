@@ -1,9 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Card } from "@/app/components/Card";
 import PageHeader from "@/app/components/PageHeader";
-import Link from "next/link";
 import {
   AlertTriangle,
   Bot,
@@ -39,6 +38,9 @@ export default function ChatbotPage() {
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [listening, setListening] = useState(false);
+  const recogRef = useRef<any>(null);
+  const base = (process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:4000/api").replace(/\/+$/g, "");
 
   const send = async (text?: string) => {
     const content = (text ?? input).trim();
@@ -51,9 +53,9 @@ export default function ChatbotPage() {
     setLoading(true);
 
     try {
-      const res = await fetch("/api/chat", {
+      const res = await fetch(`${base}/chat`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "ngrok-skip-browser-warning": "true" },
         body: JSON.stringify({ query: content }),
       });
       const data = await res.json();
@@ -72,21 +74,41 @@ export default function ChatbotPage() {
     }
   };
 
+  const startListening = () => {
+    if (typeof window === "undefined") return;
+    const SpeechRecognition: any = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      alert("Speech recognition not supported in this browser.");
+      return;
+    }
+    const recog = new SpeechRecognition();
+    recog.lang = "en-US";
+    recog.continuous = false;
+    recog.interimResults = false;
+    recog.onresult = (event: any) => {
+      const transcript = event.results[0][0].transcript;
+      setInput(transcript);
+      send(transcript);
+    };
+    recog.onend = () => setListening(false);
+    recogRef.current = recog;
+    setListening(true);
+    recog.start();
+  };
+
+  const stopListening = () => {
+    if (recogRef.current) {
+      recogRef.current.stop();
+    }
+    setListening(false);
+  };
+
   return (
     <div className="space-y-4">
       <PageHeader
         title="AI Assistant"
         subtitle="Chat and voice assistance for assets and inventory"
         backHref="/admin/dashboard"
-        actions={
-          <Link
-            href="/admin/ai-assistant/voice-assistant"
-            className="flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100"
-          >
-            <Mic className="h-4 w-4" />
-            Voice Assistant
-          </Link>
-        }
       />
       <div className="grid gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2 p-4">
@@ -113,6 +135,15 @@ export default function ChatbotPage() {
               className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
               placeholder="Type your message..."
             />
+            <button
+              onClick={() => (listening ? stopListening() : startListening())}
+              className={`flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold ${
+                listening ? "bg-rose-50 text-rose-700" : "text-slate-700"
+              }`}
+            >
+              <Mic className="h-4 w-4" />
+              {listening ? "Stop" : "Mic"}
+            </button>
             <button
               onClick={() => send()}
               disabled={loading || !input.trim()}

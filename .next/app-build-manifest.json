@@ -6,90 +6,80 @@
       "static/css/app/layout.css",
       "static/chunks/app/layout.js"
     ],
-    "/(admin)/layout": [
+    "/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/chunks/app/(admin)/layout.js"
-    ],
-    "/(admin)/admin/maintenance/breakdown-prediction/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/(admin)/admin/maintenance/breakdown-prediction/page.js"
+      "static/chunks/app/page.js"
     ],
     "/login/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
       "static/chunks/app/login/page.js"
     ],
+    "/(admin)/layout": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/(admin)/layout.js"
+    ],
     "/(admin)/admin/dashboard/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
       "static/chunks/app/(admin)/admin/dashboard/page.js"
     ],
-    "/(admin)/admin/asset-list/page": [
+    "/(admin)/admin/maintenance/calendar/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/chunks/app/(admin)/admin/asset-list/page.js"
+      "static/chunks/app/(admin)/admin/maintenance/calendar/page.js"
     ],
-    "/(admin)/admin/inventory/stock-dashboard/page": [
+    "/(admin)/admin/settings/user-management/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/chunks/app/(admin)/admin/inventory/stock-dashboard/page.js"
+      "static/chunks/app/(admin)/admin/settings/user-management/page.js"
     ],
-    "/(admin)/admin/scan-asset/page": [
+    "/(admin)/admin/settings/profile-settings/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/chunks/app/(admin)/admin/scan-asset/page.js"
+      "static/chunks/app/(admin)/admin/settings/profile-settings/page.js"
     ],
-    "/(admin)/admin/inventory/warehouse-inventory/page": [
+    "/(admin)/admin/purchase-orders/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/chunks/app/(admin)/admin/inventory/warehouse-inventory/page.js"
-    ],
-    "/(admin)/admin/inventory/stock-in/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/(admin)/admin/inventory/stock-in/page.js"
-    ],
-    "/(admin)/admin/inventory/stock-out/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/(admin)/admin/inventory/stock-out/page.js"
-    ],
-    "/(admin)/admin/ai-analytics/expiry-prediction/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/(admin)/admin/ai-analytics/expiry-prediction/page.js"
+      "static/chunks/app/(admin)/admin/purchase-orders/page.js"
     ],
     "/(admin)/admin/inventory/low-stock-alerts/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
       "static/chunks/app/(admin)/admin/inventory/low-stock-alerts/page.js"
     ],
-    "/(admin)/admin/inventory/expiry-alerts/page": [
+    "/(admin)/admin/audit-reports/audit-log/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/chunks/app/(admin)/admin/inventory/expiry-alerts/page.js"
+      "static/chunks/app/(admin)/admin/audit-reports/audit-log/page.js"
+    ],
+    "/(admin)/admin/audit-reports/generate-report/page": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/(admin)/admin/audit-reports/generate-report/page.js"
     ],
     "/(admin)/admin/ai-analytics/insights/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
       "static/chunks/app/(admin)/admin/ai-analytics/insights/page.js"
     ],
-    "/(admin)/admin/audit-reports/audit-log/page": [
+    "/(admin)/admin/ai-analytics/expiry-prediction/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/chunks/app/(admin)/admin/audit-reports/audit-log/page.js"
-    ],
-    "/(admin)/admin/movement-history/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/(admin)/admin/movement-history/page.js"
+      "static/chunks/app/(admin)/admin/ai-analytics/expiry-prediction/page.js"
     ],
     "/(admin)/admin/challans/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
       "static/chunks/app/(admin)/admin/challans/page.js"
+    ],
+    "/(admin)/admin/asset-list/page": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/(admin)/admin/asset-list/page.js"
     ]
   }
 }

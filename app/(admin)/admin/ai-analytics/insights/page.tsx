@@ -1,8 +1,13 @@
+ "use client";
+
 import { Card } from "@/app/components/Card";
 import PageHeader from "@/app/components/PageHeader";
 import { aiInsightCards, aiInsightKpis, aiModelPerformance } from "@/lib/mockData/analytics";
+import { useRouter } from "next/navigation";
 
 export default function AiInsightsPage() {
+  const router = useRouter();
+
   return (
     <div className="space-y-4">
       <PageHeader title="AI Insights" subtitle="AI-powered analytics and predictions for smarter asset management" backHref="/admin/dashboard" />
@@ -29,7 +34,21 @@ export default function AiInsightsPage() {
                 style={{ width: `${card.confidence}%`, backgroundColor: card.color === "orange" ? "#f97316" : card.color === "red" ? "#ef4444" : card.color === "purple" ? "#8b5cf6" : "#2563eb" }}
               />
             </div>
-            <button className="mt-3 text-sm font-semibold text-slate-700">View Details →</button>
+            <button
+              className="mt-3 text-sm font-semibold text-slate-700"
+              onClick={() => {
+                const map: Record<string, string> = {
+                  "Demand Forecast Analysis": "/admin/ai-analytics/demand-forecast",
+                  "Expiry Risk Prediction": "/admin/ai-analytics/expiry-prediction",
+                  "Maintenance Forecast": "/admin/ai-analytics/maintenance-prediction",
+                  "Fraud Detection": "/admin/ai-analytics/fraud-detection",
+                };
+                const target = map[card.title] || "/admin/ai-analytics/insights";
+                router.push(target);
+              }}
+            >
+              View Details →
+            </button>
           </Card>
         ))}
       </div>
