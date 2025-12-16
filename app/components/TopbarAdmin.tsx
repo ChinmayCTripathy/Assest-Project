@@ -57,8 +57,8 @@ export default function TopbarAdmin({ navOpen, onToggleNav, isMobile = false }: 
           {navOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </button>
         <div className="flex flex-none items-center gap-2">
-          <Image src={osmclLogo} alt="OSMCL Logo" className="h-8 w-8 rounded-lg object-contain" />
-          <span className="text-base font-semibold text-[#FF9933]">OSMCL</span>
+          <Image src={osmclLogo} alt="OSMCL Logo" className="h-12 w-12 rounded-lg object-contain" />
+          <span className="text-xl font-semibold text-[#FF9933]">OSMCL</span>
         </div>
         <div className="ml-auto flex items-center md:hidden">
           <div className="relative">
