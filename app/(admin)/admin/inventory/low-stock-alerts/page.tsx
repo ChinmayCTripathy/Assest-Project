@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import { Card } from "@/app/components/Card";
-import { Badge } from "@/app/components/Badge";
 import PageHeader from "@/app/components/PageHeader";
 
 export default function LowStockAlertsPage() {
@@ -66,7 +65,6 @@ export default function LowStockAlertsPage() {
                 <th className="px-3 py-2">Current Stock</th>
                 <th className="px-3 py-2">Minimum Required</th>
                 <th className="px-3 py-2">Reorder Point</th>
-                <th className="px-3 py-2">Status</th>
                 <th className="px-3 py-2 text-center">Action</th>
               </tr>
             </thead>
@@ -77,9 +75,6 @@ export default function LowStockAlertsPage() {
                   <td className="px-3 py-3 text-rose-600">{item.currentStock}</td>
                   <td className="px-3 py-3">{item.minRequired}</td>
                   <td className="px-3 py-3">{item.reorderPoint}</td>
-                  <td className="px-3 py-3">
-                    <Badge label={item.status} tone={item.status} />
-                  </td>
                   <td className="px-3 py-3 text-center">
                     <button
                       onClick={() => createPO(item)}

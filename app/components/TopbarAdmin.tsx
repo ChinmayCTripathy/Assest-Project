@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { Bell, Menu, X } from "lucide-react";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
@@ -12,6 +13,8 @@ export default function TopbarAdmin({ navOpen, onToggleNav, isMobile = false }: 
   const [userEmail, setUserEmail] = useState("user@osmcl.com");
   const [showNotifications, setShowNotifications] = useState(false);
   const [notifications, setNotifications] = useState<{ timestamp: string; action: string; details: string }[]>([]);
+  const [selectedNotification, setSelectedNotification] = useState<{ timestamp: string; action: string; details: string } | null>(null);
+  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -45,6 +48,10 @@ export default function TopbarAdmin({ navOpen, onToggleNav, isMobile = false }: 
     };
     load();
   }, [showNotifications]);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   return (
     <header className="fixed top-0 left-0 right-0 z-40 flex min-h-[72px] flex-col items-start gap-2 border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur md:flex-row md:items-center md:justify-between md:gap-3 md:px-6">
@@ -82,7 +89,11 @@ export default function TopbarAdmin({ navOpen, onToggleNav, isMobile = false }: 
                 ) : (
                   <ul className="space-y-2">
                     {notifications.map((n) => (
-                      <li key={n.timestamp + n.action} className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-700">
+                      <li
+                        key={n.timestamp + n.action}
+                        className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-700 hover:bg-slate-100 cursor-pointer"
+                        onClick={() => setSelectedNotification(n)}
+                      >
                         <p className="font-semibold text-slate-800">{n.action}</p>
                         <p className="line-clamp-2">{n.details}</p>
                         <p className="text-[10px] text-slate-500">{new Date(n.timestamp).toLocaleString()}</p>
@@ -117,7 +128,11 @@ export default function TopbarAdmin({ navOpen, onToggleNav, isMobile = false }: 
               ) : (
                 <ul className="space-y-2">
                   {notifications.map((n) => (
-                    <li key={n.timestamp + n.action} className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-700">
+                    <li
+                      key={n.timestamp + n.action}
+                      className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-700 hover:bg-slate-100 cursor-pointer"
+                      onClick={() => setSelectedNotification(n)}
+                    >
                       <p className="font-semibold text-slate-800">{n.action}</p>
                       <p className="line-clamp-2">{n.details}</p>
                       <p className="text-[10px] text-slate-500">{new Date(n.timestamp).toLocaleString()}</p>
@@ -137,6 +152,48 @@ export default function TopbarAdmin({ navOpen, onToggleNav, isMobile = false }: 
           </div>
         </div>
       </div>
+      {mounted &&
+        selectedNotification &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/10 px-4"
+            onClick={() => setSelectedNotification(null)}
+          >
+            <div
+              className="w-full max-w-md rounded-2xl bg-white p-4 shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-semibold text-slate-800">{selectedNotification.action}</p>
+                  <p className="text-xs text-slate-500">{new Date(selectedNotification.timestamp).toLocaleString()}</p>
+                </div>
+                <button className="text-sm text-slate-600" onClick={() => setSelectedNotification(null)}>
+                  Close
+                </button>
+              </div>
+              <div className="mt-3 space-y-2 text-sm text-slate-700">
+                <p>
+                  <span className="font-semibold">Summary:</span> {selectedNotification.details}
+                </p>
+                <p>
+                  <span className="font-semibold">Source:</span> Audit Log
+                </p>
+                <p>
+                  <span className="font-semibold">Reference ID:</span>{" "}
+                  {(selectedNotification.details || "").match(/(RPT-[0-9]+)/)?.[0] || "N/A"}
+                </p>
+                <p>
+                  <span className="font-semibold">Action Type:</span> {selectedNotification.action}
+                </p>
+                <p className="text-xs text-slate-500">
+                  Tip: View the full audit entry under Audit Log for more context.
+                </p>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
     </header>
   );
 }

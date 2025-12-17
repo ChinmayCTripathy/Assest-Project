@@ -15,6 +15,15 @@ export default function WarehouseInventoryPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const base = process.env.NEXT_PUBLIC_BACKEND_URL || "";
+  const formatValue = (val: any) => {
+    const num = Number(val) || 0;
+    if (num === 0) return "₹0";
+    const crore = 10000000;
+    const lakh = 100000;
+    if (num >= crore) return `₹${(num / crore).toFixed(1)} Cr`;
+    if (num >= lakh) return `₹${(num / lakh).toFixed(1)} L`;
+    return `₹${num.toLocaleString("en-IN")}`;
+  };
 
   useEffect(() => {
     const load = async () => {
@@ -162,9 +171,9 @@ export default function WarehouseInventoryPage() {
                     <td className="px-2 py-2">{row.quantity}</td>
                     <td className="px-2 py-2 text-slate-600">{row.unit}</td>
                     <td className="px-2 py-2 text-slate-600">{row.location}</td>
-                    <td className="px-2 py-2 text-slate-900">{row.value}</td>
+                    <td className="px-2 py-2 text-slate-900">{formatValue(row.value)}</td>
                     <td className="px-2 py-2">
-                      <Badge label={row.status.toLowerCase()} tone={row.status === "Low Stock" ? "high" : "low"} />
+                      <Badge label={row.status.toLowerCase()} tone={row.status === "critical" ? "high" : row.status === "low" ? "medium" : "low"} />
                     </td>
                   </tr>
                 ))}

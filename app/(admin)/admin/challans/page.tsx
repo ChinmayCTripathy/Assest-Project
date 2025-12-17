@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import PageHeader from "@/app/components/PageHeader";
 import { Card } from "@/app/components/Card";
+import { useSearchParams } from "next/navigation";
 
 type Challan = {
   id: string;
@@ -18,6 +19,8 @@ type Challan = {
 
 export default function ChallanHistoryPage() {
   const base = process.env.NEXT_PUBLIC_BACKEND_URL || "";
+  const params = useSearchParams();
+  const highlightId = params.get("highlight");
   const [list, setList] = useState<Challan[]>([]);
   const [selected, setSelected] = useState<Challan | null>(null);
   const [loading, setLoading] = useState(false);
@@ -84,7 +87,7 @@ export default function ChallanHistoryPage() {
             </thead>
             <tbody>
               {filtered.map((c) => (
-                <tr key={c.id} className="border-b border-slate-100">
+                <tr key={c.id} className={`border-b border-slate-100 ${highlightId === c.id ? "bg-amber-50" : ""}`}>
                   <td className="py-2 pr-3 font-semibold text-slate-800">{c.id}</td>
                   <td className="py-2 pr-3">{`${c.from.level}${c.from.district ? " / " + c.from.district : ""}${c.from.block ? " / " + c.from.block : ""}`}</td>
                   <td className="py-2 pr-3">{`${c.to.level}${c.to.district ? " / " + c.to.district : ""}${c.to.block ? " / " + c.to.block : ""}`}</td>

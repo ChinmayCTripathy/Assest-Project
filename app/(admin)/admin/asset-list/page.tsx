@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Card } from "@/app/components/Card";
 import PageHeader from "@/app/components/PageHeader";
 import { Badge } from "@/app/components/Badge";
@@ -16,12 +17,14 @@ type SimpleAsset = {
   location: string;
   status: string;
   value: string;
+   quantity?: number;
   level?: "state" | "district" | "block";
   district?: string;
   block?: string;
 };
 
 export default function AssetListPage() {
+  const router = useRouter();
   const [assets, setAssets] = useState<SimpleAsset[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -39,6 +42,8 @@ export default function AssetListPage() {
   const [selectedDistrict, setSelectedDistrict] = useState("");
   const [selectedBlock, setSelectedBlock] = useState("");
   const [actionMessage, setActionMessage] = useState<string | null>(null);
+  const [viewAsset, setViewAsset] = useState<SimpleAsset | null>(null);
+  const [editAsset, setEditAsset] = useState<SimpleAsset | null>(null);
   const normalizeBase = () => {
     const raw = process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:4000/api";
     // drop trailing slashes only
@@ -91,7 +96,7 @@ export default function AssetListPage() {
       }
     };
     load();
-  }, [backendBase, search, refreshKey, userEmail, userLevel, userDistrict, userBlock]);
+  }, [backendBase, search, levelFilter, statusFilter, refreshKey, userEmail, userLevel, userDistrict, userBlock]);
 
   const startForward = (asset: SimpleAsset) => {
     if (userLevel === "block") return;
@@ -124,13 +129,65 @@ export default function AssetListPage() {
         const data = await res.json().catch(() => ({}));
         throw new Error(data.error || "Forwarding failed");
       }
+      const data = await res.json();
       setActionMessage("Asset forwarded and history updated");
       setForwardingId(null);
       setRefreshKey((k) => k + 1);
+      if (data?.challan?.id) {
+        router.push(`/admin/challans?highlight=${encodeURIComponent(data.challan.id)}`);
+      } else {
+        router.push("/admin/challans");
+      }
     } catch (err: any) {
       setError(err.message || "Forwarding failed");
     }
   };
+
+  const saveAsset = async (asset: SimpleAsset) => {
+    try {
+      const res = await fetch(`${backendBase}/assets/admin-list/${encodeURIComponent(asset.id)}`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          ...(userEmail ? { "x-user-email": userEmail } : {}),
+        },
+        body: JSON.stringify({
+          ...asset,
+          quantity: Number(asset.quantity) || 1,
+          value: asset.value,
+        }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || "Update failed");
+      }
+      setEditAsset(null);
+      setActionMessage("Asset updated");
+      setRefreshKey((k) => k + 1);
+    } catch (err: any) {
+      setError(err.message || "Failed to update asset");
+    }
+  };
+
+  const deleteAsset = async (asset: SimpleAsset) => {
+    if (!confirm(`Delete ${asset.name}?`)) return;
+    try {
+      const res = await fetch(`${backendBase}/assets/admin-list/${encodeURIComponent(asset.id)}`, {
+        method: "DELETE",
+        headers: { ...(userEmail ? { "x-user-email": userEmail } : {}) },
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || "Delete failed");
+      }
+      setActionMessage("Asset deleted");
+      setRefreshKey((k) => k + 1);
+    } catch (err: any) {
+      setError(err.message || "Failed to delete asset");
+    }
+  };
+
+  const formatValue = (val: string) => (val?.startsWith("₹") ? val : `₹${val || "0"}`);
 
   const exportCsv = async () => {
     const headers = ["Name", "Type", "Category", "Location", "Level", "Status", "Value"];
@@ -235,6 +292,7 @@ export default function AssetListPage() {
                 <th className="px-2 py-2">Level</th>
                 <th className="px-2 py-2">Status</th>
                 <th className="px-2 py-2">Value</th>
+                <th className="px-2 py-2">Quantity</th>
                 <th className="px-2 py-2">Actions</th>
               </tr>
             </thead>
@@ -271,16 +329,17 @@ export default function AssetListPage() {
                     <td className="px-2 py-2">
                       <Badge label={asset.status.toLowerCase()} tone={asset.status === "Maintenance" ? "high" : "low"} />
                     </td>
-                    <td className="px-2 py-2 text-slate-900">{asset.value}</td>
+                    <td className="px-2 py-2 text-slate-900">{formatValue(asset.value)}</td>
+                    <td className="px-2 py-2 text-slate-900">{asset.quantity ?? 1}</td>
                     <td className="px-2 py-2">
                       <div className="flex items-center gap-2 whitespace-nowrap text-[#00133c] overflow-x-auto">
-                        <button aria-label="View">
+                        <button aria-label="View" onClick={() => setViewAsset(asset)}>
                           <Eye className="h-4 w-4" />
                         </button>
-                        <button aria-label="Edit">
+                        <button aria-label="Edit" onClick={() => setEditAsset(asset)}>
                           <Pencil className="h-4 w-4" />
                         </button>
-                        <button aria-label="Delete" className="text-rose-600 hover:text-rose-700">
+                        <button aria-label="Delete" className="text-rose-600 hover:text-rose-700" onClick={() => deleteAsset(asset)}>
                           <Trash2 className="h-4 w-4" />
                         </button>
                         <Link
@@ -302,43 +361,6 @@ export default function AssetListPage() {
                         >
                           Forward to
                         </button>
-                        {forwardingId === asset.id && userLevel !== "block" && (
-                          <div className="flex items-center gap-2 text-xs whitespace-nowrap">
-                            {userLevel === "state" && (
-                              <select
-                                className="rounded border border-slate-200 px-2 py-1"
-                                value={selectedDistrict}
-                                onChange={(e) => {
-                                  setSelectedDistrict(e.target.value);
-                                  const first = (blocksByDistrict[e.target.value] || [])[0] || "";
-                                  setSelectedBlock(first);
-                                }}
-                              >
-                                {districts.map((d) => (
-                                  <option key={d}>{d}</option>
-                                ))}
-                              </select>
-                            )}
-                            <select
-                              className="rounded border border-slate-200 px-2 py-1"
-                              value={selectedBlock}
-                              onChange={(e) => setSelectedBlock(e.target.value)}
-                            >
-                              {(blocksByDistrict[selectedDistrict || userDistrict || districts[0]] || []).map((b) => (
-                                <option key={b}>{b}</option>
-                              ))}
-                            </select>
-                            <button
-                              onClick={() => confirmForward(asset.id)}
-                              className="rounded bg-[#00133c] px-2 py-1 text-white"
-                            >
-                              Send
-                            </button>
-                            <button className="text-xs text-slate-500" onClick={() => setForwardingId(null)}>
-                              Cancel
-                            </button>
-                          </div>
-                        )}
                       </div>
                     </td>
                 </tr>
@@ -347,6 +369,165 @@ export default function AssetListPage() {
           </table>
         </div>
       </Card>
+      {forwardingId && userLevel !== "block" && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
+          <div className="w-full max-w-md rounded-2xl bg-white p-4 shadow-xl">
+            <h3 className="text-lg font-semibold text-slate-900">Forward Asset</h3>
+            <p className="text-sm text-slate-600">Select destination and send. A challan will be generated.</p>
+            <div className="mt-3 space-y-3">
+              {userLevel === "state" && (
+                <div>
+                  <label className="text-sm font-semibold text-slate-800">District</label>
+                  <select
+                    className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                    value={selectedDistrict}
+                    onChange={(e) => {
+                      setSelectedDistrict(e.target.value);
+                      const first = (blocksByDistrict[e.target.value] || [])[0] || "";
+                      setSelectedBlock(first);
+                    }}
+                  >
+                    {districts.map((d) => (
+                      <option key={d}>{d}</option>
+                    ))}
+                  </select>
+                </div>
+              )}
+              <div>
+                <label className="text-sm font-semibold text-slate-800">Block</label>
+                <select
+                  className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                  value={selectedBlock}
+                  onChange={(e) => setSelectedBlock(e.target.value)}
+                >
+                  {(blocksByDistrict[selectedDistrict || userDistrict || districts[0]] || []).map((b) => (
+                    <option key={b}>{b}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+            <div className="mt-4 flex justify-end gap-2">
+              <button className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700" onClick={() => setForwardingId(null)}>
+                Cancel
+              </button>
+              <button className="rounded-lg bg-[#00133c] px-4 py-2 text-sm font-semibold text-white" onClick={() => confirmForward(forwardingId)}>
+                Send
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {viewAsset && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
+          <div className="w-full max-w-md rounded-2xl bg-white p-4 shadow-xl">
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-semibold text-slate-900">Asset Details</h3>
+              <button className="text-sm text-slate-600" onClick={() => setViewAsset(null)}>
+                Close
+              </button>
+            </div>
+            <div className="mt-3 space-y-2 text-sm text-slate-700">
+              <p className="font-semibold">{viewAsset.name}</p>
+              <p>ID: {viewAsset.id}</p>
+              <p>Type: {viewAsset.type}</p>
+              <p>Category: {viewAsset.category}</p>
+              <p>Location: {viewAsset.location}</p>
+              <p>Level: {viewAsset.level || "state"}</p>
+              {viewAsset.district && <p>District: {viewAsset.district}</p>}
+              {viewAsset.block && <p>Block: {viewAsset.block}</p>}
+              <p>Status: {viewAsset.status}</p>
+              <p>Quantity: {viewAsset.quantity ?? 1}</p>
+              <p>Value: {formatValue(viewAsset.value)}</p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {editAsset && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
+          <div className="w-full max-w-lg rounded-2xl bg-white p-4 shadow-xl">
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-semibold text-slate-900">Edit Asset</h3>
+              <button className="text-sm text-slate-600" onClick={() => setEditAsset(null)}>
+                Close
+              </button>
+            </div>
+            <div className="mt-3 grid gap-3 md:grid-cols-2">
+              <div className="md:col-span-2">
+                <label className="text-sm font-semibold text-slate-800">Name</label>
+                <input
+                  className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                  value={editAsset.name}
+                  onChange={(e) => setEditAsset({ ...editAsset, name: e.target.value })}
+                />
+              </div>
+              <div>
+                <label className="text-sm font-semibold text-slate-800">Type</label>
+                <input
+                  className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                  value={editAsset.type}
+                  onChange={(e) => setEditAsset({ ...editAsset, type: e.target.value })}
+                />
+              </div>
+              <div>
+                <label className="text-sm font-semibold text-slate-800">Category</label>
+                <input
+                  className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                  value={editAsset.category}
+                  onChange={(e) => setEditAsset({ ...editAsset, category: e.target.value })}
+                />
+              </div>
+              <div>
+                <label className="text-sm font-semibold text-slate-800">Location</label>
+                <input
+                  className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                  value={editAsset.location}
+                  onChange={(e) => setEditAsset({ ...editAsset, location: e.target.value })}
+                />
+              </div>
+              <div>
+                <label className="text-sm font-semibold text-slate-800">Status</label>
+                <select
+                  className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                  value={editAsset.status}
+                  onChange={(e) => setEditAsset({ ...editAsset, status: e.target.value })}
+                >
+                  <option>Active</option>
+                  <option>Maintenance</option>
+                  <option>In Storage</option>
+                </select>
+              </div>
+              <div>
+                <label className="text-sm font-semibold text-slate-800">Quantity</label>
+                <input
+                  className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                  type="number"
+                  min={0}
+                  value={editAsset.quantity ?? 1}
+                  onChange={(e) => setEditAsset({ ...editAsset, quantity: Number(e.target.value) })}
+                />
+              </div>
+              <div>
+                <label className="text-sm font-semibold text-slate-800">Value</label>
+                <input
+                  className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                  value={editAsset.value}
+                  onChange={(e) => setEditAsset({ ...editAsset, value: e.target.value })}
+                />
+              </div>
+            </div>
+            <div className="mt-4 flex justify-end gap-2">
+              <button className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700" onClick={() => setEditAsset(null)}>
+                Cancel
+              </button>
+              <button className="rounded-lg bg-[#00133c] px-4 py-2 text-sm font-semibold text-white" onClick={() => saveAsset(editAsset)}>
+                Save
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

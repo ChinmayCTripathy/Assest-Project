@@ -12,7 +12,7 @@ export default function GenerateReportPage() {
     department: "All Departments",
     fromDate: "",
     toDate: "",
-    include: ["Executive Summary", "Detailed Breakdown", "Charts and Graphs", "AI Recommendations"],
+    include: [] as string[],
     filters: {},
     quickReport: null as string | null,
   });
@@ -106,13 +106,14 @@ export default function GenerateReportPage() {
             ))}
           </div>
           <div className="mt-3">
-            <p className="text-sm font-semibold text-slate-800">Include in Report</p>
+            <p className="text-sm font-semibold text-slate-800">Additional Report Data</p>
             <div className="mt-2 grid gap-2 md:grid-cols-2">
               {[
                 "Executive Summary",
                 "Detailed Breakdown",
                 "Charts and Graphs",
                 "AI Recommendations",
+                "Damaged Item(s)",
                 "Comparison with Last Period",
               ].map((item) => (
                 <label key={item} className="flex items-center gap-2 text-sm text-slate-700">
