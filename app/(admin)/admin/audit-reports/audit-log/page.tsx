@@ -42,12 +42,13 @@ export default function AuditLogPage() {
   const filtered = useMemo(() => {
     const q = search.toLowerCase();
     return entries.filter((entry) => {
+      const tsLocal = new Date(entry.timestamp).toLocaleString("en-GB", { timeZone: "Asia/Kolkata" });
       const matchesSearch =
         !q ||
         entry.user.toLowerCase().includes(q) ||
         entry.action.toLowerCase().includes(q) ||
         entry.details.toLowerCase().includes(q) ||
-        entry.timestamp.toLowerCase().includes(q) ||
+        tsLocal.toLowerCase().includes(q) ||
         entry.ip.toLowerCase().includes(q);
 
       const matchesUser = user ? entry.user.toLowerCase().includes(user.toLowerCase()) : true;
@@ -136,9 +137,11 @@ export default function AuditLogPage() {
                     </td>
                   </tr>
                 )}
-                {filtered.map((entry) => (
+                {filtered.map((entry) => {
+                  const tsDisplay = new Date(entry.timestamp).toLocaleString("en-GB", { timeZone: "Asia/Kolkata" });
+                  return (
                   <tr key={entry.timestamp + entry.user} className="text-slate-800">
-                    <td className="px-2 py-2">{entry.timestamp}</td>
+                    <td className="px-2 py-2">{tsDisplay}</td>
                     <td className="px-2 py-2">{entry.user}</td>
                     <td className="px-2 py-2">{entry.action}</td>
                     <td className="px-2 py-2">{entry.details}</td>
@@ -153,7 +156,8 @@ export default function AuditLogPage() {
                       </button>
                     </td>
                   </tr>
-                ))}
+                    );
+                  })}
               </tbody>
             </table>
           </div>
@@ -176,7 +180,8 @@ export default function AuditLogPage() {
             </div>
             <div className="mt-3 space-y-2 text-sm text-slate-700">
               <p>
-                <span className="font-semibold">Timestamp:</span> {selected.timestamp}
+                <span className="font-semibold">Timestamp:</span>{" "}
+                {new Date(selected.timestamp).toLocaleString("en-GB", { timeZone: "Asia/Kolkata" })}
               </p>
               <p>
                 <span className="font-semibold">User:</span> {selected.user}

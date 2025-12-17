@@ -43,6 +43,9 @@ export default function StockInPage() {
             unit: i.unit,
             batchNumber: (i as any).batch || (i as any).batchNumber,
             expiryDate: (i as any).expiry || (i as any).expiryDate,
+            minRequired: (i as any).minRequired,
+            reorderPoint: (i as any).reorderPoint,
+            value: (i as any).value,
           })),
         }),
       });
@@ -125,6 +128,32 @@ export default function StockInPage() {
                       setItems((prev) => {
                         const next = [...prev];
                         (next[idx] as any).expiry = e.target.value;
+                        return next;
+                      })
+                    }
+                  />
+                  <input
+                    className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                    placeholder="Minimum Required Qty"
+                    type="number"
+                    value={(item as any).minRequired ?? ""}
+                    onChange={(e) =>
+                      setItems((prev) => {
+                        const next = [...prev];
+                        (next[idx] as any).minRequired = Number(e.target.value);
+                        return next;
+                      })
+                    }
+                  />
+                  <input
+                    className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                    placeholder="Reorder Point"
+                    type="number"
+                    value={(item as any).reorderPoint ?? ""}
+                    onChange={(e) =>
+                      setItems((prev) => {
+                        const next = [...prev];
+                        (next[idx] as any).reorderPoint = Number(e.target.value);
                         return next;
                       })
                     }

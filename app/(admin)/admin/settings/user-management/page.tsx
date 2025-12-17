@@ -13,6 +13,9 @@ export default function UserManagementPage() {
   const [list, setList] = useState<any[]>([]);
   const [search, setSearch] = useState("");
   const base = process.env.NEXT_PUBLIC_BACKEND_URL || "";
+  const roles = ["admin", "warehouse", "auditor", "maintenance"];
+  const levels = ["state", "district", "block"];
+  const statuses = ["active", "inactive"];
 
   useEffect(() => {
     const load = async () => {
@@ -151,20 +154,34 @@ export default function UserManagementPage() {
             <h3 className="text-lg font-semibold text-slate-900">Add User</h3>
             <div className="mt-3 grid gap-3 md:grid-cols-2">
               {[
-                { label: "Full Name", key: "name" },
-                { label: "Email", key: "email" },
-                { label: "Role", key: "role" },
-                { label: "Level", key: "level" },
-                { label: "Status", key: "status" },
-                { label: "Department", key: "department" },
+                { label: "Full Name", key: "name", type: "text" },
+                { label: "Email", key: "email", type: "text" },
+                { label: "Role", key: "role", type: "select", options: roles },
+                { label: "Level", key: "level", type: "select", options: levels },
+                { label: "Status", key: "status", type: "select", options: statuses },
+                { label: "Department", key: "department", type: "text" },
               ].map((field) => (
                 <div key={field.key}>
                   <label className="text-sm font-semibold text-slate-800">{field.label}</label>
-                  <input
-                    className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
-                    value={(newUser as any)[field.key] || ""}
-                    onChange={(e) => setNewUser((prev: any) => ({ ...prev, [field.key]: e.target.value }))}
-                  />
+                  {field.type === "select" ? (
+                    <select
+                      className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                      value={(newUser as any)[field.key] || ""}
+                      onChange={(e) => setNewUser((prev: any) => ({ ...prev, [field.key]: e.target.value }))}
+                    >
+                      {(field.options || []).map((opt) => (
+                        <option key={opt} value={opt}>
+                          {opt}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input
+                      className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                      value={(newUser as any)[field.key] || ""}
+                      onChange={(e) => setNewUser((prev: any) => ({ ...prev, [field.key]: e.target.value }))}
+                    />
+                  )}
                 </div>
               ))}
             </div>
@@ -203,20 +220,34 @@ export default function UserManagementPage() {
             <h3 className="text-lg font-semibold text-slate-900">Edit User</h3>
             <div className="mt-3 grid gap-3 md:grid-cols-2">
               {[
-                { label: "Full Name", key: "name" },
-                { label: "Email", key: "email" },
-                { label: "Role", key: "role" },
-                { label: "Level", key: "level" },
-                { label: "Status", key: "status" },
-                { label: "Department", key: "department" },
+                { label: "Full Name", key: "name", type: "text" },
+                { label: "Email", key: "email", type: "text" },
+                { label: "Role", key: "role", type: "select", options: roles },
+                { label: "Level", key: "level", type: "select", options: levels },
+                { label: "Status", key: "status", type: "select", options: statuses },
+                { label: "Department", key: "department", type: "text" },
               ].map((field) => (
                 <div key={field.key}>
                   <label className="text-sm font-semibold text-slate-800">{field.label}</label>
-                  <input
-                    className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
-                    value={(editing as any)[field.key] || ""}
-                    onChange={(e) => setEditing((prev: any) => ({ ...prev, [field.key]: e.target.value }))}
-                  />
+                  {field.type === "select" ? (
+                    <select
+                      className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                      value={(editing as any)[field.key] || ""}
+                      onChange={(e) => setEditing((prev: any) => ({ ...prev, [field.key]: e.target.value }))}
+                    >
+                      {(field.options || []).map((opt) => (
+                        <option key={opt} value={opt}>
+                          {opt}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input
+                      className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                      value={(editing as any)[field.key] || ""}
+                      onChange={(e) => setEditing((prev: any) => ({ ...prev, [field.key]: e.target.value }))}
+                    />
+                  )}
                 </div>
               ))}
             </div>

@@ -18,7 +18,16 @@ export default function StockDashboardPage() {
   const [totals, setTotals] = useState(stockDashboardMock.totals);
   const [stockStatusTrend, setStockStatusTrend] = useState(stockDashboardMock.stockStatusTrend);
   const [distribution, setDistribution] = useState(stockDashboardMock.distribution);
+  const [expiryCount, setExpiryCount] = useState(0);
   const base = process.env.NEXT_PUBLIC_BACKEND_URL || "";
+  const formatValue = (val: number) => {
+    if (!val) return "₹0";
+    const crore = 10000000;
+    const lakh = 100000;
+    if (val >= crore) return `₹${(val / crore).toFixed(1)} Cr`;
+    if (val >= lakh) return `₹${(val / lakh).toFixed(1)} L`;
+    return `₹${val.toLocaleString("en-IN")}`;
+  };
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -78,7 +87,7 @@ export default function StockDashboardPage() {
         },
       ],
     }),
-    []
+    [stockStatusTrend]
   );
 
   const pieData = useMemo(
@@ -91,20 +100,33 @@ export default function StockDashboardPage() {
         },
       ],
     }),
-    []
+    [distribution]
   );
 
+  useEffect(() => {
+    const loadExpiry = async () => {
+      try {
+        const res = await fetch(`${base}/inventory/expiry-alerts`, { headers: { "ngrok-skip-browser-warning": "true" } });
+        const data = await res.json();
+        setExpiryCount(data?.items?.length || 0);
+      } catch (err) {
+        console.error(err);
+      }
+    };
+    if (base) loadExpiry();
+  }, [base]);
+
   const kpis = [
-    { label: "Total Items", value: totals.items, helper: "+245 this month", icon: <Box className="h-5 w-5 text-blue-600" />, href: "/admin/inventory/warehouse-inventory" },
+    { label: "Total Items", value: totals.items, helper: "", icon: <Box className="h-5 w-5 text-blue-600" />, href: "/admin/inventory/warehouse-inventory" },
     { label: "Low Stock Items", value: totals.lowStock, helper: "Needs attention", icon: <AlertCircle className="h-5 w-5 text-rose-600" />, href: "/admin/inventory/low-stock-alerts" },
     { label: "Overstock Items", value: totals.overstock, helper: "Consider redistribution", icon: <ArrowUpRightSquare className="h-5 w-5 text-amber-600" />, href: "/admin/inventory/overstock-alerts" },
-    { label: "Stock Value", value: totals.value, helper: totals.delta, icon: <TrendingUp className="h-5 w-5 text-emerald-600" />, href: "/admin/inventory/stock-dashboard" },
+    { label: "Stock Value", value: formatValue(totals.value as any), helper: totals.delta, icon: <TrendingUp className="h-5 w-5 text-emerald-600" />, href: "/admin/inventory/warehouse-inventory" },
   ];
 
   const alerts = [
-    { label: "Low Stock Alerts", value: "67 Items", helper: "Require immediate restocking", tone: "bg-rose-50 text-rose-700 border-rose-100", icon: <PackageSearch className="h-4 w-4" /> },
-    { label: "Expiring Soon", value: "23 Items", helper: "Expiring in next 30 days", tone: "bg-amber-50 text-amber-700 border-amber-100", icon: <Clock3 className="h-4 w-4" /> },
-    { label: "Overstock Items", value: "51 Items", helper: "Consider redistribution", tone: "bg-blue-50 text-blue-700 border-blue-100", icon: <WarehouseIcon className="h-4 w-4" /> },
+    { label: "Low Stock Alerts", value: `${totals.lowStock} Items`, helper: "Require immediate restocking", tone: "bg-rose-50 text-rose-700 border-rose-100", icon: <PackageSearch className="h-4 w-4" /> },
+    { label: "Expiring Soon", value: `${expiryCount} Items`, helper: "Expiring in next 30 days", tone: "bg-amber-50 text-amber-700 border-amber-100", icon: <Clock3 className="h-4 w-4" /> },
+    { label: "Overstock Items", value: `${totals.overstock} Items`, helper: "Consider redistribution", tone: "bg-blue-50 text-blue-700 border-blue-100", icon: <WarehouseIcon className="h-4 w-4" /> },
   ].filter((alert) => {
     if (role === "warehouse" && (alert.label === "Low Stock Alerts" || alert.label === "Overstock Items")) return false;
     return true;

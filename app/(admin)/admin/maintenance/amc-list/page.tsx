@@ -9,6 +9,7 @@ import { DateInput } from "@/app/components/DateInput";
 type ScheduleEntry = {
   id: string;
   assetId: string;
+  assetName?: string;
   date: string;
   priority: string;
   notes: string;
@@ -28,6 +29,8 @@ export default function AmcListPage() {
   const [renewing, setRenewing] = useState(false);
   const [renewEnd, setRenewEnd] = useState("");
   const [renewCost, setRenewCost] = useState("");
+  const [showAddAmc, setShowAddAmc] = useState(false);
+  const [newAmc, setNewAmc] = useState({ asset: "", assetId: "", vendor: "", contact: "", cost: "", start: "", end: "" });
   const base = (process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:4000/api").replace(/\/+$/g, "");
 
   useEffect(() => {
@@ -89,12 +92,20 @@ export default function AmcListPage() {
       <Card className="p-4">
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <h3 className="text-lg font-semibold text-slate-900">AMC Contracts ({amcList.length})</h3>
-          <button
-            onClick={() => setShowFilters((v) => !v)}
-            className="self-start rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
-          >
-            Filters
-          </button>
+          <div className="flex gap-2">
+            <button
+              onClick={() => setShowFilters((v) => !v)}
+              className="self-start rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              Filters
+            </button>
+            <button
+              onClick={() => setShowAddAmc(true)}
+              className="self-start rounded-lg bg-[#00133c] px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-[#102a63]"
+            >
+              + Add New AMC
+            </button>
+          </div>
         </div>
         {showFilters && (
           <div className="mt-2 grid gap-2 rounded-xl border border-slate-100 bg-slate-50 p-3 md:grid-cols-2 lg:grid-cols-4">
@@ -117,6 +128,7 @@ export default function AmcListPage() {
             <thead>
               <tr className="text-left text-slate-500">
                 <th className="px-2 py-2">Asset</th>
+                <th className="px-2 py-2">Asset ID</th>
                 <th className="px-2 py-2">Vendor</th>
                 <th className="px-2 py-2">Start Date</th>
                 <th className="px-2 py-2">End Date</th>
@@ -130,6 +142,7 @@ export default function AmcListPage() {
               {filteredAmc.map((amc) => (
                 <tr key={amc.asset} className="text-slate-800">
                   <td className="px-2 py-2">{amc.asset}</td>
+                  <td className="px-2 py-2">{amc.assetId || "-"}</td>
                   <td className="px-2 py-2">{amc.vendor}</td>
                   <td className="px-2 py-2">{amc.start}</td>
                   <td className="px-2 py-2">{amc.end}</td>
@@ -234,6 +247,95 @@ export default function AmcListPage() {
           </div>
         </div>
       )}
+      {showAddAmc && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
+          <div className="w-full max-w-lg rounded-2xl bg-white p-5 shadow-xl">
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-semibold text-slate-900">Add New AMC</h3>
+              <button className="text-sm text-slate-600" onClick={() => setShowAddAmc(false)}>
+                Close
+              </button>
+            </div>
+            <div className="mt-3 grid gap-3 md:grid-cols-2">
+              <div className="md:col-span-2">
+                <label className="text-sm font-semibold text-slate-800">Asset Name</label>
+                <input
+                  className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                  value={newAmc.asset}
+                  onChange={(e) => setNewAmc({ ...newAmc, asset: e.target.value })}
+                />
+              </div>
+              <div>
+                <label className="text-sm font-semibold text-slate-800">Asset ID</label>
+                <input
+                  className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                  value={newAmc.assetId}
+                  onChange={(e) => setNewAmc({ ...newAmc, assetId: e.target.value })}
+                />
+              </div>
+              <div>
+                <label className="text-sm font-semibold text-slate-800">Vendor</label>
+                <input
+                  className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                  value={newAmc.vendor}
+                  onChange={(e) => setNewAmc({ ...newAmc, vendor: e.target.value })}
+                />
+              </div>
+              <div>
+                <label className="text-sm font-semibold text-slate-800">Vendor Contact</label>
+                <input
+                  className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                  value={newAmc.contact}
+                  onChange={(e) => setNewAmc({ ...newAmc, contact: e.target.value })}
+                />
+              </div>
+              <div>
+                <label className="text-sm font-semibold text-slate-800">Annual Cost</label>
+                <input
+                  className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                  value={newAmc.cost}
+                  onChange={(e) => setNewAmc({ ...newAmc, cost: e.target.value })}
+                />
+              </div>
+              <div>
+                <label className="text-sm font-semibold text-slate-800">Start Date</label>
+                <DateInput value={newAmc.start} onChange={(e) => setNewAmc({ ...newAmc, start: e.target.value })} />
+              </div>
+              <div>
+                <label className="text-sm font-semibold text-slate-800">End Date</label>
+                <DateInput value={newAmc.end} onChange={(e) => setNewAmc({ ...newAmc, end: e.target.value })} />
+              </div>
+            </div>
+            <div className="mt-4 flex justify-end gap-2">
+              <button className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700" onClick={() => setShowAddAmc(false)}>
+                Cancel
+              </button>
+              <button
+                className="rounded-lg bg-[#00133c] px-4 py-2 text-sm font-semibold text-white"
+                onClick={async () => {
+                  try {
+                    const res = await fetch(`${base}/maintenance/amc`, {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json", "ngrok-skip-browser-warning": "true" },
+                      body: JSON.stringify(newAmc),
+                    });
+                    if (!res.ok) throw new Error("Failed to add AMC");
+                    const data = await res.json();
+                    if (data?.amc) {
+                      setAmcList((prev) => [data.amc, ...prev]);
+                    }
+                    setShowAddAmc(false);
+                  } catch (err) {
+                    alert("Failed to add AMC");
+                  }
+                }}
+              >
+                Add AMC
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <Card className="p-4">
         <div className="flex items-center justify-between">
@@ -253,6 +355,7 @@ export default function AmcListPage() {
               <thead>
                 <tr className="text-left text-slate-500">
                   <th className="px-2 py-2">Asset ID</th>
+                  <th className="px-2 py-2">Asset Name</th>
                   <th className="px-2 py-2">Date</th>
                   <th className="px-2 py-2">Priority</th>
                   <th className="px-2 py-2">Notes</th>
@@ -263,6 +366,7 @@ export default function AmcListPage() {
                 {schedule.map((s) => (
                   <tr key={s.id} className="text-slate-800">
                     <td className="px-2 py-2 font-semibold">{s.assetId}</td>
+                    <td className="px-2 py-2">{s.assetName || "-"}</td>
                     <td className="px-2 py-2">{s.date}</td>
                     <td className="px-2 py-2">
                       <Badge label={s.priority} tone={s.priority.toLowerCase() === "high" ? "high" : s.priority.toLowerCase() === "low" ? "low" : "medium"} />

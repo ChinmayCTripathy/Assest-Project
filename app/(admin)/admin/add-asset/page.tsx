@@ -7,7 +7,7 @@ import { Card } from "@/app/components/Card";
 
 export default function AddAssetPage() {
   const router = useRouter();
-  const [form, setForm] = useState({ assetId: "", name: "", type: "", category: "", location: "", status: "Active", value: "" });
+  const [form, setForm] = useState({ assetId: "", name: "", type: "", category: "", location: "", status: "Active", value: "", quantity: 1 });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [userMeta] = useState(() => {
@@ -198,6 +198,16 @@ export default function AddAssetPage() {
                 placeholder="₹0"
                 value={form.value}
                 onChange={(e) => setForm({ ...form, value: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className="text-sm font-semibold text-slate-800">Quantity</label>
+              <input
+                className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                type="number"
+                min={1}
+                value={form.quantity}
+                onChange={(e) => setForm({ ...form, quantity: Number(e.target.value) || 1 })}
               />
             </div>
           </div>

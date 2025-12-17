@@ -8,7 +8,7 @@ import { DateInput } from "@/app/components/DateInput";
 
 export default function ScheduleServicePage() {
   const router = useRouter();
-  const [form, setForm] = useState({ assetId: "", date: "", priority: "Medium", notes: "" });
+  const [form, setForm] = useState({ assetId: "", assetName: "", date: "", priority: "Medium", notes: "" });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const backendBase = (process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:4000/api").replace(/\/+$/g, "");
@@ -55,6 +55,15 @@ export default function ScheduleServicePage() {
                 value={form.assetId}
                 onChange={(e) => setForm({ ...form, assetId: e.target.value })}
                 required
+              />
+            </div>
+            <div>
+              <label className="text-sm font-semibold text-slate-800">Asset Name</label>
+              <input
+                className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                placeholder="Asset display name"
+                value={form.assetName}
+                onChange={(e) => setForm({ ...form, assetName: e.target.value })}
               />
             </div>
             <div>

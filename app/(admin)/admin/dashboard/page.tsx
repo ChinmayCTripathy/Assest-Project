@@ -5,13 +5,14 @@ import Link from "next/link";
 import { Card } from "@/app/components/Card";
 import KpiStat from "@/app/components/KpiStat";
 import PageHeader from "@/app/components/PageHeader";
-import { Warehouse, LineChart, Wrench, FileText, Bot, Settings as SettingsIcon, PackageSearch, Clock3, AlertTriangle, ArrowUpRight, ArrowDownRight, CheckCircle2, Activity, Clock } from "lucide-react";
-import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, BarElement, ArcElement, Tooltip, Legend } from "chart.js";
-import { Line, Bar, Pie } from "react-chartjs-2";
+import { Warehouse, LineChart, Wrench, FileText, Bot, Settings as SettingsIcon } from "lucide-react";
+import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, ArcElement, Tooltip, Legend, BarElement } from "chart.js";
+import { Line, Pie } from "react-chartjs-2";
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, BarElement, ArcElement, Tooltip, Legend);
 
 export default function AdminDashboardPage() {
+  const apiBase = (process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:4000/api").replace(/\/+$/g, "");
   const [role, setRole] = useState<"admin" | "warehouse" | "auditor">(() => {
     if (typeof window !== "undefined") {
       const stored = sessionStorage.getItem("userRole");
@@ -19,105 +20,100 @@ export default function AdminDashboardPage() {
     }
     return "admin";
   });
+  const [kpis, setKpis] = useState({
+    totalAssets: 0,
+    inventoryValue: 0,
+    lowStock: 0,
+    expiry: 0,
+    amc: { total: 0, active: 0, expiring: 0, expired: 0 },
+  });
+  const [details, setDetails] = useState<{ categoryDistribution: { label: string; value: number }[]; trend: { label: string; value: number }[] }>({
+    categoryDistribution: [],
+    trend: [],
+  });
 
   useEffect(() => {
     if (typeof window === "undefined") return;
     const stored = sessionStorage.getItem("userRole");
     if (stored === "warehouse") setRole("warehouse");
+    const load = async () => {
+      try {
+        const headers: Record<string, string> = { "ngrok-skip-browser-warning": "true" };
+        if (sessionStorage.getItem("userLevel")) headers["x-user-level"] = sessionStorage.getItem("userLevel") as string;
+        if (sessionStorage.getItem("userDistrict")) headers["x-user-district"] = sessionStorage.getItem("userDistrict") as string;
+        if (sessionStorage.getItem("userBlock")) headers["x-user-block"] = sessionStorage.getItem("userBlock") as string;
+        const res = await fetch(`${apiBase}/kpis`, { headers });
+        if (!res.ok) throw new Error("Failed to load KPIs");
+        const data = await res.json();
+        setKpis({
+          totalAssets: data?.assets?.total || 0,
+          inventoryValue: data?.inventory?.totalValue || 0,
+          lowStock: data?.inventory?.lowStock || 0,
+          expiry: data?.expiry?.total || 0,
+          amc: data?.amc || { total: 0, active: 0, expiring: 0, expired: 0 },
+        });
+        const detailRes = await fetch(`${apiBase}/kpis/details`, { headers });
+        if (detailRes.ok) {
+          const detailData = await detailRes.json();
+          setDetails({
+            categoryDistribution: detailData?.categoryDistribution || [],
+            trend: detailData?.trend || [],
+          });
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    };
+    load();
   }, []);
 
-  const kpis =
+  const formattedValue = (val: number) => {
+    if (!val) return "₹0";
+    const crore = 10000000;
+    const lakh = 100000;
+    if (val >= crore) return `₹${(val / crore).toFixed(1)} Cr`;
+    if (val >= lakh) return `₹${(val / lakh).toFixed(1)} L`;
+    return `₹${val.toLocaleString("en-IN")}`;
+  };
+
+  const kpiCards =
     role === "warehouse"
       ? [
-          { label: "Stock In (Today)", value: "127", helper: "+15.2%", href: "/admin/inventory/stock-in" },
-          { label: "Stock Out (Today)", value: "94", helper: "+8.5%", href: "/admin/inventory/stock-out" },
-          { label: "Items Expiring Soon", value: "23", helper: "Next 30 days", href: "/admin/inventory/expiry-alerts" },
-          { label: "Slow-Moving Items", value: "18", helper: ">90 days", href: "/admin/inventory/stock-dashboard" },
+          { label: "Low Stock Alerts", value: kpis.lowStock, href: "/admin/inventory/low-stock-alerts" },
+          { label: "Expiry Alerts", value: kpis.expiry, href: "/admin/inventory/expiry-alerts" },
+          { label: "Inventory Value", value: formattedValue(kpis.inventoryValue), href: "/admin/inventory/warehouse-inventory" },
+          { label: "Total Assets", value: kpis.totalAssets, href: "/admin/asset-list" },
         ]
       : [
-          { label: "Total Assets", value: "2,847", helper: "+12.5%", href: "/admin/asset-list" },
-          { label: "Inventory Value", value: "₹45.2M", helper: "+8.2%", href: "/admin/inventory/warehouse-inventory" },
-          { label: "Upcoming AMC", value: "23", helper: "Next 30 days", href: "/admin/maintenance/amc-list" },
-          { label: "Low Stock Alerts", value: "15", helper: "Requires action", href: "/admin/inventory/low-stock-alerts" },
-          { label: "Fraud Risk Alerts", value: "3", helper: "High priority", href: "/admin/ai-analytics/fraud-detection" },
+          { label: "Total Assets", value: kpis.totalAssets, href: "/admin/asset-list" },
+          { label: "Inventory Value", value: formattedValue(kpis.inventoryValue), href: "/admin/inventory/warehouse-inventory" },
+          { label: "Low Stock Alerts", value: kpis.lowStock, href: "/admin/inventory/low-stock-alerts" },
+          { label: "Expiry Alerts", value: kpis.expiry, href: "/admin/inventory/expiry-alerts" },
+          { label: "Active AMCs", value: kpis.amc.active || 0, href: "/admin/maintenance/amc-list" },
         ];
 
   const quickAccess =
     role === "warehouse"
       ? [
-          { title: "Inventory Management", description: "Stock tracking, alerts & warehouse operations", icon: Warehouse, tone: "bg-blue-50 text-blue-700" },
-          { title: "Asset Management", description: "View assets, scan items & track movement", icon: Bot, tone: "bg-emerald-50 text-emerald-700" },
+          { title: "Inventory Management", description: "Stock tracking, alerts & warehouse operations", icon: Warehouse, tone: "bg-blue-50 text-blue-700", href: "/admin/inventory/stock-dashboard" },
+          { title: "Asset Management", description: "View assets, scan items & track movement", icon: Bot, tone: "bg-emerald-50 text-emerald-700", href: "/admin/asset-list" },
         ]
       : [
-          { title: "Inventory", description: "Manage stock & warehouse", icon: Warehouse, tone: "bg-blue-50 text-blue-700" },
-          { title: "AI Analytics", description: "Predictions & insights", icon: LineChart, tone: "bg-emerald-50 text-emerald-700" },
-          { title: "Maintenance", description: "AMC & service tracking", icon: Wrench, tone: "bg-amber-50 text-amber-700" },
-          { title: "Audit & Reports", description: "Generate & view reports", icon: FileText, tone: "bg-indigo-50 text-indigo-700" },
-          { title: "AI Assistant", description: "Chatbot & voice support", icon: Bot, tone: "bg-pink-50 text-pink-700" },
-          { title: "Settings", description: "Users & configuration", icon: SettingsIcon, tone: "bg-slate-50 text-slate-700" },
+          { title: "Inventory", description: "Manage stock & warehouse", icon: Warehouse, tone: "bg-blue-50 text-blue-700", href: "/admin/inventory/stock-dashboard" },
+          { title: "AI Analytics", description: "Predictions & insights", icon: LineChart, tone: "bg-emerald-50 text-emerald-700", href: "/admin/ai-analytics/insights" },
+          { title: "Maintenance", description: "AMC & service tracking", icon: Wrench, tone: "bg-amber-50 text-amber-700", href: "/admin/maintenance/amc-list" },
+          { title: "Audit & Reports", description: "Generate & view reports", icon: FileText, tone: "bg-indigo-50 text-indigo-700", href: "/admin/audit-reports/audit-log" },
+          { title: "AI Assistant", description: "Chatbot & voice support", icon: Bot, tone: "bg-pink-50 text-pink-700", href: "/admin/ai-assistant/chatbot" },
+          { title: "User Management", description: "Manage users & roles", icon: SettingsIcon, tone: "bg-slate-50 text-slate-700", href: "/admin/settings/user-management" },
         ];
-
-  const aiPreview = [
-    { title: "Demand Forecast", text: "Demand expected to increase by 25% next month", action: "View Details →" },
-    { title: "Expiry Prediction", text: "12 items at risk of expiring in the next 2 weeks", action: "View Items →" },
-    { title: "Maintenance Alert", text: "5 assets showing signs of potential breakdown", action: "Schedule Service →" },
-  ];
-
-  const recentActivities = [
-    { title: "Asset Added", detail: "MRI Scanner - Unit 5", time: "10 mins ago" },
-    { title: "Low Stock Alert", detail: "Surgical Gloves", time: "25 mins ago" },
-    { title: "AMC Scheduled", detail: "X-Ray Machine - ICU", time: "1 hour ago" },
-    { title: "Fraud Alert", detail: "Unauthorized movement detected", time: "2 hours ago" },
-    { title: "Stock In", detail: "Medical Supplies - Batch 234", time: "3 hours ago" },
-  ];
-
-  const warehouseTasks = [
-    { label: "Receive medical supplies shipment", time: "09:00 AM", status: "high", done: true, icon: <CheckCircle2 className="h-5 w-5 text-emerald-500" /> },
-    { label: "Process stock out for Ward A", time: "10:30 AM", status: "high", done: true, icon: <CheckCircle2 className="h-5 w-5 text-emerald-500" /> },
-    { label: "Quality check - Pharmaceutical batch", time: "02:00 PM", status: "high", done: false, icon: <Activity className="h-5 w-5 text-blue-600" /> },
-    { label: "Update inventory counts", time: "04:00 PM", status: "medium", done: false, icon: <Clock className="h-5 w-5 text-slate-600" /> },
-    { label: "Label and organize new equipment", time: "05:00 PM", status: "low", done: false, icon: <Clock className="h-5 w-5 text-slate-600" /> },
-  ];
-
-  const warehouseExpiring = [
-    { label: "Surgical Gloves (Box)", qty: "45 units", date: "2025-12-15", days: 25 },
-    { label: "Saline Solution 500ml", qty: "120 units", date: "2025-12-20", days: 30 },
-    { label: "Bandages (Sterile)", qty: "80 units", date: "2025-12-08", days: 18 },
-  ];
-
-  const auditorReports = [
-    { id: "AUD-2025-0234", area: "Pharmacy", status: "completed", compliance: "98%", date: "2025-11-18" },
-    { id: "AUD-2025-0235", area: "ICU Ward", status: "completed", compliance: "95%", date: "2025-11-19" },
-    { id: "AUD-2025-0236", area: "Main Warehouse", status: "in-progress", compliance: "92%", date: "2025-11-20" },
-  ];
-
-  const auditorAlerts = [
-    { title: "Movement Irregularity", detail: "Asset moved without proper authorization - MRI Scanner Unit 3", status: "investigating", priority: "high priority" },
-    { title: "Inventory Discrepancy", detail: "Stock count mismatch in surgical supplies - 45 units unaccounted", status: "resolved", priority: "medium priority" },
-    { title: "Fraud Alert", detail: "Duplicate entry detected for asset transfer", status: "investigating", priority: "high priority" },
-  ];
-
-  const auditorDiscrepancyFlags = [
-    { title: "X-Ray Machine - Ward B", detail: "Location mismatch", time: "2 days ago" },
-    { title: "Wheelchair ID: WC-234", detail: "Missing from inventory", time: "1 day ago" },
-    { title: "Medical Supplies Batch 445", detail: "Quantity discrepancy", time: "3 hours ago" },
-  ];
 
   const lineData = useMemo(
     () => ({
-      labels: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+      labels: details.trend.length ? details.trend.map((t) => t.label) : ["Jan", "Feb", "Mar", "Apr", "May", "Jun"],
       datasets: [
         {
-          label: "Stock In",
-          data: [120, 135, 145, 125, 123, 80, 42],
-          borderColor: "#10b981",
-          backgroundColor: "#10b981",
-          tension: 0.3,
-          pointRadius: 4,
-        },
-        {
-          label: "Stock Out",
-          data: [95, 112, 110, 120, 90, 68, 32],
+          label: "Assets Added",
+          data: details.trend.length ? details.trend.map((t) => t.value) : [0, 0, 0, 0, 0, 0],
           borderColor: "#2563eb",
           backgroundColor: "#2563eb",
           tension: 0.3,
@@ -125,68 +121,20 @@ export default function AdminDashboardPage() {
         },
       ],
     }),
-    []
+    [details.trend]
   );
 
-const barData = useMemo(
+  const pieData = useMemo(
     () => ({
-      labels: ["Pharmaceuticals", "Equipment", "Consumables", "Other"],
+      labels: details.categoryDistribution.length ? details.categoryDistribution.map((c) => c.label) : ["No Data"],
       datasets: [
         {
-          label: "In Stock",
-          data: [1150, 340, 1950, 420],
-          backgroundColor: "#10b981",
-        },
-        {
-          label: "Low Stock",
-          data: [20, 5, 35, 10],
-          backgroundColor: "#f59e0b",
-        },
-        {
-          label: "Overstock",
-          data: [10, 2, 15, 5],
-          backgroundColor: "#2563eb",
+          data: details.categoryDistribution.length ? details.categoryDistribution.map((c) => c.value) : [1],
+          backgroundColor: ["#2563eb", "#10b981", "#f59e0b", "#a855f7", "#ef4444", "#14b8a6"],
         },
       ],
     }),
-    []
-  );
-
-  const auditBarData = useMemo(
-    () => ({
-      labels: ["Jan", "Feb", "Mar", "Apr", "May", "Jun"],
-      datasets: [
-        {
-          label: "Completed",
-          data: [45, 52, 48, 55, 60, 58],
-          backgroundColor: "#10b981",
-        },
-        {
-          label: "Issues Found",
-          data: [3, 2, 4, 2, 5, 3],
-          backgroundColor: "#f97316",
-        },
-        {
-          label: "Pending",
-          data: [5, 3, 2, 1, 3, 2],
-          backgroundColor: "#facc15",
-        },
-      ],
-    }),
-    []
-  );
-
-  const compliancePie = useMemo(
-    () => ({
-      labels: ["Compliant: 94%", "Under Review: 1%", "Major Issues: 1%", "Minor Issues: 4%"],
-      datasets: [
-        {
-          data: [94, 1, 1, 4],
-          backgroundColor: ["#10b981", "#60a5fa", "#f97316", "#facc15"],
-        },
-      ],
-    }),
-    []
+    [details.categoryDistribution]
   );
 
   return (
@@ -221,7 +169,7 @@ const barData = useMemo(
       />
 
       <div className={`grid gap-4 ${role === "warehouse" ? "md:grid-cols-2 lg:grid-cols-4" : "md:grid-cols-2 lg:grid-cols-5"}`}>
-        {kpis.map((kpi) => (
+        {kpiCards.map((kpi) => (
           <KpiStat key={kpi.label} label={kpi.label} value={kpi.value} helper={kpi.helper} href={kpi.href} />
         ))}
       </div>
@@ -231,19 +179,7 @@ const barData = useMemo(
         <div className={`mt-3 grid gap-3 ${role === "warehouse" || role === "auditor" ? "md:grid-cols-2" : "md:grid-cols-2 lg:grid-cols-3"}`}>
           {quickAccess.map((item) => {
             const Icon = item.icon;
-            const href = item.title.includes("Inventory")
-              ? "/admin/inventory/stock-dashboard"
-              : item.title.includes("Asset Management")
-                ? "/admin/asset-list"
-                : item.title.includes("AI Analytics")
-                  ? "/admin/ai-analytics/insights"
-                  : item.title.includes("Maintenance")
-                    ? "/admin/maintenance/amc-list"
-                    : item.title.includes("Audit")
-                      ? "/admin/audit-reports/audit-log"
-                      : item.title.includes("Assistant")
-                        ? "/admin/ai-assistant/chatbot"
-                        : "/admin/settings/profile-settings";
+            const href = item.href || "/admin/dashboard";
 
             return (
               <Link
@@ -264,76 +200,37 @@ const barData = useMemo(
         </div>
       </Card>
 
-      {role === "admin" && (
-        <div className="grid gap-4 lg:grid-cols-2">
-          <Card className="p-4">
-            <h3 className="text-lg font-semibold text-slate-900">AI Insights Preview</h3>
-            <div className="mt-3 space-y-3">
-              {aiPreview.map((item) => {
-                const href = item.title.includes("Demand")
-                  ? "/admin/ai-analytics/demand-forecast"
-                  : item.title.includes("Expiry")
-                    ? "/admin/ai-analytics/expiry-prediction"
-                    : "/admin/maintenance/schedule-service";
-                return (
-                  <div key={item.title} className="rounded-xl border border-slate-100 bg-white px-4 py-3 shadow-inner">
-                    <p className="font-semibold text-slate-900">{item.title}</p>
-                    <p className="text-sm text-slate-600">{item.text}</p>
-                    <Link href={href} className="mt-2 inline-block text-sm font-semibold text-orange-600">
-                      {item.action}
-                    </Link>
-                  </div>
-                );
-              })}
-            </div>
-          </Card>
-          <Card className="p-4">
-            <h3 className="text-lg font-semibold text-slate-900">Recent Activities</h3>
-            <div className="mt-3 space-y-3">
-              {recentActivities.map((item) => (
-                <div key={item.title} className="flex items-center justify-between rounded-xl border border-slate-100 px-4 py-3">
-                  <div>
-                    <p className="font-semibold text-slate-900">{item.title}</p>
-                    <p className="text-sm text-slate-600">{item.detail}</p>
-                  </div>
-                  <p className="text-xs text-slate-500">{item.time}</p>
-                </div>
-              ))}
-            </div>
-          </Card>
-        </div>
-      )}
-      {role === "auditor" && (
-        <div className="grid gap-4 lg:grid-cols-2">
-          <Card className="p-4">
-            <h3 className="text-lg font-semibold text-slate-900">Monthly Audit Performance</h3>
-            <div className="h-80">
-              <Bar
-                data={auditBarData}
-                options={{
-                  responsive: true,
-                  maintainAspectRatio: false,
-                  plugins: { legend: { position: "bottom" } },
-                  scales: { y: { beginAtZero: true } },
-                }}
-              />
-            </div>
-          </Card>
-          <Card className="p-4">
-            <h3 className="text-lg font-semibold text-slate-900">Compliance Status Distribution</h3>
-            <div className="h-80">
-              <Pie
-                data={compliancePie}
-                options={{
-                  responsive: true,
-                  maintainAspectRatio: false,
-                  plugins: { legend: { position: "bottom" } },
-                }}
-              />
-            </div>
-          </Card>
-        </div>
-      )}
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card className="p-4">
+          <h3 className="text-lg font-semibold text-slate-900">Asset Trend</h3>
+          <div className="mt-3">
+            <Line
+              data={lineData}
+              options={{
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { position: "bottom" } },
+                scales: { y: { beginAtZero: true } },
+              }}
+              height={260}
+            />
+          </div>
+        </Card>
+        <Card className="p-4">
+          <h3 className="text-lg font-semibold text-slate-900">Asset Distribution by Category</h3>
+          <div className="mt-3 flex items-center justify-center">
+            <Pie
+              data={pieData}
+              options={{
+                plugins: { legend: { position: "right" } },
+                responsive: true,
+                maintainAspectRatio: false,
+              }}
+              height={260}
+            />
+          </div>
+        </Card>
+      </div>
       {role === "warehouse" && (
         <div className="grid gap-4 lg:grid-cols-2">
           <Card className="p-4">
