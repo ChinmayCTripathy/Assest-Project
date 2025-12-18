@@ -1,25 +1,19 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Card } from "@/app/components/Card";
 import KpiStat from "@/app/components/KpiStat";
 import PageHeader from "@/app/components/PageHeader";
-import { Warehouse, LineChart, Wrench, FileText, Bot, Settings as SettingsIcon } from "lucide-react";
+import { Warehouse, LineChart, Wrench, FileText, Bot, Settings as SettingsIcon, Clock3 } from "lucide-react";
 import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, ArcElement, Tooltip, Legend, BarElement } from "chart.js";
-import { Line, Pie } from "react-chartjs-2";
+import { Bar, Line, Pie } from "react-chartjs-2";
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, BarElement, ArcElement, Tooltip, Legend);
 
 export default function AdminDashboardPage() {
   const apiBase = (process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:4000/api").replace(/\/+$/g, "");
-  const [role, setRole] = useState<"admin" | "warehouse" | "auditor">(() => {
-    if (typeof window !== "undefined") {
-      const stored = sessionStorage.getItem("userRole");
-      if (stored === "warehouse" || stored === "auditor") return stored;
-    }
-    return "admin";
-  });
+  const [role, setRole] = useState<"admin" | "warehouse" | "auditor">("admin");
   const [kpis, setKpis] = useState({
     totalAssets: 0,
     inventoryValue: 0,
@@ -35,7 +29,8 @@ export default function AdminDashboardPage() {
   useEffect(() => {
     if (typeof window === "undefined") return;
     const stored = sessionStorage.getItem("userRole");
-    if (stored === "warehouse") setRole("warehouse");
+    if (stored === "warehouse" || stored === "auditor") setRole(stored);
+    else setRole("admin");
     const load = async () => {
       try {
         const headers: Record<string, string> = { "ngrok-skip-browser-warning": "true" };
@@ -137,6 +132,26 @@ export default function AdminDashboardPage() {
     [details.categoryDistribution]
   );
 
+  const barData = useMemo(
+    () => ({
+      labels: details.categoryDistribution.length ? details.categoryDistribution.map((c) => c.label) : ["No Data"],
+      datasets: [
+        {
+          label: "Count",
+          data: details.categoryDistribution.length ? details.categoryDistribution.map((c) => c.value) : [0],
+          backgroundColor: "#2563eb",
+        },
+      ],
+    }),
+    [details.categoryDistribution]
+  );
+
+  const warehouseTasks: { label: string; time: string; status: "high" | "medium" | "low"; done: boolean; icon: ReactNode }[] = [];
+  const warehouseExpiring: { label: string; days: number; qty: number; date: string }[] = [];
+  const auditorReports: { id: string; area: string; compliance: string; status: string; date: string }[] = [];
+  const auditorAlerts: { title: string; detail: string; priority: string; status: string }[] = [];
+  const auditorDiscrepancyFlags: { title: string; detail: string; time: string }[] = [];
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -170,7 +185,7 @@ export default function AdminDashboardPage() {
 
       <div className={`grid gap-4 ${role === "warehouse" ? "md:grid-cols-2 lg:grid-cols-4" : "md:grid-cols-2 lg:grid-cols-5"}`}>
         {kpiCards.map((kpi) => (
-          <KpiStat key={kpi.label} label={kpi.label} value={kpi.value} helper={kpi.helper} href={kpi.href} />
+          <KpiStat key={kpi.label} label={kpi.label} value={kpi.value} href={kpi.href} />
         ))}
       </div>
 
@@ -200,10 +215,10 @@ export default function AdminDashboardPage() {
         </div>
       </Card>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Card className="p-4">
+      <div className="grid gap-4 lg:grid-cols-12">
+        <Card className="p-4 lg:col-span-4">
           <h3 className="text-lg font-semibold text-slate-900">Asset Trend</h3>
-          <div className="mt-3">
+          <div className="mt-3 h-[260px]">
             <Line
               data={lineData}
               options={{
@@ -212,21 +227,24 @@ export default function AdminDashboardPage() {
                 plugins: { legend: { position: "bottom" } },
                 scales: { y: { beginAtZero: true } },
               }}
-              height={260}
             />
           </div>
         </Card>
-        <Card className="p-4">
+        <Card className="p-4 lg:col-span-8">
           <h3 className="text-lg font-semibold text-slate-900">Asset Distribution by Category</h3>
-          <div className="mt-3 flex items-center justify-center">
+          <div className="mt-3 h-[260px] flex items-center justify-center">
             <Pie
               data={pieData}
               options={{
-                plugins: { legend: { position: "right" } },
+                plugins: {
+                  legend: {
+                    position: "right",
+                    labels: { boxWidth: 10, font: { size: 11 } },
+                  },
+                },
                 responsive: true,
                 maintainAspectRatio: false,
               }}
-              height={260}
             />
           </div>
         </Card>
