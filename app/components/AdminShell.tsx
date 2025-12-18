@@ -10,21 +10,17 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
   const [showLogout, setShowLogout] = useState(false);
   const [navOpen, setNavOpen] = useState(true);
   const [isMobile, setIsMobile] = useState(false);
-  const [role, setRole] = useState<"admin" | "warehouse" | "auditor" | null>(() => {
-    if (typeof window !== "undefined") {
-      const stored = sessionStorage.getItem("userRole");
-      if (stored === "admin" || stored === "warehouse" || stored === "auditor") return stored;
-    }
-    return null;
-  });
+  const [role, setRole] = useState<"admin" | "warehouse" | "auditor">("admin");
   const router = useRouter();
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const storedRole = (sessionStorage.getItem("userRole") as "admin" | "warehouse" | null) || null;
-    setRole(storedRole);
-    if (!storedRole) {
+    const storedRole = sessionStorage.getItem("userRole");
+    if (storedRole === "admin" || storedRole === "warehouse" || storedRole === "auditor") {
+      setRole(storedRole);
+    } else {
       router.push("/login");
+      return;
     }
     const handleResize = () => {
       const mobile = window.innerWidth < 768;
@@ -43,7 +39,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
 
   return (
     <div className="relative min-h-screen bg-slate-50 text-slate-900 px-3 md:px-6">
-      <SidebarAdmin open={navOpen || !isMobile} onLogout={() => setShowLogout(true)} role={role || "admin"} />
+      <SidebarAdmin open={navOpen || !isMobile} onLogout={() => setShowLogout(true)} role={role} />
       <div className="flex min-h-screen flex-col">
         <TopbarAdmin navOpen={navOpen} onToggleNav={() => isMobile && setNavOpen((v) => !v)} isMobile={isMobile} />
         <main

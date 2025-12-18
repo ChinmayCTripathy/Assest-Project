@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronDown, LogOut } from "lucide-react";
@@ -80,6 +80,13 @@ export default function SidebarAdmin({ open = true, onLogout, role = "admin" }: 
     return groups;
   }, [role]);
 
+  useEffect(() => {
+    if (Object.keys(openGroups).length > 0) return;
+    const match = filteredGroups.find((group) => group.items?.some((item) => item.href === pathname));
+    if (!match) return;
+    setOpenGroups({ [match.label]: true });
+  }, [filteredGroups, openGroups, pathname]);
+
   return (
     <aside
       className={`fixed left-0 top-[132px] z-30 flex h-[calc(100vh-132px)] w-64 flex-col bg-[#00133c] px-3 py-6 shadow-xl transition-transform duration-200 md:top-[72px] md:h-[calc(100vh-72px)] ${
@@ -94,7 +101,7 @@ export default function SidebarAdmin({ open = true, onLogout, role = "admin" }: 
           .map((group) => {
             const Icon = group.icon;
             const isLinkGroup = !!group.href;
-            const groupOpen = openGroups[group.label] ?? true;
+            const groupOpen = openGroups[group.label] ?? false;
             const items =
               role === "warehouse"
                 ? group.items.filter((item) => {

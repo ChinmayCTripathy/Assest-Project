@@ -8,6 +8,41 @@ import { DateInput } from "@/app/components/DateInput";
 
 type AuditEntry = { timestamp: string; user: string; action: string; details: string; ip: string; meta?: any };
 
+const IST_OFFSET_MINUTES = 330;
+
+function parseAuditTimestampMs(input: string): number | null {
+  if (!input) return null;
+
+  const parsed = Date.parse(input);
+  if (!Number.isNaN(parsed)) return parsed;
+
+  // "17/12/2025, 17:07:47" (IST display string)
+  const ddmmyyyy = input.match(/^(\d{2})\/(\d{2})\/(\d{4}),?\s*(\d{2}):(\d{2}):(\d{2})$/);
+  if (ddmmyyyy) {
+    const [, dd, mm, yyyy, hh, min, ss] = ddmmyyyy;
+    return (
+      Date.UTC(Number(yyyy), Number(mm) - 1, Number(dd), Number(hh), Number(min), Number(ss)) - IST_OFFSET_MINUTES * 60_000
+    );
+  }
+
+  // "2025-11-20 14:35:22" (legacy mock / display string)
+  const ymd = input.match(/^(\d{4})-(\d{2})-(\d{2})\s+(\d{2}):(\d{2}):(\d{2})$/);
+  if (ymd) {
+    const [, yyyy, mm, dd, hh, min, ss] = ymd;
+    return (
+      Date.UTC(Number(yyyy), Number(mm) - 1, Number(dd), Number(hh), Number(min), Number(ss)) - IST_OFFSET_MINUTES * 60_000
+    );
+  }
+
+  return null;
+}
+
+function formatIstTimestamp(input: string): string {
+  const ms = parseAuditTimestampMs(input);
+  if (ms === null) return input || "—";
+  return new Date(ms).toLocaleString("en-GB", { timeZone: "Asia/Kolkata" });
+}
+
 export default function AuditLogPage() {
   const [entries, setEntries] = useState<AuditEntry[]>([]);
   const [search, setSearch] = useState("");
@@ -42,7 +77,7 @@ export default function AuditLogPage() {
   const filtered = useMemo(() => {
     const q = search.toLowerCase();
     return entries.filter((entry) => {
-      const tsLocal = new Date(entry.timestamp).toLocaleString("en-GB", { timeZone: "Asia/Kolkata" });
+      const tsLocal = formatIstTimestamp(entry.timestamp);
       const matchesSearch =
         !q ||
         entry.user.toLowerCase().includes(q) ||
@@ -55,7 +90,7 @@ export default function AuditLogPage() {
       const matchesAction = action ? entry.action.toLowerCase().includes(action.toLowerCase()) : true;
       const matchesIp = ip ? entry.ip.toLowerCase().includes(ip.toLowerCase()) : true;
 
-      const dateVal = new Date(entry.timestamp).getTime();
+      const dateVal = parseAuditTimestampMs(entry.timestamp) ?? NaN;
       const afterFrom = fromDate ? dateVal >= new Date(fromDate).getTime() : true;
       const beforeTo = toDate ? dateVal <= new Date(toDate).getTime() : true;
 
@@ -138,26 +173,26 @@ export default function AuditLogPage() {
                   </tr>
                 )}
                 {filtered.map((entry) => {
-                  const tsDisplay = new Date(entry.timestamp).toLocaleString("en-GB", { timeZone: "Asia/Kolkata" });
+                  const tsDisplay = formatIstTimestamp(entry.timestamp);
                   return (
-                  <tr key={entry.timestamp + entry.user} className="text-slate-800">
-                    <td className="px-2 py-2">{tsDisplay}</td>
-                    <td className="px-2 py-2">{entry.user}</td>
-                    <td className="px-2 py-2">{entry.action}</td>
-                    <td className="px-2 py-2">{entry.details}</td>
-                    <td className="px-2 py-2">{entry.ip}</td>
-                    <td className="px-2 py-2 text-center">
-                      <button
+                    <tr key={entry.timestamp + entry.user} className="text-slate-800">
+                      <td className="px-2 py-2">{tsDisplay}</td>
+                      <td className="px-2 py-2">{entry.user}</td>
+                      <td className="px-2 py-2">{entry.action}</td>
+                      <td className="px-2 py-2">{entry.details}</td>
+                      <td className="px-2 py-2">{entry.ip}</td>
+                      <td className="px-2 py-2 text-center">
+                        <button
                         onClick={() => setSelected(entry)}
                         className="rounded-full border border-slate-200 p-2 text-slate-600 hover:bg-slate-50"
                         aria-label="View details"
                       >
                         <Info className="h-4 w-4" />
                       </button>
-                    </td>
+                      </td>
                   </tr>
-                    );
-                  })}
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -181,7 +216,7 @@ export default function AuditLogPage() {
             <div className="mt-3 space-y-2 text-sm text-slate-700">
               <p>
                 <span className="font-semibold">Timestamp:</span>{" "}
-                {new Date(selected.timestamp).toLocaleString("en-GB", { timeZone: "Asia/Kolkata" })}
+                {formatIstTimestamp(selected.timestamp)}
               </p>
               <p>
                 <span className="font-semibold">User:</span> {selected.user}
