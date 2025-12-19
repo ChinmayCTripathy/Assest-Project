@@ -11,6 +11,9 @@ import PravatiImg from "./Smt_Pravati_Parida.png";
 import CabinetImg from "./Cabinet_Minister.png";
 import DirectorImg from "./Director_of_public_health_Dr_Nilakantha_Mishra.png";
 
+const REQUIRED_PASSWORD = "Test123";
+const PASSWORD_RULE = /^(?=.*[a-z])(?=.*[A-Z])(?=.*[\d\W]).+$/;
+
 export default function LoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState("user@osmcl.com");
@@ -29,6 +32,15 @@ export default function LoginPage() {
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     const lower = email.toLowerCase();
+
+    if (!PASSWORD_RULE.test(password)) {
+      setError("Password must include uppercase, lowercase, and a number/symbol.");
+      return;
+    }
+    if (password !== REQUIRED_PASSWORD) {
+      setError("Invalid password.");
+      return;
+    }
 
     const variants = [
       { suffix: ".admin.state@osmcl.com", role: "admin", level: "state" },
