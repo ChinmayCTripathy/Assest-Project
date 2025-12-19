@@ -6,11 +6,6 @@
       "static/css/app/layout.css",
       "static/chunks/app/layout.js"
     ],
-    "/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/page.js"
-    ],
     "/login/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
@@ -30,56 +25,6 @@
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
       "static/chunks/app/(admin)/admin/asset-list/page.js"
-    ],
-    "/(admin)/admin/audit-reports/audit-log/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/(admin)/admin/audit-reports/audit-log/page.js"
-    ],
-    "/(admin)/admin/inventory/low-stock-alerts/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/(admin)/admin/inventory/low-stock-alerts/page.js"
-    ],
-    "/(admin)/admin/purchase-orders/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/(admin)/admin/purchase-orders/page.js"
-    ],
-    "/(admin)/admin/maintenance/amc-list/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/(admin)/admin/maintenance/amc-list/page.js"
-    ],
-    "/(admin)/admin/ai-assistant/chatbot/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/(admin)/admin/ai-assistant/chatbot/page.js"
-    ],
-    "/(admin)/admin/inventory/stock-dashboard/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/(admin)/admin/inventory/stock-dashboard/page.js"
-    ],
-    "/(admin)/admin/inventory/expiry-alerts/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/(admin)/admin/inventory/expiry-alerts/page.js"
-    ],
-    "/(admin)/admin/inventory/warehouse-inventory/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/(admin)/admin/inventory/warehouse-inventory/page.js"
-    ],
-    "/(admin)/admin/inventory/stock-out/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/(admin)/admin/inventory/stock-out/page.js"
-    ],
-    "/(admin)/admin/inventory/overstock-alerts/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/(admin)/admin/inventory/overstock-alerts/page.js"
     ]
   }
 }
