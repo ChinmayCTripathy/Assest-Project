@@ -13,10 +13,10 @@ export default function AddAssetPage() {
   const [userMeta] = useState(() => {
     if (typeof window === "undefined") return { level: "state", district: "", block: "", email: "" } as any;
     return {
-      level: (sessionStorage.getItem("userLevel") as any) || "state",
-      district: sessionStorage.getItem("userDistrict") || "",
-      block: sessionStorage.getItem("userBlock") || "",
-      email: sessionStorage.getItem("userEmail") || "",
+      level: (sessionStorage.getItem("userLevel") || localStorage.getItem("userLevel")) as any || "state",
+      district: sessionStorage.getItem("userDistrict") || localStorage.getItem("userDistrict") || "",
+      block: sessionStorage.getItem("userBlock") || localStorage.getItem("userBlock") || "",
+      email: sessionStorage.getItem("userEmail") || localStorage.getItem("userEmail") || "",
     };
   });
   const [assignDistrict, setAssignDistrict] = useState("");
@@ -42,6 +42,18 @@ export default function AddAssetPage() {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!form.name.trim() || !form.type.trim() || !form.category.trim() || !form.location.trim()) {
+      setError("Asset Name, Type, Category, and Location are required.");
+      return;
+    }
+    if (!form.value.trim()) {
+      setError("Asset Value is required.");
+      return;
+    }
+    if (!form.quantity || form.quantity <= 0) {
+      setError("Quantity must be at least 1.");
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
@@ -198,6 +210,7 @@ export default function AddAssetPage() {
                 placeholder="₹0"
                 value={form.value}
                 onChange={(e) => setForm({ ...form, value: e.target.value })}
+                required
               />
             </div>
             <div>
@@ -208,6 +221,7 @@ export default function AddAssetPage() {
                 min={1}
                 value={form.quantity}
                 onChange={(e) => setForm({ ...form, quantity: Number(e.target.value) || 1 })}
+                required
               />
             </div>
           </div>

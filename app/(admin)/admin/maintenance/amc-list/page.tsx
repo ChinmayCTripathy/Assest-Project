@@ -5,6 +5,7 @@ import { Card } from "@/app/components/Card";
 import { Badge } from "@/app/components/Badge";
 import PageHeader from "@/app/components/PageHeader";
 import { DateInput } from "@/app/components/DateInput";
+import { formatINR } from "@/app/lib/formatters";
 
 type ScheduleEntry = {
   id: string;
@@ -31,6 +32,8 @@ export default function AmcListPage() {
   const [renewCost, setRenewCost] = useState("");
   const [showAddAmc, setShowAddAmc] = useState(false);
   const [newAmc, setNewAmc] = useState({ asset: "", assetId: "", vendor: "", contact: "", cost: "", start: "", end: "" });
+  const [addAmcError, setAddAmcError] = useState<string | null>(null);
+  const [renewError, setRenewError] = useState<string | null>(null);
   const base = (process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:4000/api").replace(/\/+$/g, "");
 
   useEffect(() => {
@@ -75,7 +78,7 @@ export default function AmcListPage() {
   const summary = [
     { label: "Total AMCs", value: filteredAmc.length },
     { label: "Active Contracts", value: filteredAmc.filter((a) => a.status.includes("active")).length },
-    { label: "Expiring Soon", value: filteredAmc.filter((a) => a.status.includes("expiring")).length },
+    { label: "Expiring Soon", value: filteredAmc.filter((a) => a.status.includes("expiring")).length, helper: "<30 days" },
     { label: "Expired", value: filteredAmc.filter((a) => a.status.includes("expired")).length },
   ];
   return (
@@ -86,6 +89,7 @@ export default function AmcListPage() {
           <Card key={item.label} className="p-4">
             <p className="text-sm font-semibold text-slate-700">{item.label}</p>
             <p className="mt-2 text-2xl font-bold text-slate-900">{item.value}</p>
+            {"helper" in item && item.helper && <p className="text-xs text-slate-500">{item.helper}</p>}
           </Card>
         ))}
       </div>
@@ -100,7 +104,10 @@ export default function AmcListPage() {
               Filters
             </button>
             <button
-              onClick={() => setShowAddAmc(true)}
+              onClick={() => {
+                setAddAmcError(null);
+                setShowAddAmc(true);
+              }}
               className="self-start rounded-lg bg-[#00133c] px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-[#102a63]"
             >
               + Add New AMC
@@ -147,7 +154,7 @@ export default function AmcListPage() {
                   <td className="px-2 py-2">{amc.start}</td>
                   <td className="px-2 py-2">{amc.end}</td>
                   <td className="px-2 py-2">{amc.daysLeft}</td>
-                  <td className="px-2 py-2">{amc.cost}</td>
+                  <td className="px-2 py-2">{formatINR(amc.cost)}</td>
                     <td className="px-2 py-2">
                       <Badge label={amc.status} tone={amc.status.includes("expired") ? "critical" : amc.status.includes("expiring") ? "high" : "low"} />
                     </td>
@@ -193,7 +200,7 @@ export default function AmcListPage() {
                 <span className="font-semibold">End:</span> {detailAsset.end}
               </p>
               <p>
-                <span className="font-semibold">Annual Cost:</span> {detailAsset.cost}
+                <span className="font-semibold">Annual Cost:</span> {formatINR(detailAsset.cost)}
               </p>
               <p>
                 <span className="font-semibold">Status:</span> {detailAsset.status}
@@ -216,6 +223,11 @@ export default function AmcListPage() {
                   disabled={renewing || !renewEnd}
                   onClick={async () => {
                     try {
+                      setRenewError(null);
+                      if (!renewEnd) {
+                        setRenewError("Renewal end date is required.");
+                        return;
+                      }
                       setRenewing(true);
                       const res = await fetch(`${base}/maintenance/amc/${encodeURIComponent(detailAsset.asset)}/renew`, {
                         method: "POST",
@@ -233,7 +245,7 @@ export default function AmcListPage() {
                       }
                     } catch (err) {
                       console.error(err);
-                      alert("Renewal failed");
+                      setRenewError("Renewal failed");
                     } finally {
                       setRenewing(false);
                     }
@@ -242,6 +254,7 @@ export default function AmcListPage() {
                 >
                   {renewing ? "Saving..." : "Renew"}
                 </button>
+                {renewError && <p className="text-xs text-rose-600">{renewError}</p>}
               </div>
             )}
           </div>
@@ -252,7 +265,13 @@ export default function AmcListPage() {
           <div className="w-full max-w-lg rounded-2xl bg-white p-5 shadow-xl">
             <div className="flex items-center justify-between">
               <h3 className="text-lg font-semibold text-slate-900">Add New AMC</h3>
-              <button className="text-sm text-slate-600" onClick={() => setShowAddAmc(false)}>
+              <button
+                className="text-sm text-slate-600"
+                onClick={() => {
+                  setAddAmcError(null);
+                  setShowAddAmc(false);
+                }}
+              >
                 Close
               </button>
             </div>
@@ -314,6 +333,11 @@ export default function AmcListPage() {
                 className="rounded-lg bg-[#00133c] px-4 py-2 text-sm font-semibold text-white"
                 onClick={async () => {
                   try {
+                    setAddAmcError(null);
+                    if (!newAmc.asset.trim() || !newAmc.assetId.trim() || !newAmc.vendor.trim() || !newAmc.contact.trim() || !newAmc.cost.trim() || !newAmc.start || !newAmc.end) {
+                      setAddAmcError("All fields are required.");
+                      return;
+                    }
                     const res = await fetch(`${base}/maintenance/amc`, {
                       method: "POST",
                       headers: { "Content-Type": "application/json", "ngrok-skip-browser-warning": "true" },
@@ -324,15 +348,17 @@ export default function AmcListPage() {
                     if (data?.amc) {
                       setAmcList((prev) => [data.amc, ...prev]);
                     }
+                    setNewAmc({ asset: "", assetId: "", vendor: "", contact: "", cost: "", start: "", end: "" });
                     setShowAddAmc(false);
                   } catch (err) {
-                    alert("Failed to add AMC");
+                    setAddAmcError("Failed to add AMC");
                   }
                 }}
               >
                 Add AMC
               </button>
             </div>
+            {addAmcError && <p className="mt-2 text-xs text-rose-600">{addAmcError}</p>}
           </div>
         </div>
       )}

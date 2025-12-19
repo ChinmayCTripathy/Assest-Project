@@ -33,7 +33,7 @@ export default function SidebarAdmin({ open = true, onLogout, role = "admin" }: 
             g.items = g.items.filter((item) => item.href === "/admin/asset-list" || item.href === "/admin/scan-asset");
           }
           if (g.label === "Inventory") {
-            g.items = g.items.filter((item) => !["/admin/inventory/low-stock-alerts", "/admin/inventory/overstock-alerts"].includes(item.href));
+            g.items = g.items.filter((item) => item.href !== "/admin/purchase-orders");
           }
           if (g.label === "Settings") {
             g.label = "Profile";
@@ -106,7 +106,7 @@ export default function SidebarAdmin({ open = true, onLogout, role = "admin" }: 
               role === "warehouse"
                 ? group.items.filter((item) => {
                     if (["/admin/movement-history"].includes(item.href)) return false;
-                    if (["/admin/inventory/low-stock-alerts", "/admin/inventory/overstock-alerts"].includes(item.href)) return false;
+                    if (["/admin/purchase-orders"].includes(item.href)) return false;
                     if (["/admin/settings/user-management"].includes(item.href)) return false;
                     return true;
                   })

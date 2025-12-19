@@ -6,6 +6,11 @@ import { Badge } from "@/app/components/Badge";
 import PageHeader from "@/app/components/PageHeader";
 
 type WarehouseRow = { name: string; category: string; quantity: number; unit: string; location: string; value: string; status: string };
+const thresholdClasses: Record<string, string> = {
+  overstock: "bg-amber-50 border border-amber-100 text-amber-700",
+  low: "bg-rose-50 border border-rose-100 text-rose-700",
+  inStock: "bg-emerald-50 border border-emerald-100 text-emerald-700",
+};
 
 export default function WarehouseInventoryPage() {
   const [items, setItems] = useState<WarehouseRow[]>([]);
@@ -82,6 +87,20 @@ export default function WarehouseInventoryPage() {
   return (
     <div className="space-y-4">
       <PageHeader title="Warehouse Inventory" subtitle="Complete inventory listing with details" backHref="/admin/inventory/stock-dashboard" />
+      <div className="grid gap-3 md:grid-cols-3">
+        <Card className={`p-4 ${thresholdClasses.overstock}`}>
+          <p className="text-sm font-semibold">Overstock</p>
+          <p className="mt-2 text-sm font-semibold">Qty &gt; Max Limit</p>
+        </Card>
+        <Card className={`p-4 ${thresholdClasses.low}`}>
+          <p className="text-sm font-semibold">Low Stock</p>
+          <p className="mt-2 text-sm font-semibold">Qty &le; Minimum Required</p>
+        </Card>
+        <Card className={`p-4 ${thresholdClasses.inStock}`}>
+          <p className="text-sm font-semibold">In Stock</p>
+          <p className="mt-2 text-sm font-semibold">Min Required &lt; Qty &le; Max Limit</p>
+        </Card>
+      </div>
       <Card className="p-4">
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div className="flex w-full flex-col gap-2 md:flex-row md:items-center">

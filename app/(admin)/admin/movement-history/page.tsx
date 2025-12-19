@@ -58,10 +58,10 @@ export default function MovementHistoryPage() {
   const [userMeta] = useState(() => {
     if (typeof window === "undefined") return { email: "", level: "state", district: "", block: "" } as any;
     return {
-      email: sessionStorage.getItem("userEmail") || "",
-      level: (sessionStorage.getItem("userLevel") as any) || "state",
-      district: sessionStorage.getItem("userDistrict") || "",
-      block: sessionStorage.getItem("userBlock") || "",
+      email: sessionStorage.getItem("userEmail") || localStorage.getItem("userEmail") || "",
+      level: (sessionStorage.getItem("userLevel") || localStorage.getItem("userLevel")) as any || "state",
+      district: sessionStorage.getItem("userDistrict") || localStorage.getItem("userDistrict") || "",
+      block: sessionStorage.getItem("userBlock") || localStorage.getItem("userBlock") || "",
     };
   });
   const normalizeBase = () => {

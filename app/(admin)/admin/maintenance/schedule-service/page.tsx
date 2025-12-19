@@ -15,20 +15,24 @@ export default function ScheduleServicePage() {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!form.assetId.trim() || !form.assetName.trim() || !form.date) {
+      setError("Asset ID, Asset Name, and Service Date are required.");
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
-      const res = await fetch(`${backendBase}/maintenance/schedule`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "ngrok-skip-browser-warning": "true",
-          ...(typeof window !== "undefined" && sessionStorage.getItem("userEmail")
-            ? { "x-user-email": sessionStorage.getItem("userEmail") as string }
+        const res = await fetch(`${backendBase}/maintenance/schedule`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "ngrok-skip-browser-warning": "true",
+          ...(typeof window !== "undefined" && (sessionStorage.getItem("userEmail") || localStorage.getItem("userEmail"))
+            ? { "x-user-email": (sessionStorage.getItem("userEmail") || localStorage.getItem("userEmail")) as string }
             : {}),
-        },
-        body: JSON.stringify(form),
-      });
+          },
+          body: JSON.stringify(form),
+        });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
         throw new Error(data.error || "Failed to schedule service");
@@ -58,7 +62,7 @@ export default function ScheduleServicePage() {
               />
             </div>
             <div>
-              <label className="text-sm font-semibold text-slate-800">Asset Name</label>
+              <label className="text-sm font-semibold text-slate-800">Asset Name *</label>
               <input
                 className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
                 placeholder="Asset display name"

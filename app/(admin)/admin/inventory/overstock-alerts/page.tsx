@@ -27,6 +27,10 @@ export default function OverstockAlertsPage() {
 
   const redistribute = async (item: any) => {
     setMessage(null);
+    if (!district || !block) {
+      setMessage("Select a district and block before redistributing.");
+      return;
+    }
     try {
       await fetch(`${base}/inventory/redistribute`, {
         method: "POST",
@@ -34,8 +38,8 @@ export default function OverstockAlertsPage() {
         body: JSON.stringify({
           name: item.name,
           quantity: Math.min(item.excessQuantity || 0, item.currentStock || 0),
-          toDistrict: district || "Sambalpur",
-          toBlock: block || "Block 1",
+          toDistrict: district,
+          toBlock: block,
         }),
       });
       setMessage("Redistribution recorded and challan generated.");
@@ -91,7 +95,6 @@ export default function OverstockAlertsPage() {
                 <th className="px-2 py-2">Current Stock</th>
                 <th className="px-2 py-2">Maximum Limit</th>
                 <th className="px-2 py-2">Excess Quantity</th>
-                <th className="px-2 py-2">Value Locked</th>
                 <th className="px-2 py-2">Action</th>
               </tr>
             </thead>
@@ -102,7 +105,6 @@ export default function OverstockAlertsPage() {
                   <td className="px-2 py-2 text-amber-600">{item.currentStock}</td>
                   <td className="px-2 py-2">{item.maxLimit}</td>
                   <td className="px-2 py-2">{item.excessQuantity}</td>
-                  <td className="px-2 py-2">{item.valueLocked}</td>
                   <td className="px-2 py-2">
                     <button
                       onClick={() => redistribute(item)}

@@ -10,9 +10,19 @@ export default function DepreciationCalculatorPage() {
   const [salvage, setSalvage] = useState(100000);
   const [life, setLife] = useState(10);
   const [schedule, setSchedule] = useState<{ year: number; depreciation: number; bookValue: number }[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const base = (process.env.NEXT_PUBLIC_BACKEND_URL || "").replace(/\/+$/g, "");
 
   const calculate = () => {
+    setError(null);
+    if (!cost || cost <= 0 || !life || life <= 0) {
+      setError("Asset Cost and Useful Life are required.");
+      return;
+    }
+    if (salvage < 0 || salvage > cost) {
+      setError("Salvage Value must be between 0 and Asset Cost.");
+      return;
+    }
     const annual = (cost - salvage) / life;
     const rows = Array.from({ length: life }).map((_, idx) => ({
       year: idx + 1,
@@ -49,6 +59,7 @@ export default function DepreciationCalculatorPage() {
               </select>
             </div>
             <button onClick={calculate} className="w-full rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white">Calculate Depreciation</button>
+            {error && <p className="text-xs text-rose-600">{error}</p>}
           </div>
         </Card>
         <Card className="p-4">
