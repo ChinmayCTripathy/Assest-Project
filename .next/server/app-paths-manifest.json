@@ -1,5 +1,5 @@
 {
   "/login/page": "app/login/page.js",
   "/(admin)/admin/dashboard/page": "app/(admin)/admin/dashboard/page.js",
-  "/(admin)/admin/asset-list/page": "app/(admin)/admin/asset-list/page.js"
+  "/(admin)/admin/inventory/stock-dashboard/page": "app/(admin)/admin/inventory/stock-dashboard/page.js"
 }

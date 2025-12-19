@@ -9,7 +9,7 @@ import CmImg from "./cm.png";
 import KanakImg from "./KanakDeputy.png";
 import PravatiImg from "./Smt_Pravati_Parida.png";
 import CabinetImg from "./Cabinet_Minister.png";
-import DirectorImg from "./Director_of_public_health_Dr_Nilakantha_Mishra.png";
+//import DirectorImg from "./Director_of_public_health_Dr_Nilakantha_Mishra.png";
 
 const REQUIRED_PASSWORD = "Test123";
 const PASSWORD_RULE = /^(?=.*[a-z])(?=.*[A-Z])(?=.*[\d\W]).+$/;
@@ -26,8 +26,9 @@ export default function LoginPage() {
     { src: KanakImg, name: "Shri Kanak Vardhan Singh Deo", title: "Hon'ble Deputy Minister" },
     { src: PravatiImg, name: "Smt. Pravati Parida", title: "Hon'ble Deputy Minister" },
     { src: CabinetImg, name: "Dr. Mukesh Mahaling", title: "Minister for Health and Family Welfare of Odisha" },
-    { src: DirectorImg, name: "Dr. Nilakantha Mishra", title: "Director of Public Health" },
+    //{ src: DirectorImg, name: "Dr. Nilakantha Mishra", title: "Director of Public Health" },
   ];
+  const visibleLeaders = leaders.filter(Boolean);
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -80,12 +81,17 @@ export default function LoginPage() {
     <div className="min-h-screen bg-white px-4 py-10 lg:flex lg:items-center lg:px-14">
       <div className="mx-auto flex w-full max-w-7xl flex-col items-center gap-16 lg:flex-row lg:items-center lg:justify-between lg:gap-32">
         <div className="flex flex-col items-center gap-10 lg:basis-7/12">
-          <LeaderCard leader={leaders[0]} large />
-          <div className="grid grid-cols-2 gap-x-28 gap-y-18">
-            <LeaderCard leader={leaders[1]} />
-            <LeaderCard leader={leaders[2]} />
-            <LeaderCard leader={leaders[3]} />
-            <LeaderCard leader={leaders[4]} />
+          <LeaderCard leader={visibleLeaders[0]} large />
+          <div className="grid grid-cols-2 gap-x-28 gap-y-18 justify-items-center">
+            {visibleLeaders.slice(1).map((leader, idx) => {
+              const remainderIsOdd = visibleLeaders.slice(1).length % 2 === 1;
+              const isLastOdd = remainderIsOdd && idx === visibleLeaders.slice(1).length - 1;
+              return (
+                <div key={leader?.name || idx} className={isLastOdd ? "col-span-2 justify-self-center" : ""}>
+                  <LeaderCard leader={leader} />
+                </div>
+              );
+            })}
           </div>
           <div className="pt-2 text-center">
             <h1 className="text-3xl font-bold text-indigo-600">AI-AMS</h1>
@@ -162,6 +168,8 @@ export default function LoginPage() {
 }
 
 function LeaderCard({ leader, large = false }: { leader: any; large?: boolean }) {
+  if (!leader) return null;
+  
   return (
     <div className="flex flex-col items-center">
       <div
