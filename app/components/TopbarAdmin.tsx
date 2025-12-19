@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { Bell, Menu, X } from "lucide-react";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
-import osmclLogo from "./osmcl_logo.png";
+import assetLogo from "./asset_logo.jpeg";
 
 export default function TopbarAdmin({ navOpen, onToggleNav, isMobile = false }: { navOpen: boolean; onToggleNav: () => void; isMobile?: boolean }) {
   const pathname = usePathname();
@@ -18,8 +18,8 @@ export default function TopbarAdmin({ navOpen, onToggleNav, isMobile = false }: 
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const role = sessionStorage.getItem("userRole");
-    const email = sessionStorage.getItem("userEmail");
+    const role = sessionStorage.getItem("userRole") || localStorage.getItem("userRole");
+    const email = sessionStorage.getItem("userEmail") || localStorage.getItem("userEmail");
     if (role === "warehouse") setUserLabel("Warehouse User");
     else if (role === "auditor") setUserLabel("Auditor User");
     else setUserLabel("Admin User");
@@ -64,7 +64,7 @@ export default function TopbarAdmin({ navOpen, onToggleNav, isMobile = false }: 
           {navOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </button>
         <div className="flex flex-none items-center gap-2">
-          <Image src={osmclLogo} alt="OSMCL Logo" className="h-12 w-12 rounded-lg object-contain" />
+          <Image src={assetLogo} alt="OSMCL Logo" className="h-12 w-12 rounded-lg object-contain" />
           <span className="text-xl font-semibold text-[#FF9933]">OSMCL</span>
         </div>
         <div className="ml-auto flex items-center md:hidden">
@@ -156,11 +156,12 @@ export default function TopbarAdmin({ navOpen, onToggleNav, isMobile = false }: 
         selectedNotification &&
         createPortal(
           <div
-            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/10 px-4"
+            className="fixed inset-0 z-[100] flex items-center justify-center px-4"
             onClick={() => setSelectedNotification(null)}
           >
+            <div className="absolute inset-0 z-0 bg-black/10 pointer-events-none" aria-hidden="true" />
             <div
-              className="w-full max-w-md rounded-2xl bg-white p-4 shadow-2xl"
+              className="relative z-10 w-full max-w-md rounded-2xl bg-white p-4 shadow-2xl"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center justify-between">

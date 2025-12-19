@@ -25,18 +25,26 @@ export default function AdminDashboardPage() {
     categoryDistribution: [],
     trend: [],
   });
+  const [inventoryTrend, setInventoryTrend] = useState<
+    { month: string; inStock: number; lowStock: number; overstock: number }[]
+  >([]);
+  const [inventoryCategoryCounts, setInventoryCategoryCounts] = useState<{ label: string; value: number }[]>([]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const stored = sessionStorage.getItem("userRole");
+    const stored =
+      sessionStorage.getItem("userRole") || (typeof window !== "undefined" ? localStorage.getItem("userRole") : null);
     if (stored === "warehouse" || stored === "auditor") setRole(stored);
     else setRole("admin");
     const load = async () => {
       try {
         const headers: Record<string, string> = { "ngrok-skip-browser-warning": "true" };
-        if (sessionStorage.getItem("userLevel")) headers["x-user-level"] = sessionStorage.getItem("userLevel") as string;
-        if (sessionStorage.getItem("userDistrict")) headers["x-user-district"] = sessionStorage.getItem("userDistrict") as string;
-        if (sessionStorage.getItem("userBlock")) headers["x-user-block"] = sessionStorage.getItem("userBlock") as string;
+        const level = sessionStorage.getItem("userLevel") || localStorage.getItem("userLevel");
+        const district = sessionStorage.getItem("userDistrict") || localStorage.getItem("userDistrict");
+        const block = sessionStorage.getItem("userBlock") || localStorage.getItem("userBlock");
+        if (level) headers["x-user-level"] = level;
+        if (district) headers["x-user-district"] = district;
+        if (block) headers["x-user-block"] = block;
         const res = await fetch(`${apiBase}/kpis`, { headers });
         if (!res.ok) throw new Error("Failed to load KPIs");
         const data = await res.json();
@@ -54,6 +62,12 @@ export default function AdminDashboardPage() {
             categoryDistribution: detailData?.categoryDistribution || [],
             trend: detailData?.trend || [],
           });
+        }
+        const inventoryRes = await fetch(`${apiBase}/inventory/stock-dashboard`, { headers });
+        if (inventoryRes.ok) {
+          const inventoryData = await inventoryRes.json();
+          setInventoryTrend(inventoryData?.stockStatusTrend || []);
+          setInventoryCategoryCounts(inventoryData?.categoryCounts || []);
         }
       } catch (err) {
         console.error(err);
@@ -146,6 +160,53 @@ export default function AdminDashboardPage() {
     [details.categoryDistribution]
   );
 
+  const inventoryLineData = useMemo(
+    () => ({
+      labels: inventoryTrend.length ? inventoryTrend.map((s) => s.month) : ["Jan", "Feb", "Mar", "Apr", "May", "Jun"],
+      datasets: [
+        {
+          label: "In Stock",
+          data: inventoryTrend.length ? inventoryTrend.map((s) => s.inStock) : [0, 0, 0, 0, 0, 0],
+          borderColor: "#2563eb",
+          backgroundColor: "#2563eb",
+          tension: 0.3,
+          pointRadius: 4,
+        },
+        {
+          label: "Low Stock",
+          data: inventoryTrend.length ? inventoryTrend.map((s) => s.lowStock) : [0, 0, 0, 0, 0, 0],
+          borderColor: "#f97316",
+          backgroundColor: "#f97316",
+          tension: 0.3,
+          pointRadius: 4,
+        },
+        {
+          label: "Overstock",
+          data: inventoryTrend.length ? inventoryTrend.map((s) => s.overstock) : [0, 0, 0, 0, 0, 0],
+          borderColor: "#f59e0b",
+          backgroundColor: "#f59e0b",
+          tension: 0.3,
+          pointRadius: 4,
+        },
+      ],
+    }),
+    [inventoryTrend]
+  );
+
+  const inventoryBarData = useMemo(
+    () => ({
+      labels: inventoryCategoryCounts.length ? inventoryCategoryCounts.map((c) => c.label) : ["No Data"],
+      datasets: [
+        {
+          label: "Count",
+          data: inventoryCategoryCounts.length ? inventoryCategoryCounts.map((c) => c.value) : [0],
+          backgroundColor: "#2563eb",
+        },
+      ],
+    }),
+    [inventoryCategoryCounts]
+  );
+
   const warehouseTasks: { label: string; time: string; status: "high" | "medium" | "low"; done: boolean; icon: ReactNode }[] = [];
   const warehouseExpiring: { label: string; days: number; qty: number; date: string }[] = [];
   const auditorReports: { id: string; area: string; compliance: string; status: string; date: string }[] = [];
@@ -216,7 +277,7 @@ export default function AdminDashboardPage() {
       </Card>
 
       <div className="grid gap-4 lg:grid-cols-12">
-        <Card className="p-4 lg:col-span-4">
+        <Card className="p-4 lg:col-span-3">
           <h3 className="text-lg font-semibold text-slate-900">Asset Trend</h3>
           <div className="mt-3 h-[260px]">
             <Line
@@ -230,7 +291,7 @@ export default function AdminDashboardPage() {
             />
           </div>
         </Card>
-        <Card className="p-4 lg:col-span-8">
+        <Card className="p-4 lg:col-span-9">
           <h3 className="text-lg font-semibold text-slate-900">Asset Distribution by Category</h3>
           <div className="mt-3 h-[260px] flex items-center justify-center">
             <Pie
@@ -239,7 +300,7 @@ export default function AdminDashboardPage() {
                 plugins: {
                   legend: {
                     position: "right",
-                    labels: { boxWidth: 10, font: { size: 11 } },
+                    labels: { boxWidth: 10, font: { size: 11 }, padding: 12 },
                   },
                 },
                 responsive: true,
@@ -255,7 +316,7 @@ export default function AdminDashboardPage() {
             <h3 className="text-lg font-semibold text-slate-900">Weekly Stock Activity</h3>
             <div className="h-80">
               <Line
-                data={lineData}
+                data={inventoryLineData}
                 options={{
                   responsive: true,
                   maintainAspectRatio: false,
@@ -269,7 +330,7 @@ export default function AdminDashboardPage() {
             <h3 className="text-lg font-semibold text-slate-900">Inventory Status by Category</h3>
             <div className="h-80">
               <Bar
-                data={barData}
+                data={inventoryBarData}
                 options={{
                   responsive: true,
                   maintainAspectRatio: false,
@@ -281,56 +342,7 @@ export default function AdminDashboardPage() {
           </Card>
         </div>
       )}
-      {role === "warehouse" && (
-        <div className="grid gap-4 lg:grid-cols-2">
-          <Card className="p-4">
-            <h3 className="text-lg font-semibold text-slate-900">Today's Tasks</h3>
-            <div className="mt-3 space-y-3">
-              {warehouseTasks.map((task) => (
-                <div key={task.label} className="flex items-center justify-between rounded-xl border border-slate-100 bg-white px-4 py-3">
-                  <div className="flex items-center gap-3">
-                    {task.icon}
-                    <div>
-                      <p className={`text-sm font-semibold text-slate-900 ${task.done ? "line-through text-slate-400" : ""}`}>{task.label}</p>
-                      <p className="text-xs text-slate-500">{task.time}</p>
-                    </div>
-                  </div>
-                  <span
-                    className={`rounded-md px-2 py-1 text-xs font-semibold ${
-                      task.status === "high" ? "bg-rose-50 text-rose-600" : task.status === "medium" ? "bg-amber-50 text-amber-700" : "bg-slate-100 text-slate-700"
-                    }`}
-                  >
-                    {task.status}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </Card>
-          <Card className="p-4 bg-amber-50 border border-amber-100">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Clock3 className="h-5 w-5 text-amber-600" />
-                <h3 className="text-lg font-semibold text-slate-900">Items Expiring Soon</h3>
-              </div>
-              <a href="/admin/inventory/expiry-alerts" className="text-sm font-semibold text-amber-700 hover:underline">
-                View All Expiring Items
-              </a>
-            </div>
-            <div className="mt-3 space-y-3">
-              {warehouseExpiring.map((item) => (
-                <div key={item.label} className="rounded-xl bg-white p-3 shadow-sm">
-                  <div className="flex items-center justify-between">
-                    <p className="text-sm font-semibold text-slate-900">{item.label}</p>
-                    <span className="rounded-md bg-amber-50 px-2 py-1 text-xs font-semibold text-amber-700">{item.days} days</span>
-                  </div>
-                  <p className="text-xs text-slate-600">Quantity: {item.qty}</p>
-                  <p className="text-xs text-slate-600">Expires: {item.date}</p>
-                </div>
-              ))}
-            </div>
-          </Card>
-        </div>
-      )}
+      {role === "warehouse" && <div />}
       {role === "auditor" && (
         <div className="grid gap-4 lg:grid-cols-2">
           <Card className="p-4">

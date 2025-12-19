@@ -11,31 +11,63 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
   const [navOpen, setNavOpen] = useState(true);
   const [isMobile, setIsMobile] = useState(false);
   const [role, setRole] = useState<"admin" | "warehouse" | "auditor">("admin");
+  const [authReady, setAuthReady] = useState(false);
   const router = useRouter();
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const storedRole = sessionStorage.getItem("userRole");
-    if (storedRole === "admin" || storedRole === "warehouse" || storedRole === "auditor") {
-      setRole(storedRole);
-    } else {
+    const authKeys = ["userRole", "userLevel", "userEmail", "userDistrict", "userBlock"];
+    const syncFromLocal = () => {
+      authKeys.forEach((key) => {
+        const value = localStorage.getItem(key);
+        if (value) sessionStorage.setItem(key, value);
+        else sessionStorage.removeItem(key);
+      });
+    };
+    const resolveRole = () => {
+      const storedRole = sessionStorage.getItem("userRole") || localStorage.getItem("userRole");
+      if (storedRole === "admin" || storedRole === "warehouse" || storedRole === "auditor") {
+        syncFromLocal();
+        setRole(storedRole);
+        setAuthReady(true);
+        return;
+      }
+      setAuthReady(false);
       router.push("/login");
-      return;
-    }
+    };
+    resolveRole();
+    const handleStorage = (event: StorageEvent) => {
+      if (!event.key || authKeys.includes(event.key) || event.key === "authUpdatedAt") {
+        resolveRole();
+      }
+    };
     const handleResize = () => {
       const mobile = window.innerWidth < 768;
       setIsMobile(mobile);
       setNavOpen(!mobile);
     };
     handleResize();
+    window.addEventListener("storage", handleStorage);
     window.addEventListener("resize", handleResize);
-    return () => window.removeEventListener("resize", handleResize);
+    return () => {
+      window.removeEventListener("resize", handleResize);
+      window.removeEventListener("storage", handleStorage);
+    };
   }, [router]);
 
   const handleLogout = () => {
     setShowLogout(false);
+    if (typeof window !== "undefined") {
+      ["userRole", "userLevel", "userEmail", "userDistrict", "userBlock"].forEach((key) => {
+        localStorage.removeItem(key);
+        sessionStorage.removeItem(key);
+      });
+      localStorage.setItem("authUpdatedAt", String(Date.now()));
+    }
     router.push("/login");
   };
+
+  if (!authReady) return null;
 
   return (
     <div className="relative min-h-screen bg-slate-50 text-slate-900 px-3 md:px-6">

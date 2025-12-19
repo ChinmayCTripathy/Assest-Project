@@ -18,13 +18,68 @@ export default function StockInPage() {
   });
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
 
   const addItem = () => setItems((prev) => [...prev, { ...stockInDefaultItem }]);
 
+  const normalizeNumberInput = (value: string) => value.replace(/[^\d]/g, "");
+  const normalizeDecimalInput = (value: string) => value.replace(/[^\d.]/g, "");
+
+  const fetchItemDetails = async (name: string, idx: number) => {
+    if (!name.trim()) return;
+    try {
+      const res = await fetch(`${base}/inventory/item?name=${encodeURIComponent(name.trim())}`, {
+        headers: { "ngrok-skip-browser-warning": "true" },
+      });
+      if (!res.ok) {
+        setItems((prev) => {
+          const next = [...prev];
+          next[idx] = { ...next[idx], isExisting: false };
+          return next;
+        });
+        return;
+      }
+      const data = await res.json();
+      setItems((prev) => {
+        const next = [...prev];
+        next[idx] = {
+          ...next[idx],
+          minRequired: data.minRequired !== undefined ? String(data.minRequired) : "",
+          reorderPoint: data.reorderPoint !== undefined ? String(data.reorderPoint) : "",
+          unit: data.unit || next[idx].unit,
+          isExisting: true,
+        };
+        return next;
+      });
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
   const submit = async () => {
     setMessage(null);
-    if (!receipt.vendorName || !receipt.vendorContact) {
-      setMessage("Vendor Name and Vendor Contact are required.");
+    setFormError(null);
+    if (!receipt.receiptDate || !receipt.vendorName || !receipt.vendorContact || !receipt.warehouseLocation) {
+      setFormError("Receipt Date, Vendor Name, Vendor Contact, and Warehouse Location are required.");
+      return;
+    }
+    const invalidItem = items.findIndex((item) => {
+      const qty = Number(item.quantity);
+      const value = Number(item.value);
+      const minReq = Number(item.minRequired);
+      const reorder = Number(item.reorderPoint);
+      if (!String(item.name || "").trim()) return true;
+      if (!item.unit) return true;
+      if (!Number.isFinite(qty) || qty <= 0) return true;
+      if (!Number.isFinite(value) || value <= 0) return true;
+      if (!item.isExisting) {
+        if (!Number.isFinite(minReq) || minReq <= 0) return true;
+        if (!Number.isFinite(reorder) || reorder <= 0) return true;
+      }
+      return false;
+    });
+    if (invalidItem >= 0) {
+      setFormError(`Please complete all required fields for Item ${invalidItem + 1}.`);
       return;
     }
     setSaving(true);
@@ -39,18 +94,19 @@ export default function StockInPage() {
           ...receipt,
           items: items.map((i) => ({
             name: i.name,
-            quantity: i.quantity,
+            quantity: Number(i.quantity),
             unit: i.unit,
             batchNumber: (i as any).batch || (i as any).batchNumber,
             expiryDate: (i as any).expiry || (i as any).expiryDate,
-            minRequired: (i as any).minRequired,
-            reorderPoint: (i as any).reorderPoint,
-            value: (i as any).value,
+            minRequired: Number((i as any).minRequired),
+            reorderPoint: Number((i as any).reorderPoint),
+            value: Number((i as any).value),
           })),
         }),
       });
       setMessage("Stock in recorded successfully.");
       setItems([{ ...stockInDefaultItem }]);
+      setReceipt({ receiptDate: "", vendorName: "", vendorContact: "", invoiceNumber: "", warehouseLocation: "" });
     } catch (err) {
       setMessage("Failed to record stock in");
     } finally {
@@ -68,35 +124,44 @@ export default function StockInPage() {
             {items.map((item, idx) => (
               <div key={idx} className="rounded-xl border border-slate-200 bg-slate-50 p-3">
                 <p className="text-sm font-semibold text-slate-700">Item {idx + 1}</p>
-                <div className="mt-2 grid gap-2 md:grid-cols-2">
-                  <input
-                    className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
-                    placeholder="Item Name *"
-                    value={item.name}
-                    onChange={(e) =>
-                      setItems((prev) => {
-                        const next = [...prev];
-                        next[idx].name = e.target.value;
-                        return next;
-                      })
-                    }
-                  />
-                  <div className="flex gap-2">
+                <div className="mt-2 grid gap-3 md:grid-cols-2">
+                  <div>
+                    <label className="text-xs font-semibold text-slate-700">Item Name *</label>
                     <input
-                      className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
-                      placeholder="Quantity *"
-                      type="number"
-                      value={item.quantity}
+                      className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                      placeholder="Item name"
+                      value={item.name}
+                      onBlur={() => fetchItemDetails(item.name, idx)}
                       onChange={(e) =>
                         setItems((prev) => {
                           const next = [...prev];
-                          next[idx].quantity = Number(e.target.value);
+                          next[idx].name = e.target.value;
+                          next[idx].isExisting = false;
                           return next;
                         })
                       }
                     />
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold text-slate-700">Quantity *</label>
                     <input
-                      className="w-28 rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                      className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                      placeholder="Enter quantity"
+                      inputMode="numeric"
+                      value={item.quantity}
+                      onChange={(e) =>
+                        setItems((prev) => {
+                          const next = [...prev];
+                          next[idx].quantity = normalizeNumberInput(e.target.value);
+                          return next;
+                        })
+                      }
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold text-slate-700">Unit *</label>
+                    <input
+                      className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
                       placeholder="Unit"
                       value={item.unit}
                       onChange={(e) =>
@@ -108,56 +173,86 @@ export default function StockInPage() {
                       }
                     />
                   </div>
-                  <input
-                    className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
-                    placeholder="Batch Number"
-                    value={(item as any).batch || (item as any).batchNumber || ""}
-                    onChange={(e) =>
-                      setItems((prev) => {
-                        const next = [...prev];
-                        (next[idx] as any).batch = e.target.value;
-                        return next;
-                      })
-                    }
-                  />
-                  <input
-                    className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
-                    placeholder="Expiry Date"
-                    value={(item as any).expiry || (item as any).expiryDate || ""}
-                    onChange={(e) =>
-                      setItems((prev) => {
-                        const next = [...prev];
-                        (next[idx] as any).expiry = e.target.value;
-                        return next;
-                      })
-                    }
-                  />
-                  <input
-                    className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
-                    placeholder="Minimum Required Qty"
-                    type="number"
-                    value={(item as any).minRequired ?? ""}
-                    onChange={(e) =>
-                      setItems((prev) => {
-                        const next = [...prev];
-                        (next[idx] as any).minRequired = Number(e.target.value);
-                        return next;
-                      })
-                    }
-                  />
-                  <input
-                    className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
-                    placeholder="Reorder Point"
-                    type="number"
-                    value={(item as any).reorderPoint ?? ""}
-                    onChange={(e) =>
-                      setItems((prev) => {
-                        const next = [...prev];
-                        (next[idx] as any).reorderPoint = Number(e.target.value);
-                        return next;
-                      })
-                    }
-                  />
+                  <div>
+                    <label className="text-xs font-semibold text-slate-700">Value *</label>
+                    <input
+                      className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                      placeholder="Enter value"
+                      inputMode="decimal"
+                      value={(item as any).value}
+                      onChange={(e) =>
+                        setItems((prev) => {
+                          const next = [...prev];
+                          (next[idx] as any).value = normalizeDecimalInput(e.target.value);
+                          return next;
+                        })
+                      }
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold text-slate-700">Batch Number (optional)</label>
+                    <input
+                      className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                      placeholder="Batch number"
+                      value={(item as any).batch || (item as any).batchNumber || ""}
+                      onChange={(e) =>
+                        setItems((prev) => {
+                          const next = [...prev];
+                          (next[idx] as any).batch = e.target.value;
+                          return next;
+                        })
+                      }
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold text-slate-700">Expiry Date (optional)</label>
+                    <div className="mt-1">
+                      <DateInput
+                        value={(item as any).expiry || (item as any).expiryDate || ""}
+                        onChange={(e) =>
+                          setItems((prev) => {
+                            const next = [...prev];
+                            (next[idx] as any).expiry = e.target.value;
+                            return next;
+                          })
+                        }
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold text-slate-700">Minimum Required Qty *</label>
+                    <input
+                      className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm disabled:bg-slate-100"
+                      placeholder="Minimum required"
+                      inputMode="numeric"
+                      value={(item as any).minRequired ?? ""}
+                      disabled={item.isExisting}
+                      onChange={(e) =>
+                        setItems((prev) => {
+                          const next = [...prev];
+                          (next[idx] as any).minRequired = normalizeNumberInput(e.target.value);
+                          return next;
+                        })
+                      }
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold text-slate-700">Reorder Point *</label>
+                    <input
+                      className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm disabled:bg-slate-100"
+                      placeholder="Reorder point"
+                      inputMode="numeric"
+                      value={(item as any).reorderPoint ?? ""}
+                      disabled={item.isExisting}
+                      onChange={(e) =>
+                        setItems((prev) => {
+                          const next = [...prev];
+                          (next[idx] as any).reorderPoint = normalizeNumberInput(e.target.value);
+                          return next;
+                        })
+                      }
+                    />
+                  </div>
                 </div>
               </div>
             ))}
@@ -212,6 +307,7 @@ export default function StockInPage() {
                 {saving ? "Saving..." : "Record Stock In"}
               </button>
               <button className="w-full rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700">Cancel</button>
+              {formError && <p className="text-xs text-rose-600">{formError}</p>}
               {message && <p className="text-xs text-slate-600">{message}</p>}
             </div>
           </Card>

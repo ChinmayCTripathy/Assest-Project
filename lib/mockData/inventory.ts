@@ -71,8 +71,17 @@ export const stockOutGuidelines = [
   "Update movement logs",
 ];
 
-export const stockInDefaultItem = { name: "", quantity: 0, unit: "", batch: "", expiry: "" };
-export const stockOutDefaultItem = { name: "", available: 250, quantity: 0, batch: "", remarks: "" };
+export const stockInDefaultItem = {
+  name: "",
+  quantity: "",
+  unit: "",
+  batch: "",
+  expiry: "",
+  minRequired: "",
+  reorderPoint: "",
+  value: "",
+};
+export const stockOutDefaultItem = { name: "", available: 0, quantity: "", batch: "", remarks: "" };
 
 export const stockInQuickTips = [
   "Fields marked with * are mandatory",

@@ -12,6 +12,8 @@ export default function UserManagementPage() {
   const [newUser, setNewUser] = useState<any>({ name: "", email: "", role: "admin", level: "state", status: "active", department: "" });
   const [list, setList] = useState<any[]>([]);
   const [search, setSearch] = useState("");
+  const [addError, setAddError] = useState<string | null>(null);
+  const [editError, setEditError] = useState<string | null>(null);
   const base = process.env.NEXT_PUBLIC_BACKEND_URL || "";
   const roles = ["admin", "warehouse", "auditor", "maintenance"];
   const levels = ["state", "district", "block"];
@@ -56,6 +58,11 @@ export default function UserManagementPage() {
   const saveEdit = async () => {
     if (!editing) return;
     try {
+      setEditError(null);
+      if (!editing.name?.trim() || !editing.email?.trim() || !editing.department?.trim()) {
+        setEditError("Name, Email, and Department are required.");
+        return;
+      }
       const res = await fetch(`${base}/users/${encodeURIComponent(editing.email)}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json", "ngrok-skip-browser-warning": "true" },
@@ -106,6 +113,7 @@ export default function UserManagementPage() {
               onClick={() => {
                 setAdding(true);
                 setNewUser({ name: "", email: "", role: "admin", level: "state", status: "active", department: "" });
+                setAddError(null);
               }}
               className="rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white"
             >
@@ -192,6 +200,11 @@ export default function UserManagementPage() {
               <button
                 onClick={async () => {
                   try {
+                    setAddError(null);
+                    if (!newUser.name?.trim() || !newUser.email?.trim() || !newUser.department?.trim()) {
+                      setAddError("Name, Email, and Department are required.");
+                      return;
+                    }
                     const res = await fetch(`${base}/users`, {
                       method: "POST",
                       headers: { "Content-Type": "application/json", "ngrok-skip-browser-warning": "true" },
@@ -200,10 +213,11 @@ export default function UserManagementPage() {
                     const data = await res.json();
                     if (!res.ok) throw new Error(data.error || "Failed to add user");
                     setList((prev) => [data, ...prev]);
+                    setNewUser({ name: "", email: "", role: "admin", level: "state", status: "active", department: "" });
                     setAdding(false);
                   } catch (err) {
                     console.error(err);
-                    alert((err as any)?.message || "Failed to add user");
+                    setAddError((err as any)?.message || "Failed to add user");
                   }
                 }}
                 className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white"
@@ -211,6 +225,7 @@ export default function UserManagementPage() {
                 Save
               </button>
             </div>
+            {addError && <p className="mt-2 text-sm text-rose-600">{addError}</p>}
           </Card>
         </div>
       )}
@@ -252,9 +267,18 @@ export default function UserManagementPage() {
               ))}
             </div>
             <div className="mt-4 flex justify-end gap-2">
-              <button onClick={() => setEditing(null)} className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700">Cancel</button>
+              <button
+                onClick={() => {
+                  setEditError(null);
+                  setEditing(null);
+                }}
+                className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700"
+              >
+                Cancel
+              </button>
               <button onClick={saveEdit} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white">Save</button>
             </div>
+            {editError && <p className="mt-2 text-sm text-rose-600">{editError}</p>}
           </Card>
         </div>
       )}

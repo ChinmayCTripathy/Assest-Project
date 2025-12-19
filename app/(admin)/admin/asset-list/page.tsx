@@ -61,11 +61,11 @@ export default function AssetListPage() {
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const level = (sessionStorage.getItem("userLevel") as any) || "state";
+    const level = (sessionStorage.getItem("userLevel") || localStorage.getItem("userLevel")) as any;
     setUserLevel(level);
-    setUserDistrict(sessionStorage.getItem("userDistrict") || "");
-    setUserBlock(sessionStorage.getItem("userBlock") || "");
-    setUserEmail(sessionStorage.getItem("userEmail") || "");
+    setUserDistrict(sessionStorage.getItem("userDistrict") || localStorage.getItem("userDistrict") || "");
+    setUserBlock(sessionStorage.getItem("userBlock") || localStorage.getItem("userBlock") || "");
+    setUserEmail(sessionStorage.getItem("userEmail") || localStorage.getItem("userEmail") || "");
   }, []);
 
   useEffect(() => {
@@ -145,6 +145,18 @@ export default function AssetListPage() {
 
   const saveAsset = async (asset: SimpleAsset) => {
     try {
+      if (!asset.name?.trim() || !asset.type?.trim() || !asset.category?.trim() || !asset.location?.trim()) {
+        setError("Name, Type, Category, and Location are required.");
+        return;
+      }
+      if (!String(asset.value || "").trim()) {
+        setError("Asset value is required.");
+        return;
+      }
+      if (!asset.quantity || asset.quantity <= 0) {
+        setError("Quantity must be at least 1.");
+        return;
+      }
       const res = await fetch(`${backendBase}/assets/admin-list/${encodeURIComponent(asset.id)}`, {
         method: "PUT",
         headers: {
@@ -213,6 +225,7 @@ export default function AssetListPage() {
       <PageHeader
         title="Asset List"
         subtitle="Manage and track all organizational assets"
+        backHref="/admin/dashboard"
         actions={
           <Link
             href="/admin/add-asset"

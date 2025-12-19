@@ -73,6 +73,12 @@ export default function LoginPage() {
       sessionStorage.setItem("userEmail", email);
       sessionStorage.setItem("userDistrict", defaults.district);
       sessionStorage.setItem("userBlock", defaults.block);
+      localStorage.setItem("userRole", match.role);
+      localStorage.setItem("userLevel", match.level);
+      localStorage.setItem("userEmail", email);
+      localStorage.setItem("userDistrict", defaults.district);
+      localStorage.setItem("userBlock", defaults.block);
+      localStorage.setItem("authUpdatedAt", String(Date.now()));
     }
     router.push("/admin/dashboard");
   };

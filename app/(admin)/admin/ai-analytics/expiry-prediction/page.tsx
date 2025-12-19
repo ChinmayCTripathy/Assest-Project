@@ -26,16 +26,27 @@ export default function ExpiryPredictionPage() {
 
   const weekly = useMemo(() => {
     const buckets = [
-      { label: "Week 1", critical: 0, high: 0, medium: 0 },
-      { label: "Week 2", critical: 0, high: 0, medium: 0 },
-      { label: "Week 3", critical: 0, high: 0, medium: 0 },
-      { label: "Week 4", critical: 0, high: 0, medium: 0 },
+      { label: "Week 1", critical: 0, high: 0, medium: 0, low: 0 },
+      { label: "Week 2", critical: 0, high: 0, medium: 0, low: 0 },
+      { label: "Week 3", critical: 0, high: 0, medium: 0, low: 0 },
+      { label: "Week 4", critical: 0, high: 0, medium: 0, low: 0 },
     ];
-    items.forEach((i) => {
-      if (i.days < 15) buckets[0].critical += 1;
-      else if (i.days < 20) buckets[0].high += 1;
-      else if (i.days < 30) buckets[1].medium += 1;
-      else buckets[2].medium += 1;
+    items.forEach((item) => {
+      const days = Number(item.days);
+      const severity =
+        (item.severity || "").toLowerCase() ||
+        (days < 15 ? "critical" : days < 20 ? "high" : days < 30 ? "medium" : "low");
+      let idx = 0;
+      if (Number.isFinite(days)) {
+        if (days <= 7) idx = 0;
+        else if (days <= 14) idx = 1;
+        else if (days <= 21) idx = 2;
+        else idx = 3;
+      }
+      if (severity === "critical") buckets[idx].critical += 1;
+      else if (severity === "high") buckets[idx].high += 1;
+      else if (severity === "medium") buckets[idx].medium += 1;
+      else buckets[idx].low += 1;
     });
     return buckets;
   }, [items]);
@@ -72,6 +83,10 @@ export default function ExpiryPredictionPage() {
                 <div className="flex items-center justify-between">
                   <span>Medium</span>
                   <Badge label={String(week.medium)} tone="medium" />
+                </div>
+                <div className="flex items-center justify-between">
+                  <span>Low</span>
+                  <Badge label={String(week.low)} tone="low" />
                 </div>
               </div>
             </div>

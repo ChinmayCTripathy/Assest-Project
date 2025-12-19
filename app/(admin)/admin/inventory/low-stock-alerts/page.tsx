@@ -25,11 +25,21 @@ export default function LowStockAlertsPage() {
   const createPO = async (item: any) => {
     setMessage(null);
     try {
+      const role =
+        typeof window !== "undefined"
+          ? sessionStorage.getItem("userRole") || localStorage.getItem("userRole")
+          : null;
+      const userEmail =
+        typeof window !== "undefined"
+          ? sessionStorage.getItem("userEmail") || localStorage.getItem("userEmail")
+          : null;
       const res = await fetch(`${base}/purchase-orders`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           "ngrok-skip-browser-warning": "true",
+          ...(role ? { "x-user-role": role } : {}),
+          ...(userEmail ? { "x-user-email": userEmail } : {}),
         },
         body: JSON.stringify({
           item: item.item,

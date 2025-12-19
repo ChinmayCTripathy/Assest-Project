@@ -23,6 +23,11 @@ export default function GenerateReportPage() {
     setMessage(null);
     setSaving(true);
     try {
+      if (!payload.fromDate || !payload.toDate) {
+        setMessage("From Date and To Date are required.");
+        setSaving(false);
+        return;
+      }
       const res = await fetch(`${base}/audit/report`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "ngrok-skip-browser-warning": "true" },

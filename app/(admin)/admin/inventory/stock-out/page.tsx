@@ -10,11 +10,14 @@ export default function StockOutPage() {
   const base = process.env.NEXT_PUBLIC_BACKEND_URL || "";
   const [items, setItems] = useState([{ ...stockOutDefaultItem }]);
   const [errorIdx, setErrorIdx] = useState<number | null>(null);
-  const [issueInfo, setIssueInfo] = useState({ issueDate: "", issuedTo: "", requestedBy: "", requestNumber: "" });
+  const generateRequestNumber = () => `REQ-${Date.now()}`;
+  const [issueInfo, setIssueInfo] = useState({ issueDate: "", issuedTo: "", requestedBy: "", requestNumber: generateRequestNumber() });
   const [message, setMessage] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
 
   const addItem = () => setItems((prev) => [...prev, { ...stockOutDefaultItem }]);
+  const normalizeNumberInput = (value: string) => value.replace(/[^\d]/g, "");
 
   const fetchDetails = async (name: string, idx: number) => {
     if (!name) return;
@@ -37,14 +40,26 @@ export default function StockOutPage() {
   };
 
   const validate = async () => {
-    const invalid = items.findIndex((i) => i.quantity > i.available);
-    if (invalid >= 0) {
-      setErrorIdx(invalid);
+    setFormError(null);
+    setMessage(null);
+    const missingInfo = !issueInfo.issueDate || !issueInfo.issuedTo || !issueInfo.requestedBy;
+    if (missingInfo) {
+      setFormError("Issue Date, Issued To, and Requested By are required.");
+      return;
+    }
+    const invalidQtyIdx = items.findIndex((i) => {
+      const qty = Number(i.quantity);
+      if (!String(i.name || "").trim()) return true;
+      if (!Number.isFinite(qty) || qty <= 0) return true;
+      return qty > i.available;
+    });
+    if (invalidQtyIdx >= 0) {
+      setErrorIdx(invalidQtyIdx);
+      setFormError(`Please check Item ${invalidQtyIdx + 1} details and quantities.`);
       return;
     }
     setErrorIdx(null);
     setSaving(true);
-    setMessage(null);
     try {
       await fetch(`${base}/inventory/stock-out`, {
         method: "POST",
@@ -54,11 +69,15 @@ export default function StockOutPage() {
         },
         body: JSON.stringify({
           ...issueInfo,
-          items,
+          items: items.map((i) => ({
+            ...i,
+            quantity: Number(i.quantity),
+          })),
         }),
       });
       setMessage("Stock out recorded successfully.");
       setItems([{ ...stockOutDefaultItem }]);
+      setIssueInfo({ issueDate: "", issuedTo: "", requestedBy: "", requestNumber: generateRequestNumber() });
     } catch (err) {
       setMessage("Failed to record stock out");
     } finally {
@@ -71,35 +90,6 @@ export default function StockOutPage() {
       <PageHeader title="Stock Out" subtitle="Record outgoing inventory" backHref="/admin/inventory/stock-dashboard" />
       <div className="grid gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2 p-4">
-          <h3 className="text-lg font-semibold text-slate-900">Issue Information</h3>
-          <div className="mt-3 grid gap-3 md:grid-cols-2">
-            {[
-              { label: "Issue Date *", key: "issueDate", placeholder: "mm/dd/yyyy" },
-              { label: "Issued To (Department) *", key: "issuedTo", placeholder: "" },
-              { label: "Requested By *", key: "requestedBy", placeholder: "" },
-              { label: "Request Number", key: "requestNumber", placeholder: "" },
-            ].map((field) => (
-              <div key={field.key}>
-                <label className="text-sm font-semibold text-slate-800">{field.label}</label>
-                {field.key === "issueDate" ? (
-                  <div className="mt-1">
-                    <DateInput
-                      placeholder={field.placeholder}
-                      value={(issueInfo as any)[field.key]}
-                      onChange={(e) => setIssueInfo((prev) => ({ ...prev, [field.key]: e.target.value }))}
-                    />
-                  </div>
-                ) : (
-                  <input
-                    className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
-                    placeholder={field.placeholder}
-                    value={(issueInfo as any)[field.key]}
-                    onChange={(e) => setIssueInfo((prev) => ({ ...prev, [field.key]: e.target.value }))}
-                  />
-                )}
-              </div>
-            ))}
-          </div>
           <div className="mt-4 flex items-center justify-between">
             <h4 className="text-sm font-semibold text-slate-900">Items to Issue</h4>
             <button onClick={addItem} className="rounded-lg border border-slate-200 px-3 py-1 text-sm font-semibold text-slate-700">
@@ -129,11 +119,12 @@ export default function StockOutPage() {
                     <input
                       className={`w-28 rounded-lg border px-3 py-2 text-sm ${errorIdx === idx ? "border-rose-400" : "border-slate-200"}`}
                       placeholder="Issue Qty *"
-                      type="number"
+                      inputMode="numeric"
+                      value={item.quantity}
                       onChange={(e) =>
                         setItems((prev) => {
                           const next = [...prev];
-                          next[idx].quantity = Number(e.target.value);
+                          next[idx].quantity = normalizeNumberInput(e.target.value);
                           return next;
                         })
                       }
@@ -157,6 +148,36 @@ export default function StockOutPage() {
               </div>
             ))}
           </div>
+          <h3 className="mt-6 text-lg font-semibold text-slate-900">Issue Information</h3>
+          <div className="mt-3 grid gap-3 md:grid-cols-2">
+            {[
+              { label: "Issue Date *", key: "issueDate", placeholder: "mm/dd/yyyy" },
+              { label: "Issued To (Department) *", key: "issuedTo", placeholder: "" },
+              { label: "Requested By *", key: "requestedBy", placeholder: "" },
+              { label: "Request Number", key: "requestNumber", placeholder: "" },
+            ].map((field) => (
+              <div key={field.key}>
+                <label className="text-sm font-semibold text-slate-800">{field.label}</label>
+                {field.key === "issueDate" ? (
+                  <div className="mt-1">
+                    <DateInput
+                      placeholder={field.placeholder}
+                      value={(issueInfo as any)[field.key]}
+                      onChange={(e) => setIssueInfo((prev) => ({ ...prev, [field.key]: e.target.value }))}
+                    />
+                  </div>
+                ) : (
+                  <input
+                    className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                    placeholder={field.placeholder}
+                    value={(issueInfo as any)[field.key]}
+                    readOnly={field.key === "requestNumber"}
+                    onChange={(e) => setIssueInfo((prev) => ({ ...prev, [field.key]: e.target.value }))}
+                  />
+                )}
+              </div>
+            ))}
+          </div>
         </Card>
         <div className="space-y-4">
           <Card className="p-4">
@@ -170,6 +191,7 @@ export default function StockOutPage() {
                 {saving ? "Saving..." : "Record Stock Out"}
               </button>
               <button className="w-full rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700">Cancel</button>
+              {formError && <p className="text-xs text-rose-600">{formError}</p>}
               {message && <p className="text-xs text-slate-600">{message}</p>}
             </div>
           </Card>

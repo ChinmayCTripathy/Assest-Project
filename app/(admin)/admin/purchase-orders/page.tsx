@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import PageHeader from "@/app/components/PageHeader";
 import { Card } from "@/app/components/Card";
 import { DateInput } from "@/app/components/DateInput";
@@ -24,19 +25,34 @@ export default function PurchaseOrdersPage() {
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
   const cleanBase = base.replace(/\/+$/g, "");
+  const router = useRouter();
 
   useEffect(() => {
     const load = async () => {
       try {
-        const res = await fetch(`${base}/purchase-orders`, { headers: { "ngrok-skip-browser-warning": "true" } });
+        const role =
+          typeof window !== "undefined"
+            ? sessionStorage.getItem("userRole") || localStorage.getItem("userRole")
+            : null;
+        if (role === "warehouse") {
+          router.replace("/admin/dashboard");
+          return;
+        }
+        const res = await fetch(`${base}/purchase-orders`, {
+          headers: {
+            "ngrok-skip-browser-warning": "true",
+            ...(role ? { "x-user-role": role } : {}),
+          },
+        });
         const data = await res.json();
-        setList(data || []);
+        const ordered = (data || []).sort((a: PO, b: PO) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+        setList(ordered);
       } catch (err) {
         console.error(err);
       }
     };
     if (base) load();
-  }, [base]);
+  }, [base, router]);
 
   const filtered = list.filter((po) => {
     const created = new Date(po.createdAt).getTime();

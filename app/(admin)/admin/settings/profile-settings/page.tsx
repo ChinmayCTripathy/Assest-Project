@@ -25,9 +25,11 @@ export default function ProfileSettingsPage() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [form, setForm] = useState<Profile | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
   const [pwdForm, setPwdForm] = useState({ current: "", next: "", confirm: "" });
   const [showPwd, setShowPwd] = useState({ current: false, next: false, confirm: false });
   const [pwdMessage, setPwdMessage] = useState<string | null>(null);
+  const [pwdError, setPwdError] = useState<string | null>(null);
 
   useEffect(() => {
     const load = async () => {
@@ -46,6 +48,11 @@ export default function ProfileSettingsPage() {
   const save = async () => {
     if (!form) return;
     setMessage(null);
+    setFormError(null);
+    if (!form.name?.trim() || !form.employeeId?.trim() || !form.email?.trim() || !form.phone?.trim() || !form.department?.trim() || !form.role?.trim()) {
+      setFormError("All fields are required.");
+      return;
+    }
     try {
       const res = await fetch(`${base}/users/profile`, {
         method: "PUT",
@@ -131,6 +138,7 @@ export default function ProfileSettingsPage() {
             <button onClick={save} className="mt-4 rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white">
               Save Changes
             </button>
+            {formError && <p className="mt-2 text-sm text-rose-600">{formError}</p>}
             {message && <p className="mt-2 text-sm text-slate-600">{message}</p>}
           </Card>
         </div>
@@ -183,8 +191,13 @@ export default function ProfileSettingsPage() {
             <button
               onClick={async () => {
                 setPwdMessage(null);
+                setPwdError(null);
+                if (!pwdForm.current || !pwdForm.next || !pwdForm.confirm) {
+                  setPwdError("All password fields are required.");
+                  return;
+                }
                 if (pwdForm.next !== pwdForm.confirm) {
-                  setPwdMessage("Passwords do not match.");
+                  setPwdError("Passwords do not match.");
                   return;
                 }
                 try {
@@ -206,6 +219,7 @@ export default function ProfileSettingsPage() {
             >
               Update Password
             </button>
+            {pwdError && <p className="mt-2 text-sm text-rose-600">{pwdError}</p>}
             {pwdMessage && <p className="mt-2 text-sm text-slate-600">{pwdMessage}</p>}
           </Card>
           <Card className="p-4 bg-rose-50">
