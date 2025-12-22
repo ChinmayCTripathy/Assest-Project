@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { BadgeCheck, Eye, EyeOff, Lock, Mail } from "lucide-react";
 import Image from "next/image";
+import assetLogo from "../components/asset_logo.jpeg";
 
 import CmImg from "./cm.png";
 import KanakImg from "./KanakDeputy.png";
@@ -110,10 +111,10 @@ export default function LoginPage() {
           <div className="w-full max-w-[23rem] min-h-[23rem] rounded-3xl border border-[#0b2145] bg-[#0b2145] p-6 text-white shadow-2xl sm:p-11">
             <div className="flex items-center gap-3">
               <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white/10">
-                <BadgeCheck className="h-8 w-8 text-orange-400" />
+              <Image src={assetLogo} alt="OSMCL Logo" className="h-14 w-14 rounded-lg object-contain" />
               </div>
               <div>
-                <p className="text-s uppercase tracking-wide text-slate-300">OSMCL</p>
+                
                 <h2 className="text-3xl font-semibold">Sign In</h2>
               </div>
             </div>
@@ -154,7 +155,13 @@ export default function LoginPage() {
               </div>
               {error && <p className="text-sm text-rose-300">{error}</p>}
               <div className="flex items-center justify-between text-sm text-slate-200">
-                <button type="button" className="font-semibold hover:text-white">
+                <button
+                  type="button"
+                  className="cursor-not-allowed font-semibold text-slate-400"
+                  disabled
+                  aria-disabled="true"
+                  title="Not available yet"
+                >
                   Forgot password?
                 </button>
                 <span className="text-slate-300">AI-AMS Access</span>
