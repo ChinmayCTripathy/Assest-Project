@@ -7,7 +7,8 @@ export const navGroups: NavGroup[] = [
   {
     label: "Dashboard",
     icon: LayoutDashboard,
-    items: [{ label: "Overview", href: "/admin/dashboard" }],
+    href: "/admin/dashboard",
+    items: [],
   },
   {
     label: "Asset Management",
@@ -70,11 +71,15 @@ export const navGroups: NavGroup[] = [
     items: [],
   },
   {
-    label: "Settings",
+    label: "User Management",
     icon: Settings,
-    items: [
-      { label: "User Management", href: "/admin/settings/user-management" },
-      { label: "Profile Settings", href: "/admin/settings/profile-settings" },
-    ],
+    href: "/admin/settings/user-management",
+    items: [],
+  },
+  {
+    label: "Profile Settings",
+    icon: Settings,
+    href: "/admin/settings/profile-settings",
+    items: [],
   },
 ];

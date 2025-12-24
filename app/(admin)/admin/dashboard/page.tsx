@@ -5,22 +5,35 @@ import Link from "next/link";
 import { Card } from "@/app/components/Card";
 import KpiStat from "@/app/components/KpiStat";
 import PageHeader from "@/app/components/PageHeader";
-import { Warehouse, LineChart, Wrench, FileText, Bot, Settings as SettingsIcon, Clock3 } from "lucide-react";
-import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, ArcElement, Tooltip, Legend, BarElement, RadialLinearScale } from "chart.js";
-import { Bar, Line, Pie, Radar, Doughnut } from "react-chartjs-2";
+import StockDashboardCharts from "@/app/components/StockDashboardCharts";
+import { Warehouse, LineChart, Wrench, FileText, Bot, Settings as SettingsIcon } from "lucide-react";
+import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, ArcElement, Tooltip, Legend, BarElement } from "chart.js";
+import { Bar, Line, Pie } from "react-chartjs-2";
 
-ChartJS.register(CategoryScale, LinearScale, RadialLinearScale, PointElement, LineElement, BarElement, ArcElement, Tooltip, Legend);
+ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, BarElement, ArcElement, Tooltip, Legend);
+
+type SimpleAsset = {
+  name?: string;
+  type?: string;
+  category?: string;
+  quantity?: number | string;
+  status?: string;
+};
 
 export default function AdminDashboardPage() {
   const apiBase = (process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:4000/api").replace(/\/+$/g, "");
   const [role, setRole] = useState<"admin" | "warehouse" | "auditor">("admin");
   const [kpis, setKpis] = useState({
     totalAssets: 0,
+    assetValue: 0,
     inventoryValue: 0,
     lowStock: 0,
     expiry: 0,
     amc: { total: 0, active: 0, expiring: 0, expired: 0 },
   });
+  const [inventoryTotals, setInventoryTotals] = useState({ totalItems: 0, lowStock: 0, overstock: 0, stockValue: 0 });
+  const [inventoryDistribution, setInventoryDistribution] = useState<{ label: string; value: number }[]>([]);
+  const [expiryCount, setExpiryCount] = useState(0);
   const [details, setDetails] = useState<{ categoryDistribution: { label: string; value: number }[]; trend: { label: string; value: number }[] }>({
     categoryDistribution: [],
     trend: [],
@@ -29,17 +42,9 @@ export default function AdminDashboardPage() {
     { month: string; inStock: number; lowStock: number; overstock: number }[]
   >([]);
   const [inventoryCategoryCounts, setInventoryCategoryCounts] = useState<{ label: string; value: number }[]>([]);
-  const [radarData, setRadarData] = useState<{
-    types: string[];
-    categories: string[];
-    typeTotals: Record<string, number>;
-    typeCategoryCounts: Record<string, Record<string, number>>;
-    typeCategoryItems: Record<string, Record<string, { name: string; quantity: number }[]>>;
-    categoryItems: Record<string, { name: string; quantity: number; type: string }[]>;
-  } | null>(null);
-  const [sunburstData, setSunburstData] = useState<{
-    types: { type: string; qty: number; categories: { category: string; qty: number; items: { name: string; qty: number }[] }[] }[];
-  } | null>(null);
+  const [typeCategoryAssets, setTypeCategoryAssets] = useState<SimpleAsset[]>([]);
+  const [typeCategoryLoading, setTypeCategoryLoading] = useState(false);
+  const [typeCategoryError, setTypeCategoryError] = useState<string | null>(null);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -61,6 +66,7 @@ export default function AdminDashboardPage() {
         const data = await res.json();
         setKpis({
           totalAssets: data?.assets?.total || 0,
+          assetValue: data?.assets?.totalValue || 0,
           inventoryValue: data?.inventory?.totalValue || 0,
           lowStock: data?.inventory?.lowStock || 0,
           expiry: data?.expiry?.total || 0,
@@ -74,24 +80,39 @@ export default function AdminDashboardPage() {
             trend: detailData?.trend || [],
           });
         }
-        const radarRes = await fetch(`${apiBase}/kpis/type-category-radar`, { headers });
-        if (radarRes.ok) {
-          const radarJson = await radarRes.json();
-          setRadarData(radarJson);
+        setTypeCategoryLoading(true);
+        setTypeCategoryError(null);
+        const assetsRes = await fetch(`${apiBase}/assets/admin-list`, { headers });
+        if (assetsRes.ok) {
+          const assetsJson = await assetsRes.json();
+          setTypeCategoryAssets(Array.isArray(assetsJson) ? assetsJson : []);
+        } else {
+          setTypeCategoryAssets([]);
+          setTypeCategoryError("Failed to load assets.");
         }
-        const sunburstRes = await fetch(`${apiBase}/admin/assets/sunburst`, { headers });
-        if (sunburstRes.ok) {
-          const sunburstJson = await sunburstRes.json();
-          setSunburstData(sunburstJson);
-        }
+        setTypeCategoryLoading(false);
         const inventoryRes = await fetch(`${apiBase}/inventory/stock-dashboard`, { headers });
         if (inventoryRes.ok) {
           const inventoryData = await inventoryRes.json();
           setInventoryTrend(inventoryData?.stockStatusTrend || []);
           setInventoryCategoryCounts(inventoryData?.categoryCounts || []);
+          setInventoryDistribution(inventoryData?.distribution || []);
+          setInventoryTotals({
+            totalItems: inventoryData?.totals?.totalItems || 0,
+            lowStock: inventoryData?.totals?.lowStock || 0,
+            overstock: inventoryData?.totals?.overstock || 0,
+            stockValue: inventoryData?.totals?.stockValue || 0,
+          });
+        }
+        const expiryRes = await fetch(`${apiBase}/inventory/expiry-alerts`, { headers });
+        if (expiryRes.ok) {
+          const expiryData = await expiryRes.json();
+          setExpiryCount(expiryData?.items?.length || 0);
         }
       } catch (err) {
         console.error(err);
+        setTypeCategoryLoading(false);
+        setTypeCategoryError(err instanceof Error ? err.message : "Failed to load assets.");
       }
     };
     load();
@@ -121,6 +142,20 @@ export default function AdminDashboardPage() {
           { label: "Expiry Alerts", value: kpis.expiry, href: "/admin/inventory/expiry-alerts" },
           { label: "Active AMCs", value: kpis.amc.active || 0, href: "/admin/maintenance/amc-list" },
         ];
+
+  const adminRowOne = [
+    { label: "Total Assets", value: kpis.totalAssets, href: "/admin/asset-list" },
+    { label: "Asset Value", value: formattedValue(kpis.assetValue), href: "/admin/asset-list" },
+    { label: "Active AMCs", value: `${kpis.amc.active || 0}/${kpis.amc.total || 0}`, href: "/admin/maintenance/amc-list" },
+  ];
+
+  const adminRowTwo = [
+    { label: "Total Inventory Items", value: inventoryTotals.totalItems, href: "/admin/inventory/warehouse-inventory" },
+    { label: "Inventory Value", value: formattedValue(kpis.inventoryValue), href: "/admin/inventory/warehouse-inventory" },
+    { label: "Low Stock Items", value: inventoryTotals.lowStock, href: "/admin/inventory/low-stock-alerts" },
+    { label: "Overstock Items", value: inventoryTotals.overstock, href: "/admin/inventory/overstock-alerts" },
+    { label: "Expiring Soon", value: expiryCount, href: "/admin/inventory/expiry-alerts" },
+  ];
 
   const quickAccess =
     role === "warehouse"
@@ -152,33 +187,6 @@ export default function AdminDashboardPage() {
       ],
     }),
     [details.trend]
-  );
-
-  const pieData = useMemo(
-    () => ({
-      labels: details.categoryDistribution.length ? details.categoryDistribution.map((c) => c.label) : ["No Data"],
-      datasets: [
-        {
-          data: details.categoryDistribution.length ? details.categoryDistribution.map((c) => c.value) : [1],
-          backgroundColor: ["#2563eb", "#10b981", "#f59e0b", "#a855f7", "#ef4444", "#14b8a6"],
-        },
-      ],
-    }),
-    [details.categoryDistribution]
-  );
-
-  const barData = useMemo(
-    () => ({
-      labels: details.categoryDistribution.length ? details.categoryDistribution.map((c) => c.label) : ["No Data"],
-      datasets: [
-        {
-          label: "Count",
-          data: details.categoryDistribution.length ? details.categoryDistribution.map((c) => c.value) : [0],
-          backgroundColor: "#2563eb",
-        },
-      ],
-    }),
-    [details.categoryDistribution]
   );
 
   const inventoryLineData = useMemo(
@@ -240,180 +248,132 @@ export default function AdminDashboardPage() {
     return `rgba(${r}, ${g}, ${b}, ${clamped})`;
   };
 
-  const radarChartData = useMemo(() => {
-    const labels = radarData?.types || [];
-    const typeTotals = radarData?.typeTotals || {};
-    const categories = radarData?.categories || [];
-    const countsByType = radarData?.typeCategoryCounts || {};
-    const palette = ["#0ea5e9", "#22c55e", "#f97316", "#a855f7", "#ef4444", "#14b8a6", "#6366f1", "#facc15", "#e11d48"];
+  const multiSeriesPie = useMemo(() => {
+    const typeOrder = ["Medical", "Medicine", "IT Asset", "assesories", "Medical Electronics"];
+    const typeTotals: Record<string, number> = Object.fromEntries(typeOrder.map((type) => [type, 0]));
+    const typeCategoryTotals: Record<string, Record<string, number>> = {};
+    const categoryTotals: Record<string, number> = {};
+    const categoryItems: Record<string, Record<string, number>> = {};
+    const categoryOrder: string[] = [];
+    const statusTotals: Record<string, number> = {};
+    const statusItems: Record<string, Record<string, number>> = {};
+    const statusOrder: string[] = [];
 
-    const datasets: any[] = [];
-    if (labels.length) {
-      datasets.push({
-        label: "Type Totals",
-        data: labels.map((type) => typeTotals[type] || 0),
-        borderColor: "#2563eb",
-        backgroundColor: "rgba(37, 99, 235, 0.12)",
-        pointRadius: 3,
-        pointHoverRadius: 4,
-        pointHitRadius: 8,
-        borderWidth: 2,
-        _metaKind: "type",
-      });
-    }
+    const normalizeQuantity = (value: unknown) => {
+      const qty = Number(value);
+      return Number.isFinite(qty) && qty > 0 ? qty : 1;
+    };
 
-    categories.forEach((category, idx) => {
-      const color = palette[idx % palette.length];
-      datasets.push({
-        label: category,
-        data: labels.map((type) => countsByType[type]?.[category] || 0),
-        borderColor: color,
-        backgroundColor: "transparent",
-        pointRadius: 0,
-        pointHoverRadius: 3,
-        pointHitRadius: 8,
-        borderWidth: 1,
-        fill: false,
-        _metaKind: "category",
-        _metaCategory: category,
-      });
+    const normalizeType = (value: unknown) => {
+      const raw = String(value || "").trim();
+      const key = raw.toLowerCase();
+      if (key === "medical") return "Medical";
+      if (key === "medicine") return "Medicine";
+      if (key === "it assets" || key === "it asset") return "IT Asset";
+      if (key === "accessories" || key === "assesories") return "assesories";
+      if (key === "medical electronics" || key === "medical electronic") return "Medical Electronics";
+      return raw;
+    };
+
+    const normalizeCategory = (value: unknown) => {
+      const raw = String(value || "").trim();
+      return raw || "Uncategorized";
+    };
+
+    const normalizeStatus = (value: unknown) => {
+      const raw = String(value || "").trim().toLowerCase();
+      return raw || "active";
+    };
+
+    const normalizeName = (value: unknown, fallback: string) => {
+      const raw = String(value || "").trim();
+      return raw || fallback;
+    };
+
+    typeCategoryAssets.forEach((asset) => {
+      const type = normalizeType(asset.type);
+      const category = normalizeCategory(asset.category);
+      const status = normalizeStatus(asset.status);
+      const name = normalizeName(asset.name, "Unnamed Asset");
+      const qty = normalizeQuantity(asset.quantity);
+
+      if (!categoryTotals[category]) {
+        categoryTotals[category] = 0;
+        categoryItems[category] = {};
+        categoryOrder.push(category);
+      }
+      categoryTotals[category] += qty;
+      categoryItems[category][name] = (categoryItems[category][name] || 0) + qty;
+
+      if (!statusTotals[status]) {
+        statusTotals[status] = 0;
+        statusItems[status] = {};
+        statusOrder.push(status);
+      }
+      statusTotals[status] += qty;
+      statusItems[status][name] = (statusItems[status][name] || 0) + qty;
+
+      if (typeOrder.includes(type)) {
+        typeTotals[type] += qty;
+        if (!typeCategoryTotals[type]) typeCategoryTotals[type] = {};
+        typeCategoryTotals[type][category] = (typeCategoryTotals[type][category] || 0) + qty;
+      }
     });
 
-    return { labels, datasets };
-  }, [radarData]);
-
-  const radarOptions = useMemo(
-    () => ({
-      responsive: true,
-      maintainAspectRatio: false,
-      interaction: { mode: "nearest", intersect: true },
-      plugins: {
-        legend: { display: false },
-        tooltip: {
-          mode: "nearest",
-          intersect: true,
-          callbacks: {
-            title: (items: any) => {
-              if (!items?.length) return "";
-              const item = items[0];
-              const dataset = item.dataset as any;
-              const typeLabel = String(item.label || "");
-              if (dataset?._metaKind === "type") {
-                return `Type: ${typeLabel}`;
-              }
-              if (dataset?._metaKind === "category") {
-                const category = dataset?._metaCategory || dataset?.label || "";
-                return `Category: ${category}`;
-              }
-              return typeLabel;
-            },
-            label: (ctx: any) => {
-              if (!radarData) return "";
-              const dataset = ctx.dataset as any;
-              const typeLabel = String(ctx.label || "");
-              if (dataset?._metaKind === "type") {
-                const total = radarData.typeTotals?.[typeLabel] ?? ctx.raw ?? 0;
-                const categoryCounts = radarData.typeCategoryCounts?.[typeLabel] || {};
-                const entries = Object.entries(categoryCounts).sort((a, b) => b[1] - a[1]);
-                const lines = [`Total Assets: ${total}`];
-                const breakdown = entries.map(([category, count]) => `${truncateLabel(String(category), 24)}: ${count}`);
-                if (breakdown.length > MAX_TOOLTIP_ITEMS) {
-                  const trimmed = breakdown.slice(0, MAX_TOOLTIP_ITEMS);
-                  trimmed.push(`+${breakdown.length - MAX_TOOLTIP_ITEMS} more`);
-                  return lines.concat(trimmed);
-                }
-                return lines.concat(breakdown);
-              }
-              if (dataset?._metaKind === "category") {
-                const category = dataset?._metaCategory || dataset?.label || "";
-                const items = radarData.categoryItems?.[category] || [];
-                if (!items.length) return ["No assets"];
-                const lines = items
-                  .slice(0, MAX_TOOLTIP_ITEMS)
-                  .map((item) => `${truncateLabel(String(item.name), 32)}: ${item.quantity}`);
-                if (items.length > MAX_TOOLTIP_ITEMS) {
-                  lines.push(`+${items.length - MAX_TOOLTIP_ITEMS} more`);
-                }
-                return lines;
-              }
-              return ctx.formattedValue ? `Total Assets: ${ctx.formattedValue}` : "";
-            },
-          },
-        },
-      },
-      scales: {
-        r: {
-          beginAtZero: true,
-          ticks: { precision: 0 },
-          pointLabels: {
-            font: { size: 11 },
-            callback: (label: string) => truncateLabel(String(label), 16),
-          },
-        },
-      },
-    }),
-    [radarData]
-  );
-
-  const sunburst = useMemo(() => {
-    const types = sunburstData?.types || [];
-    const typeLabels = types.map((t) => t.type);
-    const typeTotals = types.map((t) => t.qty);
+    const categoryLabels = [...categoryOrder].sort((a, b) => a.localeCompare(b));
+    const statusLabels = [...statusOrder].sort((a, b) => a.localeCompare(b));
     const baseColors = ["#2563eb", "#22c55e", "#f97316", "#a855f7", "#ef4444", "#14b8a6", "#0ea5e9", "#facc15"];
-    const innerColors = typeLabels.map((_, idx) => baseColors[idx % baseColors.length]);
-
-    const outerSegments: { type: string; category: string; qty: number; items: { name: string; qty: number }[]; typeIndex: number }[] = [];
-    types.forEach((type, typeIndex) => {
-      (type.categories || []).forEach((category) => {
-        outerSegments.push({
-          type: type.type,
-          category: category.category,
-          qty: category.qty,
-          items: category.items || [],
-          typeIndex,
-        });
-      });
-    });
-
-    const outerData = outerSegments.map((segment) => segment.qty);
-    const outerColors = outerSegments.map((segment, idx) => {
-      const base = baseColors[segment.typeIndex % baseColors.length];
-      const alpha = 0.35 + (idx % 3) * 0.18;
-      return withAlpha(base, alpha);
-    });
+    const innerColors = typeOrder.map((_, idx) => baseColors[idx % baseColors.length]);
+    const middleColors = categoryLabels.map((_, idx) => withAlpha(baseColors[idx % baseColors.length], 0.45 + (idx % 3) * 0.12));
+    const outerColors = statusLabels.map((_, idx) => withAlpha(baseColors[idx % baseColors.length], 0.7));
 
     return {
-      types,
-      outerSegments,
+      typeLabels: typeOrder,
+      categoryLabels,
+      statusLabels,
+      typeCategoryTotals,
+      categoryItems,
+      statusItems,
       data: {
-        labels: typeLabels,
+        labels: categoryLabels,
         datasets: [
           {
-            label: "Types",
-            data: typeTotals,
-            backgroundColor: innerColors,
-            borderColor: "#ffffff",
-            borderWidth: 1,
-            hoverOffset: 2,
-          },
-          {
-            label: "Categories",
-            data: outerData,
+            label: "Status",
+            data: statusLabels.map((status) => statusTotals[status] || 0),
             backgroundColor: outerColors,
             borderColor: "#ffffff",
             borderWidth: 1,
             hoverOffset: 2,
+            weight: 1,
+          },
+          {
+            label: "Categories",
+            data: categoryLabels.map((category) => categoryTotals[category] || 0),
+            backgroundColor: middleColors,
+            borderColor: "#ffffff",
+            borderWidth: 1,
+            hoverOffset: 2,
+            weight: 1,
+          },
+          {
+            label: "Types",
+            data: typeOrder.map((type) => typeTotals[type] || 0),
+            backgroundColor: innerColors,
+            borderColor: "#ffffff",
+            borderWidth: 1,
+            hoverOffset: 2,
+            weight: 1,
           },
         ],
       },
     };
-  }, [sunburstData, withAlpha]);
+  }, [typeCategoryAssets, withAlpha]);
 
-  const sunburstOptions = useMemo(
+  const multiSeriesPieOptions = useMemo(
     () => ({
       responsive: true,
       maintainAspectRatio: false,
-      cutout: "45%",
+      cutout: "0%",
       plugins: {
         legend: { display: false },
         tooltip: {
@@ -424,21 +384,22 @@ export default function AdminDashboardPage() {
               if (!items?.length) return "";
               const item = items[0];
               if (item.datasetIndex === 0) {
-                return `Type: ${item.label || ""}`;
+                return multiSeriesPie.statusLabels[item.dataIndex] || "";
               }
               if (item.datasetIndex === 1) {
-                const segment = sunburst.outerSegments[item.dataIndex];
-                return segment ? `Category: ${segment.category}` : "";
+                return multiSeriesPie.categoryLabels[item.dataIndex] || "";
+              }
+              if (item.datasetIndex === 2) {
+                return multiSeriesPie.typeLabels[item.dataIndex] || "";
               }
               return "";
             },
             label: (ctx: any) => {
               if (ctx.datasetIndex === 0) {
-                const typeName = String(ctx.label || "");
-                const typeEntry = sunburst.types.find((t) => t.type === typeName);
-                if (!typeEntry) return ["No categories"];
-                const categories = [...(typeEntry.categories || [])].sort((a, b) => b.qty - a.qty);
-                const lines = categories.map((cat) => `${truncateLabel(cat.category, 26)}: ${cat.qty}`);
+                const statusLabel = multiSeriesPie.statusLabels[ctx.dataIndex];
+                const items = Object.entries(multiSeriesPie.statusItems[statusLabel] || {}).sort((a, b) => b[1] - a[1]);
+                if (!items.length) return ["No items"];
+                const lines = items.map(([name, qty]) => `${truncateLabel(name, 32)}: ${qty}`);
                 if (lines.length > MAX_TOOLTIP_ITEMS) {
                   const trimmed = lines.slice(0, MAX_TOOLTIP_ITEMS);
                   trimmed.push(`+${lines.length - MAX_TOOLTIP_ITEMS} more`);
@@ -447,10 +408,23 @@ export default function AdminDashboardPage() {
                 return lines;
               }
               if (ctx.datasetIndex === 1) {
-                const segment = sunburst.outerSegments[ctx.dataIndex];
-                if (!segment || !segment.items?.length) return ["No items"];
-                const items = [...segment.items].sort((a, b) => b.qty - a.qty);
-                const lines = items.map((item) => `${truncateLabel(item.name, 32)}: ${item.qty}`);
+                const categoryLabel = multiSeriesPie.categoryLabels[ctx.dataIndex];
+                const items = Object.entries(multiSeriesPie.categoryItems[categoryLabel] || {}).sort((a, b) => b[1] - a[1]);
+                if (!items.length) return ["No items"];
+                const lines = items.map(([name, qty]) => `${truncateLabel(name, 32)}: ${qty}`);
+                if (lines.length > MAX_TOOLTIP_ITEMS) {
+                  const trimmed = lines.slice(0, MAX_TOOLTIP_ITEMS);
+                  trimmed.push(`+${lines.length - MAX_TOOLTIP_ITEMS} more`);
+                  return trimmed;
+                }
+                return lines;
+              }
+              if (ctx.datasetIndex === 2) {
+                const typeLabel = multiSeriesPie.typeLabels[ctx.dataIndex];
+                const categoryTotals = multiSeriesPie.typeCategoryTotals[typeLabel] || {};
+                const entries = Object.entries(categoryTotals).sort((a, b) => b[1] - a[1]);
+                if (!entries.length) return ["No categories"];
+                const lines = entries.map(([category, qty]) => `${truncateLabel(category, 26)}: ${qty}`);
                 if (lines.length > MAX_TOOLTIP_ITEMS) {
                   const trimmed = lines.slice(0, MAX_TOOLTIP_ITEMS);
                   trimmed.push(`+${lines.length - MAX_TOOLTIP_ITEMS} more`);
@@ -464,7 +438,7 @@ export default function AdminDashboardPage() {
         },
       },
     }),
-    [sunburst, truncateLabel]
+    [multiSeriesPie, truncateLabel]
   );
 
   const warehouseTasks: { label: string; time: string; status: "high" | "medium" | "low"; done: boolean; icon: ReactNode }[] = [];
@@ -504,13 +478,29 @@ export default function AdminDashboardPage() {
         }
       />
 
-      <div className={`grid gap-4 ${role === "warehouse" ? "md:grid-cols-2 lg:grid-cols-4" : "md:grid-cols-2 lg:grid-cols-5"}`}>
-        {kpiCards.map((kpi) => (
-          <KpiStat key={kpi.label} label={kpi.label} value={kpi.value} href={kpi.href} />
-        ))}
-      </div>
+      {role === "admin" ? (
+        <div className="space-y-4">
+          <div className="grid gap-4 md:grid-cols-3">
+            {adminRowOne.map((kpi) => (
+              <KpiStat key={kpi.label} label={kpi.label} value={kpi.value} href={kpi.href} />
+            ))}
+          </div>
+          <div className="grid gap-4 md:grid-cols-5">
+            {adminRowTwo.map((kpi) => (
+              <KpiStat key={kpi.label} label={kpi.label} value={kpi.value} href={kpi.href} />
+            ))}
+          </div>
+        </div>
+      ) : (
+        <div className={`grid gap-4 ${role === "warehouse" ? "md:grid-cols-2 lg:grid-cols-4" : "md:grid-cols-2 lg:grid-cols-5"}`}>
+          {kpiCards.map((kpi) => (
+            <KpiStat key={kpi.label} label={kpi.label} value={kpi.value} href={kpi.href} />
+          ))}
+        </div>
+      )}
 
-      <Card className="p-4">
+      {/* QUICK ACCESS TEMP DISABLED — uncomment to re-enable */}
+      {/* <Card className="p-4">
         <h3 className="text-lg font-semibold text-slate-900">Quick Access</h3>
         <div className={`mt-3 grid gap-3 ${role === "warehouse" || role === "auditor" ? "md:grid-cols-2" : "md:grid-cols-2 lg:grid-cols-3"}`}>
           {quickAccess.map((item) => {
@@ -534,12 +524,12 @@ export default function AdminDashboardPage() {
             );
           })}
         </div>
-      </Card>
+      </Card> */}
 
-      <div className="grid gap-4 lg:grid-cols-12">
-        <Card className="p-4 lg:col-span-3">
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card className="p-5">
           <h3 className="text-lg font-semibold text-slate-900">Asset Trend</h3>
-          <div className="mt-3 h-[260px]">
+          <div className="mt-3 h-[420px]">
             <Line
               data={lineData}
               options={{
@@ -551,47 +541,25 @@ export default function AdminDashboardPage() {
             />
           </div>
         </Card>
-        <Card className="p-4 lg:col-span-9">
-          <h3 className="text-lg font-semibold text-slate-900">Asset Distribution by Category</h3>
-          <div className="mt-3 h-[260px] flex items-center justify-center">
-            <Pie
-              data={pieData}
-              options={{
-                plugins: {
-                  legend: {
-                    position: "right",
-                    labels: { boxWidth: 10, font: { size: 11 }, padding: 12 },
-                  },
-                },
-                responsive: true,
-                maintainAspectRatio: false,
-              }}
-            />
+        <Card className="p-5">
+          <h3 className="text-lg font-semibold text-slate-900">Asset Type → Category → Status</h3>
+          <p className="text-sm text-slate-500">Inner ring: types, middle: categories, outer: status.</p>
+          <div className="mt-3 h-[420px]">
+            {typeCategoryLoading ? (
+              <p className="text-sm text-slate-500">Loading...</p>
+            ) : typeCategoryError ? (
+              <p className="text-sm text-rose-600">{typeCategoryError}</p>
+            ) : typeCategoryAssets.length ? (
+              <Pie data={multiSeriesPie.data} options={multiSeriesPieOptions} />
+            ) : (
+              <p className="text-sm text-slate-500">No data available.</p>
+            )}
           </div>
         </Card>
       </div>
-      <Card className="p-4">
-        <h3 className="text-lg font-semibold text-slate-900">Asset Type & Category Distribution</h3>
-        <p className="text-sm text-slate-500">Hover on a type to see category counts, or a category to see asset quantities.</p>
-        <div className="mt-3 h-[360px]">
-          {radarChartData.labels.length ? (
-            <Radar data={radarChartData} options={radarOptions} />
-          ) : (
-            <p className="text-sm text-slate-500">No data available.</p>
-          )}
-        </div>
-      </Card>
-      <Card className="p-4">
-        <h3 className="text-lg font-semibold text-slate-900">Asset Type → Category Distribution</h3>
-        <p className="text-sm text-slate-500">Inner ring shows type totals; outer ring shows category quantities.</p>
-        <div className="mt-3 h-[360px]">
-          {sunburst.types.length ? (
-            <Doughnut data={sunburst.data} options={sunburstOptions} />
-          ) : (
-            <p className="text-sm text-slate-500">No data available.</p>
-          )}
-        </div>
-      </Card>
+      {role === "admin" && (
+        <StockDashboardCharts stockStatusTrend={inventoryTrend} distribution={inventoryDistribution} />
+      )}
       {role === "warehouse" && (
         <div className="grid gap-4 lg:grid-cols-2">
           <Card className="p-4">

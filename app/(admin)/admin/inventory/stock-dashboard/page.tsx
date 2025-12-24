@@ -1,15 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Card } from "@/app/components/Card";
 import PageHeader from "@/app/components/PageHeader";
+import StockDashboardCharts from "@/app/components/StockDashboardCharts";
 import { stockDashboard as stockDashboardMock } from "@/lib/mockData/inventory";
 import { Box, AlertCircle, ArrowUpRightSquare, TrendingUp, ArrowUpRight, ArrowDownRight, Clock3 } from "lucide-react";
-import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, ArcElement, Tooltip, Legend } from "chart.js";
-import { Line, Pie } from "react-chartjs-2";
-
-ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, ArcElement, Tooltip, Legend);
 
 const badgeBase = "inline-flex items-center gap-2 rounded-full px-3 py-2 text-sm font-semibold";
 
@@ -49,52 +46,6 @@ export default function StockDashboardPage() {
     };
     if (base) load();
   }, [base]);
-
-  const lineData = useMemo(
-    () => ({
-      labels: stockStatusTrend.map((s) => s.month),
-      datasets: [
-        {
-          label: "In Stock",
-          data: stockStatusTrend.map((s) => s.inStock),
-          borderColor: "#2563eb",
-          backgroundColor: "#2563eb",
-          tension: 0.3,
-          pointRadius: 4,
-        },
-        {
-          label: "Low Stock",
-          data: stockStatusTrend.map((s) => s.lowStock),
-          borderColor: "#f97316",
-          backgroundColor: "#f97316",
-          tension: 0.3,
-          pointRadius: 4,
-        },
-        {
-          label: "Overstock",
-          data: stockStatusTrend.map((s) => s.overstock),
-          borderColor: "#f59e0b",
-          backgroundColor: "#f59e0b",
-          tension: 0.3,
-          pointRadius: 4,
-        },
-      ],
-    }),
-    [stockStatusTrend]
-  );
-
-  const pieData = useMemo(
-    () => ({
-      labels: distribution.map((d) => `${d.label}: ${d.value}%`),
-      datasets: [
-        {
-          data: distribution.map((d) => d.value),
-          backgroundColor: ["#2563eb", "#10b981", "#f59e0b", "#a855f7", "#ef4444"],
-        },
-      ],
-    }),
-    [distribution]
-  );
 
   useEffect(() => {
     const loadExpiry = async () => {
@@ -145,35 +96,7 @@ export default function StockDashboardPage() {
         ))}
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Card className="p-4">
-          <h3 className="text-sm font-semibold text-slate-700">Stock Status Trend</h3>
-          <div className="mt-3 h-[420px] lg:h-[320px] xl:h-[320px]">
-            <Line
-              data={lineData}
-              options={{
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: { legend: { position: "bottom" } },
-                scales: { y: { beginAtZero: true } },
-              }}
-            />
-          </div>
-        </Card>
-        <Card className="p-4">
-          <h3 className="text-sm font-semibold text-slate-700">Stock Distribution by Category</h3>
-          <div className="mt-3 h-[420px] lg:h-[320px] xl:h-[320px] flex items-center justify-center">
-            <Pie
-              data={pieData}
-              options={{
-                plugins: { legend: { position: "right" } },
-                responsive: true,
-                maintainAspectRatio: false,
-              }}
-            />
-          </div>
-        </Card>
-      </div>
+      <StockDashboardCharts stockStatusTrend={stockStatusTrend} distribution={distribution} />
     </div>
   );
 }

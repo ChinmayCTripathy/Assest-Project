@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { Card } from "@/app/components/Card";
 import { Badge } from "@/app/components/Badge";
 import PageHeader from "@/app/components/PageHeader";
+import { ArrowDownRight, ArrowUpRight } from "lucide-react";
 
 type WarehouseRow = { name: string; category: string; quantity: number; unit: string; location: string; value: string; status: string };
 const thresholdClasses: Record<string, string> = {
@@ -11,6 +13,7 @@ const thresholdClasses: Record<string, string> = {
   low: "bg-rose-50 border border-rose-100 text-rose-700",
   inStock: "bg-emerald-50 border border-emerald-100 text-emerald-700",
 };
+const badgeBase = "inline-flex items-center gap-2 rounded-full px-3 py-2 text-sm font-semibold";
 
 export default function WarehouseInventoryPage() {
   const [items, setItems] = useState<WarehouseRow[]>([]);
@@ -87,6 +90,14 @@ export default function WarehouseInventoryPage() {
   return (
     <div className="space-y-4">
       <PageHeader title="Warehouse Inventory" subtitle="Complete inventory listing with details" backHref="/admin/inventory/stock-dashboard" />
+      <div className="flex flex-wrap gap-2">
+        <Link href="/admin/inventory/stock-in" className={`${badgeBase} bg-emerald-600 text-white cta-button`}>
+          <ArrowUpRight className="h-4 w-4" /> Stock In
+        </Link>
+        <Link href="/admin/inventory/stock-out" className={`${badgeBase} bg-blue-600 text-white cta-button`}>
+          <ArrowDownRight className="h-4 w-4" /> Stock Out
+        </Link>
+      </div>
       <div className="grid gap-3 md:grid-cols-3">
         <Card className={`p-4 ${thresholdClasses.overstock}`}>
           <p className="text-sm font-semibold">Overstock</p>
