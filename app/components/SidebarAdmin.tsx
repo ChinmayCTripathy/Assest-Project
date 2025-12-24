@@ -27,17 +27,13 @@ export default function SidebarAdmin({ open = true, onLogout, role = "admin" }: 
 
     if (role === "warehouse") {
       return groups
-        .filter((g) => !["AI Analytics", "Maintenance", "Audit & Reports"].includes(g.label))
+        .filter((g) => !["AI Analytics", "Maintenance", "Audit & Reports", "User Management"].includes(g.label))
         .map((g) => {
           if (g.label === "Asset Management") {
             g.items = g.items.filter((item) => item.href === "/admin/asset-list" || item.href === "/admin/scan-asset");
           }
           if (g.label === "Inventory") {
             g.items = g.items.filter((item) => item.href !== "/admin/purchase-orders");
-          }
-          if (g.label === "Settings") {
-            g.label = "Profile";
-            g.items = g.items.filter((item) => item.href === "/admin/settings/profile-settings");
           }
           return g;
         })
@@ -67,12 +63,8 @@ export default function SidebarAdmin({ open = true, onLogout, role = "admin" }: 
       const aiGroup = groups.find((g) => g.label === "AI Assistant");
       if (aiGroup) auditorGroups.push(aiGroup);
       // Profile
-      const settings = groups.find((g) => g.label === "Settings");
-      if (settings) {
-        settings.label = "Profile";
-        settings.items = settings.items.filter((item) => item.href === "/admin/settings/profile-settings");
-        auditorGroups.push(settings);
-      }
+      const profile = groups.find((g) => g.label === "Profile Settings");
+      if (profile) auditorGroups.push(profile);
       return auditorGroups;
     }
 

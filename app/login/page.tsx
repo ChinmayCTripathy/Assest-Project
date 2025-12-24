@@ -12,7 +12,7 @@ import PravatiImg from "./Smt_Pravati_Parida.png";
 import CabinetImg from "./Cabinet_Minister.png";
 //import DirectorImg from "./Director_of_public_health_Dr_Nilakantha_Mishra.png";
 
-const REQUIRED_PASSWORD = "Test123";
+const REQUIRED_PASSWORD = "Test@123";
 const PASSWORD_RULE = /^(?=.*[a-z])(?=.*[A-Z])(?=.*[\d\W]).+$/;
 
 export default function LoginPage() {
