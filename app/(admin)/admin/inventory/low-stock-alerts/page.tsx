@@ -3,18 +3,46 @@
 import { useEffect, useState } from "react";
 import { Card } from "@/app/components/Card";
 import PageHeader from "@/app/components/PageHeader";
+import { useRouter } from "next/navigation";
+
+type LowStockItem = {
+  item: string;
+  currentStock: number;
+  minRequired: number;
+  reorderPoint: number;
+};
 
 export default function LowStockAlertsPage() {
   const base = process.env.NEXT_PUBLIC_BACKEND_URL || "";
-  const [items, setItems] = useState<any[]>([]);
-  const [message, setMessage] = useState<string | null>(null);
+  const router = useRouter();
+
+  const [items, setItems] = useState<LowStockItem[]>([]);
+  const [filteredItems, setFilteredItems] = useState<LowStockItem[]>([]);
+  const [message, setMessage] = useState<{ text: string; type: "success" | "error" } | null>(null);
+
+  // Only item name search
+  const [searchQuery, setSearchQuery] = useState("");
+
+  // Modal state
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [selectedItem, setSelectedItem] = useState<LowStockItem | null>(null);
+  const [formData, setFormData] = useState({
+    to: "",
+    from: "Warehouse Admin",
+    date: new Date().toISOString().split("T")[0],
+    quantity: "",
+    status: "Active" as "Active" | "Inactive",
+  });
 
   useEffect(() => {
     const load = async () => {
       try {
-        const res = await fetch(`${base}/inventory/low-stock`, { headers: { "ngrok-skip-browser-warning": "true" } });
+        const res = await fetch(`${base}/inventory/low-stock`, {
+          headers: { "ngrok-skip-browser-warning": "true" },
+        });
         const data = await res.json();
         setItems(data || []);
+        setFilteredItems(data || []);
       } catch (err) {
         console.error(err);
       }
@@ -22,8 +50,47 @@ export default function LowStockAlertsPage() {
     if (base) load();
   }, [base]);
 
-  const createPO = async (item: any) => {
+  // Live search by item name only
+  useEffect(() => {
+    if (searchQuery.trim()) {
+      const results = items.filter((item) =>
+        item.item.toLowerCase().includes(searchQuery.toLowerCase())
+      );
+      setFilteredItems(results);
+    } else {
+      setFilteredItems(items);
+    }
+  }, [items, searchQuery]);
+
+  const openModal = (item: LowStockItem) => {
+    setSelectedItem(item);
+    setFormData({
+      to: "",
+      from: "Warehouse Admin",
+      date: new Date().toISOString().split("T")[0],
+      quantity: "",
+      status: "Active",
+    });
     setMessage(null);
+    setIsModalOpen(true);
+  };
+
+  const closeModal = () => {
+    setIsModalOpen(false);
+    setSelectedItem(null);
+  };
+
+  const createPO = async () => {
+    if (!selectedItem) return;
+    if (!formData.to.trim()) {
+      setMessage({ text: "Supplier (To) is required.", type: "error" });
+      return;
+    }
+    if (!formData.quantity || Number(formData.quantity) < 1) {
+      setMessage({ text: "Please enter a valid quantity.", type: "error" });
+      return;
+    }
+
     try {
       const role =
         typeof window !== "undefined"
@@ -33,6 +100,7 @@ export default function LowStockAlertsPage() {
         typeof window !== "undefined"
           ? sessionStorage.getItem("userEmail") || localStorage.getItem("userEmail")
           : null;
+
       const res = await fetch(`${base}/purchase-orders`, {
         method: "POST",
         headers: {
@@ -42,32 +110,99 @@ export default function LowStockAlertsPage() {
           ...(userEmail ? { "x-user-email": userEmail } : {}),
         },
         body: JSON.stringify({
-          item: item.item,
-          currentStock: item.currentStock,
-          minRequired: item.minRequired,
-          reorderPoint: item.reorderPoint,
+          item: selectedItem.item,
+          currentStock: selectedItem.currentStock,
+          minRequired: selectedItem.minRequired,
+          reorderPoint: selectedItem.reorderPoint,
+          to: formData.to.trim(),
+          from: formData.from.trim(),
+          date: formData.date,
+          quantity: Number(formData.quantity),
+          status: formData.status,
         }),
       });
-      if (!res.ok) throw new Error("Failed");
-      setMessage("PO created successfully.");
-    } catch (err) {
-      setMessage("Failed to create PO");
+
+      if (!res.ok) {
+        const errorText = await res.text();
+        throw new Error(errorText || "Failed to create Purchase Order");
+      }
+
+      setMessage({ text: "Purchase Order created successfully!", type: "success" });
+      closeModal();
+
+      setTimeout(() => {
+        router.push("/admin/purchase-orders");
+      }, 1500);
+    } catch (err: any) {
+      setMessage({ text: err.message || "Failed to create Purchase Order", type: "error" });
     }
   };
 
+  useEffect(() => {
+    if (message) {
+      const timer = setTimeout(() => setMessage(null), 5000);
+      return () => clearTimeout(timer);
+    }
+  }, [message]);
+
   return (
     <div className="space-y-4">
-      <PageHeader title="Low Stock Alerts" subtitle="Items that need restocking" backHref="/admin/inventory/stock-dashboard" />
+      <PageHeader
+        title="Low Stock Alerts"
+        subtitle="Items that need restocking"
+        backHref="/admin/inventory/stock-dashboard"
+      />
+
       <Card className="border-2 border-rose-100 bg-rose-50 p-4">
-        <div className="flex items-center gap-2 text-slate-900">
-          <span className="text-lg text-rose-500">⚠️</span>
-          <div>
-            <p className="text-lg font-semibold">Low Stock Items ({items.length})</p>
-            <p className="text-sm text-rose-600">Require immediate restocking</p>
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div>
+              <p className="text-lg font-semibold text-slate-900">
+                Low Stock Items ({filteredItems.length})
+              </p>
+              <p className="text-sm text-rose-600">
+                These items require immediate restocking
+              </p>
+            </div>
+
+            {/* Only Item Name Search */}
+            <div className="w-full sm:w-auto">
+              <input
+                type="text"
+                placeholder="Search item name..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full px-4 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-slate-500 text-sm"
+              />
+            </div>
           </div>
+
+          {/* Clear Search Button */}
+          {searchQuery && (
+            <button
+              onClick={() => setSearchQuery("")}
+              className="self-start text-sm text-slate-600 underline hover:text-slate-800"
+            >
+              Clear search
+            </button>
+          )}
         </div>
-        {message && <p className="mt-2 text-sm text-slate-700">{message}</p>}
-        <div className="mt-3 overflow-x-auto">
+
+        {/* Success/Error Message */}
+        {message && (
+          <div
+            className={`mt-4 rounded-lg px-4 py-3 text-sm font-medium border ${
+              message.type === "success"
+                ? "bg-green-100 text-green-800 border-green-200"
+                : "bg-red-100 text-red-800 border-red-200"
+            }`}
+          >
+            {message.text}
+            {message.type === "success" && " — Redirecting to Purchase Orders..."}
+          </div>
+        )}
+
+        <div className="mt-4 overflow-x-auto">
           <table className="min-w-full text-sm">
             <thead>
               <tr className="text-left text-slate-500">
@@ -79,26 +214,158 @@ export default function LowStockAlertsPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-rose-100">
-              {items.map((item) => (
-                <tr key={item.item} className="text-slate-800">
+              {filteredItems.map((item) => (
+                <tr key={item.item} className="text-slate-800 hover:bg-rose-50/50">
                   <td className="px-3 py-3 font-semibold">{item.item}</td>
-                  <td className="px-3 py-3 text-rose-600">{item.currentStock}</td>
+                  <td className="px-3 py-3 text-rose-600 font-medium">{item.currentStock}</td>
                   <td className="px-3 py-3">{item.minRequired}</td>
                   <td className="px-3 py-3">{item.reorderPoint}</td>
                   <td className="px-3 py-3 text-center">
                     <button
-                      onClick={() => createPO(item)}
-                      className="rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800"
+                      onClick={() => openModal(item)}
+                      className="rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 transition"
                     >
                       Create PO
                     </button>
                   </td>
                 </tr>
               ))}
+              {filteredItems.length === 0 && (
+                <tr>
+                  <td colSpan={5} className="py-10 text-center text-slate-500">
+                    {searchQuery
+                      ? "No items match your search."
+                      : "No low stock items at this time. All items are sufficiently stocked."}
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
       </Card>
+
+      {/* Create PO Modal - unchanged */}
+      {isModalOpen && selectedItem && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4 overflow-y-auto">
+          <div className="w-full max-w-lg rounded-xl bg-white p-6 shadow-2xl my-8">
+            <h2 className="mb-5 text-xl font-bold text-slate-900">Create Purchase Order</h2>
+
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-slate-700">To (Supplier) *</label>
+                  <input
+                    type="text"
+                    value={formData.to}
+                    onChange={(e) => setFormData({ ...formData, to: e.target.value })}
+                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-slate-500"
+                    placeholder="Supplier name/address"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-slate-700">From (Your Company)</label>
+                  <input
+                    type="text"
+                    value={formData.from}
+                    onChange={(e) => setFormData({ ...formData, from: e.target.value })}
+                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-slate-500"
+                    placeholder="e.g. Warehouse Admin"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-slate-700">Item Name</label>
+                <input
+                  type="text"
+                  value={selectedItem.item}
+                  disabled
+                  className="mt-1 w-full rounded-lg border border-slate-300 bg-slate-100 px-3 py-2"
+                />
+              </div>
+
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-sm font-medium text-slate-700">Current Stock</label>
+                  <input
+                    type="number"
+                    value={selectedItem.currentStock}
+                    disabled
+                    className="mt-1 w-full rounded-lg border border-slate-300 bg-slate-100 px-3 py-2"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-slate-700">Min Required</label>
+                  <input
+                    type="number"
+                    value={selectedItem.minRequired}
+                    disabled
+                    className="mt-1 w-full rounded-lg border border-slate-300 bg-slate-100 px-3 py-2"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-slate-700">Reorder Point</label>
+                  <input
+                    type="number"
+                    value={selectedItem.reorderPoint}
+                    disabled
+                    className="mt-1 w-full rounded-lg border border-slate-300 bg-slate-100 px-3 py-2"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-slate-700">Date</label>
+                <input
+                  type="date"
+                  value={formData.date}
+                  onChange={(e) => setFormData({ ...formData, date: e.target.value })}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-slate-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-slate-700">Quantity *</label>
+                <input
+                  type="number"
+                  min="1"
+                  value={formData.quantity}
+                  onChange={(e) => setFormData({ ...formData, quantity: e.target.value })}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-slate-500"
+                  placeholder="How many to order"
+                />
+              </div>
+
+              {/* <div>
+                <label className="block text-sm font-medium text-slate-700">Status</label>
+                <select
+                  value={formData.status}
+                  onChange={(e) => setFormData({ ...formData, status: e.target.value as "Active" | "Inactive" })}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-slate-500"
+                >
+                  <option value="Active">Active</option>
+                  <option value="Inactive">Inactive</option>
+                </select>
+              </div> */}
+            </div>
+
+            <div className="mt-6 flex justify-end gap-3">
+              <button
+                onClick={closeModal}
+                className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={createPO}
+                className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 transition"
+              >
+                Create PO
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
