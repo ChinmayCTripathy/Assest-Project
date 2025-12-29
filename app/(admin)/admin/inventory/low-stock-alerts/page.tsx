@@ -214,8 +214,8 @@ export default function LowStockAlertsPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-rose-100">
-              {filteredItems.map((item) => (
-                <tr key={item.item} className="text-slate-800 hover:bg-rose-50/50">
+              {filteredItems.map((item, idx) => (
+                <tr key={`${item.item}-${idx}`} className="text-slate-800 hover:bg-rose-50/50">
                   <td className="px-3 py-3 font-semibold">{item.item}</td>
                   <td className="px-3 py-3 text-rose-600 font-medium">{item.currentStock}</td>
                   <td className="px-3 py-3">{item.minRequired}</td>

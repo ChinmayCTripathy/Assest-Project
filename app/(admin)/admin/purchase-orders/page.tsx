@@ -85,6 +85,40 @@ export default function PurchaseOrdersPage() {
     });
   };
 
+  const formatCsvDate = (value: string) => {
+    const trimmed = String(value || "").trim();
+    if (!trimmed) return "";
+    const isoMatch = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (isoMatch) {
+      const [, yyyy, mm, dd] = isoMatch;
+      return `${dd}-${mm}-${yyyy}`;
+    }
+    const parsed = Date.parse(trimmed);
+    if (Number.isNaN(parsed)) return trimmed;
+    const istMs = parsed + 330 * 60 * 1000;
+    const date = new Date(istMs);
+    const dd = String(date.getUTCDate()).padStart(2, "0");
+    const mm = String(date.getUTCMonth() + 1).padStart(2, "0");
+    const yyyy = date.getUTCFullYear();
+    return `${dd}-${mm}-${yyyy}`;
+  };
+
+  const formatCsvDateTime = (value: string) => {
+    const trimmed = String(value || "").trim();
+    if (!trimmed) return "";
+    const parsed = Date.parse(trimmed);
+    if (Number.isNaN(parsed)) return trimmed;
+    const istMs = parsed + 330 * 60 * 1000;
+    const date = new Date(istMs);
+    const dd = String(date.getUTCDate()).padStart(2, "0");
+    const mm = String(date.getUTCMonth() + 1).padStart(2, "0");
+    const yyyy = date.getUTCFullYear();
+    const hh = String(date.getUTCHours()).padStart(2, "0");
+    const min = String(date.getUTCMinutes()).padStart(2, "0");
+    const ss = String(date.getUTCSeconds()).padStart(2, "0");
+    return `${dd}-${mm}-${yyyy} ${hh}:${min}:${ss}`;
+  };
+
   // New: Client-side CSV download
   const downloadCSV = () => {
     const headers = [
@@ -103,10 +137,10 @@ export default function PurchaseOrdersPage() {
       po.item,
       po.to || "-",
       po.from || "-",
-      po.date,
+      formatCsvDate(po.date),
       po.quantity,
       po.createdBy || "-",
-      po.createdAt,
+      formatCsvDateTime(po.createdAt),
     ]);
 
     // Create CSV content
