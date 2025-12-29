@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, ChangeEvent } from "react";
 import PageHeader from "@/app/components/PageHeader";
 import { Card } from "@/app/components/Card";
+import { DateInput } from "@/app/components/DateInput";
 import { useSearchParams } from "next/navigation";
 
 type Challan = {
@@ -21,12 +22,15 @@ export default function ChallanHistoryPage() {
   const base = process.env.NEXT_PUBLIC_BACKEND_URL || "";
   const params = useSearchParams();
   const highlightId = params.get("highlight");
+
   const [list, setList] = useState<Challan[]>([]);
+  const [filtered, setFiltered] = useState<Challan[]>([]);
   const [selected, setSelected] = useState<Challan | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [showFilters, setShowFilters] = useState(false);
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
 
   useEffect(() => {
     const load = async () => {
@@ -35,8 +39,10 @@ export default function ChallanHistoryPage() {
         const res = await fetch(`${base}/challans`, {
           headers: { "ngrok-skip-browser-warning": "true" },
         });
+        if (!res.ok) throw new Error("Failed to load challans");
         const data = await res.json();
         setList(data || []);
+        setFiltered(data || []);
       } catch (err) {
         console.error(err);
       } finally {
@@ -46,112 +52,229 @@ export default function ChallanHistoryPage() {
     if (base) load();
   }, [base]);
 
-  const filtered = list.filter((c) => {
-    const created = new Date(c.createdAt).getTime();
-    const afterFrom = fromDate ? created >= new Date(fromDate).getTime() : true;
-    const beforeTo = toDate ? created <= new Date(toDate).getTime() : true;
-    return afterFrom && beforeTo;
-  });
+  // Combined filtering: date + search
+  useEffect(() => {
+    let results = list;
+
+    // Date filter
+    if (fromDate || toDate) {
+      results = results.filter((c) => {
+        const created = new Date(c.createdAt).getTime();
+        const afterFrom = fromDate ? created >= new Date(fromDate).getTime() : true;
+        const beforeTo = toDate ? created <= new Date(toDate + "T23:59:59").getTime() : true;
+        return afterFrom && beforeTo;
+      });
+    }
+
+    // Search filter
+    if (searchQuery.trim()) {
+      const query = searchQuery.toLowerCase();
+      results = results.filter((c) => {
+        const fromText = `${c.from.level} ${c.from.district || ""} ${c.from.block || ""}`.toLowerCase();
+        const toText = `${c.to.level} ${c.to.district || ""} ${c.to.block || ""}`.toLowerCase();
+        return (
+          c.id.toLowerCase().includes(query) ||
+          fromText.includes(query) ||
+          toText.includes(query) ||
+          c.initiatedBy.toLowerCase().includes(query)
+        );
+      });
+    }
+
+    setFiltered(results);
+  }, [list, fromDate, toDate, searchQuery]);
+
+  const formatDate = (dateStr: string) => {
+    return new Date(dateStr).toLocaleDateString("en-IN", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  };
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Challan / Receipt History" subtitle="Receipts generated for asset movements" backHref="/admin/dashboard" />
+      <PageHeader
+        title="Challan / Receipt History"
+        subtitle="All generated challans for asset movements"
+        backHref="/admin/dashboard"
+      />
 
-      <Card className="p-4">
-        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-          <p className="text-sm text-slate-600">{loading ? "Loading..." : `${filtered.length} challans`}</p>
-          <button
-            onClick={() => setShowFilters((v) => !v)}
-            className="self-start rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
-          >
-            Filters
-          </button>
-        </div>
-        {showFilters && (
-          <div className="mt-2 grid gap-2 rounded-xl border border-slate-100 bg-slate-50 p-3 md:grid-cols-2 lg:grid-cols-4">
-            <DateInput value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
-            <DateInput value={toDate} onChange={(e) => setToDate(e.target.value)} />
+      <Card className="p-6">
+        <div className="flex flex-col gap-6">
+          {/* Header: Count + Filters Button */}
+          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+            <div>
+              <p className="text-lg font-semibold text-slate-900">
+                {loading ? "Loading challans..." : `${filtered.length} challan${filtered.length !== 1 ? "s" : ""}`}
+              </p>
+            </div>
+
+            <button
+              onClick={() => setShowFilters(!showFilters)}
+              className="self-start rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 transition"
+            >
+              {showFilters ? "Hide" : "Show"} Filters
+            </button>
           </div>
-        )}
-        <div className="mt-3 overflow-x-auto">
-          <table className="min-w-full text-sm">
-            <thead className="text-left text-slate-500">
-              <tr className="border-b border-slate-200">
-                <th className="py-2 pr-3">Challan ID</th>
-                <th className="py-2 pr-3">From</th>
-                <th className="py-2 pr-3">To</th>
-                <th className="py-2 pr-3">Initiated By</th>
-                <th className="py-2 pr-3">Created</th>
-                <th className="py-2 pr-3">Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((c) => (
-                <tr key={c.id} className={`border-b border-slate-100 ${highlightId === c.id ? "bg-amber-50" : ""}`}>
-                  <td className="py-2 pr-3 font-semibold text-slate-800">{c.id}</td>
-                  <td className="py-2 pr-3">{`${c.from.level}${c.from.district ? " / " + c.from.district : ""}${c.from.block ? " / " + c.from.block : ""}`}</td>
-                  <td className="py-2 pr-3">{`${c.to.level}${c.to.district ? " / " + c.to.district : ""}${c.to.block ? " / " + c.to.block : ""}`}</td>
-                  <td className="py-2 pr-3">{c.initiatedBy}</td>
-                  <td className="py-2 pr-3">{new Date(c.createdAt).toLocaleString()}</td>
-                  <td className="py-2 pr-3">
-                    <button
-                      onClick={() => setSelected(c)}
-                      className="rounded-lg border border-slate-200 px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+
+          {/* Filters Row */}
+          {showFilters && (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <DateInput
+                label="From Date"
+                value={fromDate}
+                onChange={(e: ChangeEvent<HTMLInputElement>) => setFromDate(e.target.value)}
+              />
+              <DateInput
+                label="To Date"
+                value={toDate}
+                onChange={(e: ChangeEvent<HTMLInputElement>) => setToDate(e.target.value)}
+              />
+              <div className="relative">
+                <input
+                  type="text"
+                  placeholder="Search by ID, From, To, or User..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full px-4 py-3 pl-10 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
+                />
+                <svg
+                  className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                </svg>
+              </div>
+            </div>
+          )}
+
+          {/* Table */}
+          <div className="overflow-x-auto">
+            <table className="min-w-full text-sm">
+              <thead className="bg-slate-50 border-b border-slate-200">
+                <tr className="text-left text-slate-600 font-medium">
+                  <th className="px-4 py-3">Challan ID</th>
+                  <th className="px-4 py-3">From</th>
+                  <th className="px-4 py-3">To</th>
+                  <th className="px-4 py-3">Initiated By</th>
+                  <th className="px-4 py-3">Created</th>
+                  <th className="px-4 py-3 text-center">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {loading && (
+                  <tr>
+                    <td colSpan={6} className="py-12 text-center text-slate-500">
+                      Loading challans...
+                    </td>
+                  </tr>
+                )}
+                {!loading && filtered.length === 0 && (
+                  <tr>
+                    <td colSpan={6} className="py-12 text-center text-slate-500">
+                      {searchQuery || fromDate || toDate
+                        ? "No challans match your filters."
+                        : "No challans generated yet."}
+                    </td>
+                  </tr>
+                )}
+                {!loading &&
+                  filtered.map((c) => (
+                    <tr
+                      key={c.id}
+                      className={`transition ${
+                        highlightId === c.id
+                          ? "bg-amber-50 border-l-4 border-amber-500"
+                          : "hover:bg-slate-50"
+                      }`}
                     >
-                      View Details
-                    </button>
-                  </td>
-                </tr>
-              ))}
-              {!list.length && !loading && (
-                <tr>
-                  <td className="py-4 text-slate-500" colSpan={6}>
-                    No challans yet.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
+                      <td className="px-4 py-4 font-semibold text-slate-900">{c.id}</td>
+                      <td className="px-4 py-4 text-slate-700">
+                        {c.from.level}
+                        {c.from.district && ` / ${c.from.district}`}
+                        {c.from.block && ` / ${c.from.block}`}
+                      </td>
+                      <td className="px-4 py-4 text-slate-700">
+                        {c.to.level}
+                        {c.to.district && ` / ${c.to.district}`}
+                        {c.to.block && ` / ${c.to.block}`}
+                      </td>
+                      <td className="px-4 py-4 text-slate-700">{c.initiatedBy}</td>
+                      <td className="px-4 py-4 text-slate-600">{formatDate(c.createdAt)}</td>
+                      <td className="px-4 py-4 text-center">
+                        <button
+                          onClick={() => setSelected(c)}
+                          className="rounded-lg bg-slate-800 px-5 py-2.5 text-xs font-semibold text-white hover:bg-slate-700 transition"
+                        >
+                          View Details
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       </Card>
 
+      {/* Details Modal */}
       {selected && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/50">
-          <Card className="w-full max-w-3xl p-6">
-            <div className="flex items-center justify-between">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4 overflow-y-auto">
+          <Card className="w-full max-w-4xl p-8 my-8 shadow-2xl bg-white">
+            <div className="flex items-center justify-between mb-8">
               <div>
-                <p className="text-sm text-slate-500">Challan</p>
-                <p className="text-xl font-semibold text-slate-900">{selected.id}</p>
+                <p className="text-sm uppercase tracking-wide text-slate-500">Challan ID</p>
+                <p className="text-3xl font-bold text-slate-900 mt-1">{selected.id}</p>
               </div>
-              <button onClick={() => setSelected(null)} className="rounded-full border border-slate-200 px-3 py-1 text-sm font-semibold text-slate-700">
+              <button
+                onClick={() => setSelected(null)}
+                className="rounded-lg border border-slate-300 px-6 py-3 text-sm font-medium text-slate-700 hover:bg-slate-50 transition"
+              >
                 Close
               </button>
             </div>
-            <div className="mt-4 grid gap-3 md:grid-cols-2">
-              <Info label="From" value={`${selected.from.level} ${selected.from.district || ""} ${selected.from.block || ""}`} />
-              <Info label="To" value={`${selected.to.level} ${selected.to.district || ""} ${selected.to.block || ""}`} />
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mb-10">
+              <Info
+                label="From"
+                value={`${selected.from.level}${selected.from.district ? " / " + selected.from.district : ""}${selected.from.block ? " / " + selected.from.block : ""}`}
+              />
+              <Info
+                label="To"
+                value={`${selected.to.level}${selected.to.district ? " / " + selected.to.district : ""}${selected.to.block ? " / " + selected.to.block : ""}`}
+              />
               <Info label="Initiated By" value={selected.initiatedBy} />
               <Info label="Status" value={selected.status} />
-              <Info label="Created" value={new Date(selected.createdAt).toLocaleString()} />
-              <Info label="Remark" value={selected.remark || "-"} />
+              <Info label="Date & Time" value={formatDate(selected.createdAt)} />
+              <Info label="Remark" value={selected.remark || "No remarks"} />
             </div>
-            <div className="mt-4">
-              <p className="text-sm font-semibold text-slate-800">Line Items</p>
-              <div className="mt-2 overflow-x-auto">
+
+            <div>
+              <p className="text-xl font-semibold text-slate-800 mb-4">Transferred Items</p>
+              <div className="overflow-x-auto">
                 <table className="min-w-full text-sm">
-                  <thead className="text-left text-slate-500">
-                    <tr className="border-b border-slate-200">
-                      <th className="py-2 pr-3">Asset</th>
-                      <th className="py-2 pr-3">Quantity</th>
-                      <th className="py-2 pr-3">Unit</th>
+                  <thead className="bg-slate-50">
+                    <tr className="text-left text-slate-600 font-medium">
+                      <th className="px-5 py-3">Asset</th>
+                      <th className="px-5 py-3 text-right">Quantity</th>
+                      <th className="px-5 py-3">Unit</th>
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody className="divide-y divide-slate-100">
                     {selected.lines.map((l, idx) => (
-                      <tr key={idx} className="border-b border-slate-100">
-                        <td className="py-2 pr-3">{l.assetName || l.assetId}</td>
-                        <td className="py-2 pr-3">{l.quantity}</td>
-                        <td className="py-2 pr-3">{l.unit || "units"}</td>
+                      <tr key={idx} className="hover:bg-slate-50">
+                        <td className="px-5 py-4 font-medium text-slate-900">
+                          {l.assetName || l.assetId}
+                        </td>
+                        <td className="px-5 py-4 text-right font-bold text-slate-900">
+                          {l.quantity}
+                        </td>
+                        <td className="px-5 py-4 text-slate-600">{l.unit || "units"}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -168,8 +291,8 @@ export default function ChallanHistoryPage() {
 function Info({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</p>
-      <p className="text-sm font-semibold text-slate-900">{value}</p>
+      <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">{label}</p>
+      <p className="mt-2 text-lg font-medium text-slate-900">{value.trim() || "-"}</p>
     </div>
   );
 }

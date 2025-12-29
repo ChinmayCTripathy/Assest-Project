@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import PageHeader from "@/app/components/PageHeader";
 import { Card } from "@/app/components/Card";
 import { DateInput } from "@/app/components/DateInput";
+import { Info } from "lucide-react";
 
 type PO = {
   id: string;
@@ -12,8 +13,10 @@ type PO = {
   currentStock: number;
   minRequired: number;
   reorderPoint: number;
+  to: string;
+  from: string;
+  date: string;
   quantity: number;
-  status: string;
   createdAt: string;
   createdBy: string;
 };
@@ -24,8 +27,9 @@ export default function PurchaseOrdersPage() {
   const [showFilters, setShowFilters] = useState(false);
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
-  const cleanBase = base.replace(/\/+$/g, "");
   const router = useRouter();
+
+  const [selectedPO, setSelectedPO] = useState<PO | null>(null);
 
   useEffect(() => {
     const load = async () => {
@@ -34,97 +38,192 @@ export default function PurchaseOrdersPage() {
           typeof window !== "undefined"
             ? sessionStorage.getItem("userRole") || localStorage.getItem("userRole")
             : null;
+
         if (role === "warehouse") {
           router.replace("/admin/dashboard");
           return;
         }
+
         const res = await fetch(`${base}/purchase-orders`, {
           headers: {
             "ngrok-skip-browser-warning": "true",
             ...(role ? { "x-user-role": role } : {}),
           },
         });
+
+        if (!res.ok) {
+          console.error("Failed to fetch purchase orders");
+          return;
+        }
+
         const data = await res.json();
-        const ordered = (data || []).sort((a: PO, b: PO) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+        const ordered = (data || []).sort(
+          (a: PO, b: PO) =>
+            new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+        );
         setList(ordered);
       } catch (err) {
-        console.error(err);
+        console.error("Error loading purchase orders:", err);
       }
     };
+
     if (base) load();
   }, [base, router]);
 
   const filtered = list.filter((po) => {
     const created = new Date(po.createdAt).getTime();
     const afterFrom = fromDate ? created >= new Date(fromDate).getTime() : true;
-    const beforeTo = toDate ? created <= new Date(toDate).getTime() : true;
+    const beforeTo = toDate ? created <= new Date(toDate + "T23:59:59").getTime() : true;
     return afterFrom && beforeTo;
   });
 
+  const formatDate = (dateStr: string) => {
+    return new Date(dateStr).toLocaleDateString("en-US", {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+    });
+  };
+
+  // New: Client-side CSV download
+  const downloadCSV = () => {
+    const headers = [
+      "PO ID",
+      "Item",
+      "To (Supplier)",
+      "From",
+      "Date",
+      "Quantity",
+      "Created By",
+      "Created At",
+    ];
+
+    const rows = filtered.map((po) => [
+      po.id,
+      po.item,
+      po.to || "-",
+      po.from || "-",
+      po.date,
+      po.quantity,
+      po.createdBy || "-",
+      po.createdAt,
+    ]);
+
+    // Create CSV content
+    let csvContent = headers.join(",") + "\n";
+    rows.forEach((row) => {
+      csvContent += row.map((field) => `"${field}"`).join(",") + "\n";
+    });
+
+    // Create blob and trigger download
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.setAttribute("href", url);
+    link.setAttribute("download", "purchase-orders.csv");
+    link.style.visibility = "hidden";
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  const openDetails = (po: PO) => setSelectedPO(po);
+  const closeDetails = () => setSelectedPO(null);
+
   return (
     <div className="space-y-4">
-      <PageHeader title="Purchase Orders" subtitle="Replenishment requests" backHref="/admin/inventory/low-stock-alerts" />
+      <PageHeader
+        title="Purchase Orders"
+        subtitle="Replenishment requests"
+        backHref="/admin/low-stock-alerts"
+      />
+
       <Card className="p-4">
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-          <p className="text-sm text-slate-600">{filtered.length} purchase orders</p>
-          <button
-            onClick={() => setShowFilters((v) => !v)}
-            className="self-start rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
-          >
-            Filters
-          </button>
-          <button
-            onClick={async () => {
-              const headers = ["PO ID", "Item", "Quantity", "Status", "Created"];
-              const rows = filtered.map((po) => [po.id, po.item, po.quantity, po.status, po.createdAt]);
-              try {
-                const res = await fetch(`${cleanBase}/export/csv`, {
-                  method: "POST",
-                  headers: { "Content-Type": "application/json", "ngrok-skip-browser-warning": "true" },
-                  body: JSON.stringify({ page: "purchase-orders", headers, rows }),
-                });
-                if (!res.ok) throw new Error("Export failed");
-                alert("PO list saved to backend data folder");
-              } catch (err: any) {
-                alert(err.message || "Export failed");
-              }
-            }}
-            className="self-start rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 md:self-auto"
-          >
-            Export CSV
-          </button>
+          <p className="text-sm text-slate-600">
+            {filtered.length} purchase order{filtered.length !== 1 ? "s" : ""}
+          </p>
+
+          <div className="flex gap-3">
+            <button
+              onClick={() => setShowFilters((v) => !v)}
+              className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              Filters
+            </button>
+
+            {/* Updated Export Button - Now downloads directly */}
+            <button
+              onClick={downloadCSV}
+              className="rounded-lg bg-green-600 px-4 py-2 text-sm font-semibold text-white hover:bg-green-700 transition"
+            >
+              Download CSV
+            </button>
+          </div>
         </div>
+
         {showFilters && (
-          <div className="mt-2 grid gap-2 rounded-xl border border-slate-100 bg-slate-50 p-3 md:grid-cols-2">
-            <DateInput value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
-            <DateInput value={toDate} onChange={(e) => setToDate(e.target.value)} />
+          <div className="mt-4 grid gap-4 rounded-xl border border-slate-100 bg-slate-50 p-4 md:grid-cols-2">
+            <DateInput label="From Date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
+            <DateInput label="To Date" value={toDate} onChange={(e) => setToDate(e.target.value)} />
           </div>
         )}
+
+        <div className="mt-6 mb-2 text-xs font-medium text-slate-500">
+          • <span className="font-semibold">To</span> = Supplier &nbsp;&nbsp;•&nbsp;&nbsp;
+          <span className="font-semibold">From</span> = Your Company / Requester
+        </div>
+
         <div className="overflow-x-auto">
           <table className="min-w-full text-sm">
             <thead className="text-left text-slate-500">
               <tr className="border-b border-slate-200">
-                <th className="py-2 pr-3">PO ID</th>
-                <th className="py-2 pr-3">Item</th>
-                <th className="py-2 pr-3">Qty</th>
-                <th className="py-2 pr-3">Status</th>
-                <th className="py-2 pr-3">Created</th>
+                <th className="py-3 pl-4 pr-3">PO ID</th>
+                <th className="py-3 px-3">Item</th>
+                <th className="py-3 px-3">To (Supplier)</th>
+                <th className="py-3 px-3">From</th>
+                <th className="py-3 px-3">Date</th>
+                <th className="py-3 px-3 text-right">Qty</th>
+                <th className="py-3 px-3">Created By</th>
+                <th className="py-3 px-3">Created At</th>
+                <th className="py-3 px-3 text-center">Details</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-slate-100">
               {filtered.map((po) => (
-                <tr key={po.id} className="border-b border-slate-100">
-                  <td className="py-2 pr-3 font-semibold text-slate-800">{po.id}</td>
-                  <td className="py-2 pr-3">{po.item}</td>
-                  <td className="py-2 pr-3">{po.quantity}</td>
-                  <td className="py-2 pr-3">{po.status}</td>
-                  <td className="py-2 pr-3">{new Date(po.createdAt).toLocaleString()}</td>
+                <tr key={po.id} className="hover:bg-slate-50 transition">
+                  <td className="py-3 pl-4 pr-3 font-semibold text-slate-900">{po.id}</td>
+                  <td className="py-3 px-3 font-medium text-slate-800">{po.item}</td>
+                  <td className="py-3 px-3">
+                    <div className="font-semibold text-slate-900">{po.to || "-"}</div>
+                    {po.to && <div className="text-xs text-slate-500">Supplier</div>}
+                  </td>
+                  <td className="py-3 px-3">
+                    <div className="font-semibold text-slate-900">{po.from || "-"}</div>
+                    {po.from && <div className="text-xs text-slate-500">Requester</div>}
+                  </td>
+                  <td className="py-3 px-3 text-slate-700">{formatDate(po.date)}</td>
+                  <td className="py-3 px-3 text-right font-semibold text-slate-900">{po.quantity}</td>
+                  <td className="py-3 px-3 text-slate-700">{po.createdBy || "-"}</td>
+                  <td className="py-3 px-3 text-slate-600">
+                    {new Date(po.createdAt).toLocaleString()}
+                  </td>
+                  <td className="py-3 px-3 text-center">
+                    <button
+                      onClick={() => openDetails(po)}
+                      className="inline-flex items-center justify-center rounded-full bg-slate-100 p-2 hover:bg-slate-200 transition"
+                      title="View full details"
+                    >
+                      <Info className="h-4 w-4 text-slate-600" />
+                    </button>
+                  </td>
                 </tr>
               ))}
-              {!list.length && (
+
+              {filtered.length === 0 && (
                 <tr>
-                  <td className="py-3 text-slate-500" colSpan={5}>
-                    No purchase orders yet.
+                  <td colSpan={9} className="py-12 text-center text-slate-500">
+                    No purchase orders found.
                   </td>
                 </tr>
               )}
@@ -132,6 +231,77 @@ export default function PurchaseOrdersPage() {
           </table>
         </div>
       </Card>
+
+      {/* Details Modal */}
+      {selectedPO && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4 overflow-y-auto">
+          <div className="w-full max-w-md rounded-xl bg-white p-6 shadow-2xl">
+            <h2 className="text-xl font-bold text-slate-900 mb-6 text-center">Purchase Order Details</h2>
+
+            <div className="grid grid-cols-1 gap-4 text-sm">
+              <div className="flex justify-between">
+                <span className="font-medium text-slate-500">PO ID</span>
+                <span className="font-semibold text-slate-900">{selectedPO.id}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="font-medium text-slate-500">Item</span>
+                <span className="font-semibold text-slate-900">{selectedPO.item}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="font-medium text-slate-500">Quantity</span>
+                <span className="font-bold text-slate-900">{selectedPO.quantity}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="font-medium text-slate-500">To (Supplier)</span>
+                <span className="font-semibold text-slate-900">{selectedPO.to || "-"}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="font-medium text-slate-500">From</span>
+                <span className="font-semibold text-slate-900">{selectedPO.from || "-"}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="font-medium text-slate-500">Order Date</span>
+                <span className="text-slate-800">{formatDate(selectedPO.date)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="font-medium text-slate-500">Created</span>
+                <span className="text-slate-800">{new Date(selectedPO.createdAt).toLocaleDateString()}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="font-medium text-slate-500">Created By</span>
+                <span className="text-slate-800">{selectedPO.createdBy || "-"}</span>
+              </div>
+
+              <div className="mt-5 pt-4 border-t">
+                <p className="text-xs font-semibold text-slate-600 mb-3">Stock at Time of Order</p>
+                <div className="grid grid-cols-3 gap-3 text-center">
+                  <div className="bg-slate-50 rounded p-2">
+                    <p className="text-xs text-slate-500">Current</p>
+                    <p className="font-bold text-slate-900">{selectedPO.currentStock}</p>
+                  </div>
+                  <div className="bg-slate-50 rounded p-2">
+                    <p className="text-xs text-slate-500">Min Req.</p>
+                    <p className="font-bold text-slate-900">{selectedPO.minRequired}</p>
+                  </div>
+                  <div className="bg-slate-50 rounded p-2">
+                    <p className="text-xs text-slate-500">Reorder</p>
+                    <p className="font-bold text-slate-900">{selectedPO.reorderPoint}</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-8 flex justify-center">
+              <button
+                onClick={closeDetails}
+                className="rounded-lg bg-slate-900 px-8 py-2.5 text-sm font-medium text-white hover:bg-slate-800 transition"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
