@@ -24,6 +24,30 @@ function normalizeNumber(value: unknown): number {
   return Number.isFinite(num) ? num : 0;
 }
 
+function parseDateMs(value?: string): number {
+  if (!value) return 0;
+  const ms = Date.parse(value);
+  return Number.isNaN(ms) ? 0 : ms;
+}
+
+function extractNumericId(value?: string): number {
+  if (!value) return 0;
+  const digits = String(value).replace(/\D/g, "");
+  if (!digits) return 0;
+  const num = Number(digits);
+  return Number.isFinite(num) ? num : 0;
+}
+
+function getAssetSortValue(asset: Asset): number {
+  return (
+    parseDateMs(asset.purchase_date) ||
+    parseDateMs(asset.last_maintenance_date) ||
+    parseDateMs(asset.warranty_expiry_date) ||
+    parseDateMs(asset.amc_expiry_date) ||
+    extractNumericId(asset.asset_id)
+  );
+}
+
 export function loadAssets(): Asset[] {
   if (cachedAssets) return cachedAssets;
   const csvPath = path.join(process.cwd(), "data", "osmcl_assets.csv");
@@ -63,13 +87,14 @@ export function loadAssets(): Asset[] {
 
 export function filterAssets(filters: AssetFilters): Asset[] {
   const assets = loadAssets();
-  return assets.filter((asset) => {
+  const filtered = assets.filter((asset) => {
     const matchesDistrict = filters.district ? asset.district.toLowerCase() === filters.district.toLowerCase() : true;
     const matchesCategory = filters.category ? asset.category.toLowerCase() === filters.category.toLowerCase() : true;
     const matchesStatus = filters.status ? asset.status.toLowerCase() === filters.status.toLowerCase() : true;
     const matchesCriticality = filters.criticality ? asset.criticality.toLowerCase() === filters.criticality.toLowerCase() : true;
     return matchesDistrict && matchesCategory && matchesStatus && matchesCriticality;
   });
+  return [...filtered].sort((a, b) => getAssetSortValue(b) - getAssetSortValue(a));
 }
 
 export function paginateAssets(data: Asset[], page = 1, pageSize = 10): Paginated<Asset> {
