@@ -28,6 +28,7 @@ export const navGroups: NavGroup[] = [
       { label: "Warehouse Inventory", href: "/admin/inventory/warehouse-inventory" },
       { label: "Stock In", href: "/admin/inventory/stock-in" },
       { label: "Stock Out", href: "/admin/inventory/stock-out" },
+      { label: "Inventory Receipts", href: "/admin/inventory/inventory-receipts" },
       { label: "Low Stock Alerts", href: "/admin/inventory/low-stock-alerts" },
       { label: "Expiry Alerts", href: "/admin/inventory/expiry-alerts" },
       { label: "Overstock Alerts", href: "/admin/inventory/overstock-alerts" },

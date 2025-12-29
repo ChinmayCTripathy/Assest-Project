@@ -35,12 +35,12 @@ export const stockDashboard = {
     delta: "+8.5% from last month",
   },
   stockStatusTrend: [
-    { month: "Jan", inStock: 4300, lowStock: 90, overstock: 0 },
-    { month: "Feb", inStock: 4420, lowStock: 88, overstock: 0 },
-    { month: "Mar", inStock: 4550, lowStock: 85, overstock: 0 },
-    { month: "Apr", inStock: 4660, lowStock: 82, overstock: 0 },
-    { month: "May", inStock: 4755, lowStock: 80, overstock: 0 },
-    { month: "Jun", inStock: 4860, lowStock: 78, overstock: 0 },
+    { month: "Jan", inStock: 4300, lowStock: 90, overstock: 0, critical: 22 },
+    { month: "Feb", inStock: 4420, lowStock: 88, overstock: 0, critical: 20 },
+    { month: "Mar", inStock: 4550, lowStock: 85, overstock: 0, critical: 18 },
+    { month: "Apr", inStock: 4660, lowStock: 82, overstock: 0, critical: 16 },
+    { month: "May", inStock: 4755, lowStock: 80, overstock: 0, critical: 15 },
+    { month: "Jun", inStock: 4860, lowStock: 78, overstock: 0, critical: 14 },
   ],
   distribution: [
     { label: "Medical Supplies", value: 35 },
@@ -79,7 +79,13 @@ export const stockInDefaultItem = {
   expiry: "",
   minRequired: "",
   reorderPoint: "",
+  maxRecommended: "",
+  category: "",
   value: "",
+  batches: [],
+  batchDecision: null,
+  batchPrompted: false,
+  manualEdits: {},
 };
 export const stockOutDefaultItem = { name: "", available: 0, quantity: "", batch: "", remarks: "" };
 

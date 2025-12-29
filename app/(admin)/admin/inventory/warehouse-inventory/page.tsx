@@ -3,25 +3,44 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Card } from "@/app/components/Card";
-import { Badge } from "@/app/components/Badge";
+import {
+  deriveInventoryStatus,
+  getInventoryTotalQuantity,
+  inventoryStatusLabels,
+  inventoryStatusOrder,
+  inventoryStatusStyles,
+  type InventoryStatusKey,
+} from "@/app/lib/inventoryStatus";
 import PageHeader from "@/app/components/PageHeader";
-import { ArrowDownRight, ArrowUpRight } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, Info } from "lucide-react";
 
-type WarehouseRow = { name: string; category: string; quantity: number; unit: string; location: string; value: string; status: string };
-const thresholdClasses: Record<string, string> = {
-  overstock: "bg-amber-50 border border-amber-100 text-amber-700",
-  low: "bg-rose-50 border border-rose-100 text-rose-700",
-  inStock: "bg-emerald-50 border border-emerald-100 text-emerald-700",
+type WarehouseBatch = { batchNumber?: string; quantity?: number; expiryDate?: string };
+type WarehouseRow = {
+  name: string;
+  category: string;
+  quantity: number;
+  unit: string;
+  location: string;
+  value: string;
+  status: string;
+  minRequired?: number;
+  reorderPoint?: number;
+  maxLimit?: number;
+  batches?: WarehouseBatch[];
+  batchNumber?: string;
+  expiryDate?: string;
 };
 const badgeBase = "inline-flex items-center gap-2 rounded-full px-3 py-2 text-sm font-semibold";
+const statusPillBase = "inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold";
 
 export default function WarehouseInventoryPage() {
   const [items, setItems] = useState<WarehouseRow[]>([]);
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("");
-  const [status, setStatus] = useState("");
+  const [status, setStatus] = useState<InventoryStatusKey | "">("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [batchInfoItem, setBatchInfoItem] = useState<WarehouseRow | null>(null);
   const base = process.env.NEXT_PUBLIC_BACKEND_URL || "";
   const formatValue = (val: any) => {
     const num = Number(val) || 0;
@@ -55,25 +74,47 @@ export default function WarehouseInventoryPage() {
   }, [base, search]);
 
   const categories = useMemo(() => Array.from(new Set(items.map((item) => item.category))).sort(), [items]);
-  const statuses = useMemo(() => Array.from(new Set(items.map((item) => item.status))).sort(), [items]);
+  const statusCounts = useMemo(() => {
+    const counts: Record<InventoryStatusKey, number> = {
+      critical: 0,
+      low: 0,
+      overstock: 0,
+      in_stock: 0,
+    };
+    items.forEach((item) => {
+      const key = deriveInventoryStatus(item);
+      counts[key] += 1;
+    });
+    return counts;
+  }, [items]);
 
   const filtered = useMemo(() => {
     return items.filter((row) => {
       const term = search.toLowerCase();
+      const totalQuantity = getInventoryTotalQuantity(row);
+      const statusLabel = inventoryStatusLabels[deriveInventoryStatus(row)];
       const matchesSearch = term
-        ? [row.name, row.category, row.quantity, row.unit, row.location, row.value, row.status]
+        ? [row.name, row.category, totalQuantity, row.unit, row.location, row.value, row.status, statusLabel]
             .map((field) => String(field).toLowerCase())
             .some((field) => field.includes(term))
         : true;
       const matchesCategory = category ? row.category === category : true;
-      const matchesStatus = status ? row.status === status : true;
+      const matchesStatus = status ? deriveInventoryStatus(row) === status : true;
       return matchesSearch && matchesCategory && matchesStatus;
     });
   }, [search, category, status, items]);
 
   const exportCsv = async () => {
     const headers = ["Item Name", "Category", "Quantity", "Unit", "Location", "Value", "Status"];
-    const rows = filtered.map((row) => [row.name, row.category, row.quantity, row.unit, row.location, row.value, row.status]);
+    const rows = filtered.map((row) => [
+      row.name,
+      row.category,
+      getInventoryTotalQuantity(row),
+      row.unit,
+      row.location,
+      row.value,
+      inventoryStatusLabels[deriveInventoryStatus(row)],
+    ]);
     try {
       const res = await fetch(`${base}/export/csv`, {
         method: "POST",
@@ -87,6 +128,22 @@ export default function WarehouseInventoryPage() {
     }
   };
 
+  const getBatchList = (item: WarehouseRow) => {
+    if (item.batches && item.batches.length > 0) return item.batches;
+    const batchNumber = item.batchNumber || "";
+    const expiryDate = item.expiryDate || "";
+    if (!batchNumber && !expiryDate) return [];
+    return [
+      {
+        batchNumber: batchNumber || "N/A",
+        quantity: getInventoryTotalQuantity(item),
+        expiryDate,
+      },
+    ];
+  };
+  const batchList = batchInfoItem ? getBatchList(batchInfoItem) : [];
+  const batchTotalQty = batchList.reduce((sum, batch) => sum + (Number(batch.quantity) || 0), 0);
+
   return (
     <div className="space-y-4">
       <PageHeader title="Warehouse Inventory" subtitle="Complete inventory listing with details" backHref="/admin/inventory/stock-dashboard" />
@@ -98,18 +155,26 @@ export default function WarehouseInventoryPage() {
           <ArrowDownRight className="h-4 w-4" /> Stock Out
         </Link>
       </div>
-      <div className="grid gap-3 md:grid-cols-3">
-        <Card className={`p-4 ${thresholdClasses.overstock}`}>
-          <p className="text-sm font-semibold">Overstock</p>
-          <p className="mt-2 text-sm font-semibold">Qty &gt; Max Limit</p>
+      <div className="grid gap-3 md:grid-cols-4">
+        <Card className={`p-4 ${inventoryStatusStyles.overstock}`}>
+          <p className="text-sm font-semibold">{inventoryStatusLabels.overstock}</p>
+          <p className="mt-2 text-2xl font-semibold">{statusCounts.overstock}</p>
+          <p className="mt-1 text-sm font-semibold">Qty &gt; Max Recommended</p>
         </Card>
-        <Card className={`p-4 ${thresholdClasses.low}`}>
-          <p className="text-sm font-semibold">Low Stock</p>
-          <p className="mt-2 text-sm font-semibold">Qty &le; Minimum Required</p>
+        <Card className={`p-4 ${inventoryStatusStyles.low}`}>
+          <p className="text-sm font-semibold">{inventoryStatusLabels.low}</p>
+          <p className="mt-2 text-2xl font-semibold">{statusCounts.low}</p>
+          <p className="mt-1 text-sm font-semibold">Minimum &le; Qty &lt; Reorder</p>
         </Card>
-        <Card className={`p-4 ${thresholdClasses.inStock}`}>
-          <p className="text-sm font-semibold">In Stock</p>
-          <p className="mt-2 text-sm font-semibold">Min Required &lt; Qty &le; Max Limit</p>
+        <Card className={`p-4 ${inventoryStatusStyles.critical}`}>
+          <p className="text-sm font-semibold">{inventoryStatusLabels.critical}</p>
+          <p className="mt-2 text-2xl font-semibold">{statusCounts.critical}</p>
+          <p className="mt-1 text-sm font-semibold">Qty &lt; Minimum Required</p>
+        </Card>
+        <Card className={`p-4 ${inventoryStatusStyles.in_stock}`}>
+          <p className="text-sm font-semibold">{inventoryStatusLabels.in_stock}</p>
+          <p className="mt-2 text-2xl font-semibold">{statusCounts.in_stock}</p>
+          <p className="mt-1 text-sm font-semibold">Reorder &le; Qty &le; Max Recommended</p>
         </Card>
       </div>
       <Card className="p-4">
@@ -136,13 +201,13 @@ export default function WarehouseInventoryPage() {
               </select>
               <select
                 value={status}
-                onChange={(e) => setStatus(e.target.value)}
+                onChange={(e) => setStatus(e.target.value as InventoryStatusKey | "")}
                 className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
               >
                 <option value="">All Status</option>
-                {statuses.map((s) => (
-                  <option key={s} value={s}>
-                    {s}
+                {inventoryStatusOrder.map((key) => (
+                  <option key={key} value={key}>
+                    {inventoryStatusLabels[key]}
                   </option>
                 ))}
               </select>
@@ -198,12 +263,24 @@ export default function WarehouseInventoryPage() {
                   <tr key={row.name} className="text-slate-800">
                     <td className="px-2 py-2">{row.name}</td>
                     <td className="px-2 py-2 text-slate-600">{row.category}</td>
-                    <td className="px-2 py-2">{row.quantity}</td>
+                    <td className="px-2 py-2">{getInventoryTotalQuantity(row)}</td>
                     <td className="px-2 py-2 text-slate-600">{row.unit}</td>
                     <td className="px-2 py-2 text-slate-600">{row.location}</td>
                     <td className="px-2 py-2 text-slate-900">{formatValue(row.value)}</td>
                     <td className="px-2 py-2">
-                      <Badge label={row.status.toLowerCase()} tone={row.status === "critical" ? "high" : row.status === "low" ? "medium" : "low"} />
+                      <div className="flex items-center gap-2">
+                        <span className={`${statusPillBase} ${inventoryStatusStyles[deriveInventoryStatus(row)]}`}>
+                          {inventoryStatusLabels[deriveInventoryStatus(row)]}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setBatchInfoItem(row)}
+                          className="rounded-full border border-slate-200 p-1 text-slate-600 hover:bg-slate-50"
+                          aria-label="View batch details"
+                        >
+                          <Info className="h-3 w-3" />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -211,6 +288,56 @@ export default function WarehouseInventoryPage() {
           </table>
         </div>
       </Card>
+      {batchInfoItem && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 px-4">
+          <Card className="w-full max-w-xl p-6">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-lg font-semibold text-slate-900">Batch Details</h3>
+                <p className="text-sm text-slate-600">{batchInfoItem.name}</p>
+              </div>
+              <button
+                onClick={() => setBatchInfoItem(null)}
+                className="rounded-lg border border-slate-200 px-3 py-1 text-sm font-semibold text-slate-700"
+              >
+                Close
+              </button>
+            </div>
+            <div className="mt-3 flex flex-wrap gap-4 text-sm text-slate-600">
+              <p>
+                <span className="font-semibold text-slate-800">Total Quantity:</span> {batchTotalQty}
+              </p>
+              <p>
+                <span className="font-semibold text-slate-800">Total Value:</span> {formatValue(batchInfoItem.value)}
+              </p>
+            </div>
+            <div className="mt-4 overflow-x-auto">
+              {batchList.length === 0 ? (
+                <p className="text-sm text-slate-600">No batch details available.</p>
+              ) : (
+                <table className="min-w-full text-sm">
+                  <thead>
+                    <tr className="text-left text-slate-500">
+                      <th className="px-2 py-2">Batch Number</th>
+                      <th className="px-2 py-2">Quantity</th>
+                      <th className="px-2 py-2">Expiry Date</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {batchList.map((batch, idx) => (
+                      <tr key={`${batch.batchNumber}-${idx}`} className="text-slate-800">
+                        <td className="px-2 py-2">{batch.batchNumber || "N/A"}</td>
+                        <td className="px-2 py-2">{batch.quantity ?? 0}</td>
+                        <td className="px-2 py-2">{batch.expiryDate || "N/A"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+          </Card>
+        </div>
+      )}
     </div>
   );
 }

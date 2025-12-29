@@ -7,13 +7,14 @@ import PageHeader from "@/app/components/PageHeader";
 import StockDashboardCharts from "@/app/components/StockDashboardCharts";
 import { stockDashboard as stockDashboardMock } from "@/lib/mockData/inventory";
 import { Box, AlertCircle, ArrowUpRightSquare, TrendingUp, ArrowUpRight, ArrowDownRight, Clock3 } from "lucide-react";
+import { inventoryStatusColors } from "@/app/lib/inventoryStatus";
 
 const badgeBase = "inline-flex items-center gap-2 rounded-full px-3 py-2 text-sm font-semibold";
 
 export default function StockDashboardPage() {
   const [totals, setTotals] = useState(stockDashboardMock.totals);
   const [stockStatusTrend, setStockStatusTrend] = useState(stockDashboardMock.stockStatusTrend);
-  const [distribution, setDistribution] = useState(stockDashboardMock.distribution);
+  const [inventoryItems, setInventoryItems] = useState<{ name?: string; category?: string; quantity?: number | string; status?: string }[]>([]);
   const [expiryCount, setExpiryCount] = useState(0);
   const base = process.env.NEXT_PUBLIC_BACKEND_URL || "";
   const formatValue = (val: number) => {
@@ -39,7 +40,11 @@ export default function StockDashboardPage() {
           delta: stockDashboardMock.totals.delta,
         } as any);
         if (data.stockStatusTrend) setStockStatusTrend(data.stockStatusTrend);
-        if (data.distribution) setDistribution(data.distribution);
+        const inventoryRes = await fetch(`${base}/inventory/warehouse`, { headers: { "ngrok-skip-browser-warning": "true" } });
+        if (inventoryRes.ok) {
+          const inventoryData = await inventoryRes.json();
+          setInventoryItems(Array.isArray(inventoryData) ? inventoryData : []);
+        }
       } catch (err) {
         console.error(err);
       }
@@ -62,9 +67,9 @@ export default function StockDashboardPage() {
 
   const kpis = [
     { label: "Total Items", value: totals.items, helper: "", icon: <Box className="h-5 w-5 text-blue-600" />, href: "/admin/inventory/warehouse-inventory" },
-    { label: "Low Stock Items", value: totals.lowStock, helper: "Needs attention", icon: <AlertCircle className="h-5 w-5 text-rose-600" />, href: "/admin/inventory/low-stock-alerts" },
+    { label: "Low Stock Items", value: totals.lowStock, helper: "Needs attention", icon: <AlertCircle className="h-5 w-5" style={{ color: inventoryStatusColors.low }} />, href: "/admin/inventory/low-stock-alerts" },
     { label: "Expiring Soon", value: expiryCount, helper: "Expiring in next 30 days", icon: <Clock3 className="h-5 w-5 text-amber-600" />, href: "/admin/inventory/expiry-alerts" },
-    { label: "Overstock Items", value: totals.overstock, helper: "Consider redistribution", icon: <ArrowUpRightSquare className="h-5 w-5 text-amber-600" />, href: "/admin/inventory/overstock-alerts" },
+    { label: "Overstock Items", value: totals.overstock, helper: "Consider redistribution", icon: <ArrowUpRightSquare className="h-5 w-5" style={{ color: inventoryStatusColors.overstock }} />, href: "/admin/inventory/overstock-alerts" },
     { label: "Stock Value", value: formatValue(totals.value as any), helper: totals.delta, icon: <TrendingUp className="h-5 w-5 text-emerald-600" />, href: "/admin/inventory/warehouse-inventory" },
   ];
 
@@ -96,7 +101,7 @@ export default function StockDashboardPage() {
         ))}
       </div>
 
-      <StockDashboardCharts stockStatusTrend={stockStatusTrend} distribution={distribution} />
+      <StockDashboardCharts stockStatusTrend={stockStatusTrend} inventoryItems={inventoryItems} />
     </div>
   );
 }

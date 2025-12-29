@@ -61,11 +61,17 @@ export default function StockOutPage() {
     setErrorIdx(null);
     setSaving(true);
     try {
+      const userEmail = sessionStorage.getItem("userEmail") || localStorage.getItem("userEmail") || "";
+      const userRole = sessionStorage.getItem("userRole") || localStorage.getItem("userRole") || "";
+      const userLevel = sessionStorage.getItem("userLevel") || localStorage.getItem("userLevel") || "";
       await fetch(`${base}/inventory/stock-out`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           "ngrok-skip-browser-warning": "true",
+          ...(userEmail ? { "x-user-email": userEmail } : {}),
+          ...(userRole ? { "x-user-role": userRole } : {}),
+          ...(userLevel ? { "x-user-level": userLevel } : {}),
         },
         body: JSON.stringify({
           ...issueInfo,

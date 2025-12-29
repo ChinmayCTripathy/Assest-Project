@@ -6,6 +6,7 @@ import { Card } from "@/app/components/Card";
 import KpiStat from "@/app/components/KpiStat";
 import PageHeader from "@/app/components/PageHeader";
 import StockDashboardCharts from "@/app/components/StockDashboardCharts";
+import { inventoryStatusColors, inventoryStatusLabels } from "@/app/lib/inventoryStatus";
 import { Warehouse, LineChart, Wrench, FileText, Bot, Settings as SettingsIcon } from "lucide-react";
 import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, ArcElement, Tooltip, Legend, BarElement } from "chart.js";
 import { Bar, Line, Pie } from "react-chartjs-2";
@@ -19,6 +20,7 @@ type SimpleAsset = {
   quantity?: number | string;
   status?: string;
 };
+type InventoryItem = { name?: string; category?: string; quantity?: number | string; status?: string };
 
 export default function AdminDashboardPage() {
   const apiBase = (process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:4000/api").replace(/\/+$/g, "");
@@ -32,14 +34,14 @@ export default function AdminDashboardPage() {
     amc: { total: 0, active: 0, expiring: 0, expired: 0 },
   });
   const [inventoryTotals, setInventoryTotals] = useState({ totalItems: 0, lowStock: 0, overstock: 0, stockValue: 0 });
-  const [inventoryDistribution, setInventoryDistribution] = useState<{ label: string; value: number }[]>([]);
+  const [inventoryItems, setInventoryItems] = useState<InventoryItem[]>([]);
   const [expiryCount, setExpiryCount] = useState(0);
   const [details, setDetails] = useState<{ categoryDistribution: { label: string; value: number }[]; trend: { label: string; value: number }[] }>({
     categoryDistribution: [],
     trend: [],
   });
   const [inventoryTrend, setInventoryTrend] = useState<
-    { month: string; inStock: number; lowStock: number; overstock: number }[]
+    { month: string; inStock: number; lowStock: number; overstock: number; critical?: number }[]
   >([]);
   const [inventoryCategoryCounts, setInventoryCategoryCounts] = useState<{ label: string; value: number }[]>([]);
   const [typeCategoryAssets, setTypeCategoryAssets] = useState<SimpleAsset[]>([]);
@@ -96,13 +98,17 @@ export default function AdminDashboardPage() {
           const inventoryData = await inventoryRes.json();
           setInventoryTrend(inventoryData?.stockStatusTrend || []);
           setInventoryCategoryCounts(inventoryData?.categoryCounts || []);
-          setInventoryDistribution(inventoryData?.distribution || []);
           setInventoryTotals({
             totalItems: inventoryData?.totals?.totalItems || 0,
             lowStock: inventoryData?.totals?.lowStock || 0,
             overstock: inventoryData?.totals?.overstock || 0,
             stockValue: inventoryData?.totals?.stockValue || 0,
           });
+        }
+        const warehouseRes = await fetch(`${apiBase}/inventory/warehouse`, { headers });
+        if (warehouseRes.ok) {
+          const warehouseData = await warehouseRes.json();
+          setInventoryItems(Array.isArray(warehouseData) ? warehouseData : []);
         }
         const expiryRes = await fetch(`${apiBase}/inventory/expiry-alerts`, { headers });
         if (expiryRes.ok) {
@@ -194,26 +200,34 @@ export default function AdminDashboardPage() {
       labels: inventoryTrend.length ? inventoryTrend.map((s) => s.month) : ["Jan", "Feb", "Mar", "Apr", "May", "Jun"],
       datasets: [
         {
-          label: "In Stock",
+          label: inventoryStatusLabels.in_stock,
           data: inventoryTrend.length ? inventoryTrend.map((s) => s.inStock) : [0, 0, 0, 0, 0, 0],
-          borderColor: "#2563eb",
-          backgroundColor: "#2563eb",
+          borderColor: inventoryStatusColors.in_stock,
+          backgroundColor: inventoryStatusColors.in_stock,
           tension: 0.3,
           pointRadius: 4,
         },
         {
-          label: "Low Stock",
+          label: inventoryStatusLabels.low,
           data: inventoryTrend.length ? inventoryTrend.map((s) => s.lowStock) : [0, 0, 0, 0, 0, 0],
-          borderColor: "#f97316",
-          backgroundColor: "#f97316",
+          borderColor: inventoryStatusColors.low,
+          backgroundColor: inventoryStatusColors.low,
           tension: 0.3,
           pointRadius: 4,
         },
         {
-          label: "Overstock",
+          label: inventoryStatusLabels.overstock,
           data: inventoryTrend.length ? inventoryTrend.map((s) => s.overstock) : [0, 0, 0, 0, 0, 0],
-          borderColor: "#f59e0b",
-          backgroundColor: "#f59e0b",
+          borderColor: inventoryStatusColors.overstock,
+          backgroundColor: inventoryStatusColors.overstock,
+          tension: 0.3,
+          pointRadius: 4,
+        },
+        {
+          label: inventoryStatusLabels.critical,
+          data: inventoryTrend.length ? inventoryTrend.map((s) => s.critical ?? 0) : [0, 0, 0, 0, 0, 0],
+          borderColor: inventoryStatusColors.critical,
+          backgroundColor: inventoryStatusColors.critical,
           tension: 0.3,
           pointRadius: 4,
         },
@@ -557,9 +571,7 @@ export default function AdminDashboardPage() {
           </div>
         </Card>
       </div>
-      {role === "admin" && (
-        <StockDashboardCharts stockStatusTrend={inventoryTrend} distribution={inventoryDistribution} />
-      )}
+      {role === "admin" && <StockDashboardCharts stockStatusTrend={inventoryTrend} inventoryItems={inventoryItems} />}
       {role === "warehouse" && (
         <div className="grid gap-4 lg:grid-cols-2">
           <Card className="p-4">
