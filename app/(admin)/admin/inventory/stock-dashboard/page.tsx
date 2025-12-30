@@ -11,7 +11,17 @@ import { inventoryStatusColors } from "@/app/lib/inventoryStatus";
 
 const badgeBase = "inline-flex items-center gap-2 rounded-full px-3 py-2 text-sm font-semibold";
 
+import { useRouter } from "next/navigation";
+
 export default function StockDashboardPage() {
+  const router = useRouter();
+  useEffect(() => {
+    const role = sessionStorage.getItem("userRole");
+    if (role === "admin") {
+      router.replace("/admin/dashboard");
+    }
+  }, [router]);
+
   const [totals, setTotals] = useState(stockDashboardMock.totals);
   const [stockStatusTrend, setStockStatusTrend] = useState(stockDashboardMock.stockStatusTrend);
   const [inventoryItems, setInventoryItems] = useState<{ name?: string; category?: string; quantity?: number | string; status?: string }[]>([]);
