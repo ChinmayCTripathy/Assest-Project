@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import ReactMarkdown from "react-markdown";
 
 export default function AssistantChat() {
   const [query, setQuery] = useState("");
@@ -60,7 +61,11 @@ export default function AssistantChat() {
         <h3 className="text-lg font-semibold text-slate-900">Answer</h3>
         {!answer && !loading && <p className="mt-2 text-sm text-slate-600">Response will appear here.</p>}
         {loading && <p className="mt-2 text-sm text-slate-600">Generating response...</p>}
-        {answer && <p className="mt-3 whitespace-pre-line text-slate-800">{answer}</p>}
+        {answer && (
+          <div className="mt-3 text-slate-800 prose prose-sm max-w-none">
+            <ReactMarkdown>{answer}</ReactMarkdown>
+          </div>
+        )}
 
         {sources.length > 0 && (
           <div className="mt-4">

@@ -15,10 +15,12 @@ import {
   Sparkles,
   Wrench,
 } from "lucide-react";
+import ReactMarkdown from "react-markdown";
 
 const quickActions = [
   { label: "Show low stock items", Icon: AlertTriangle },
-  { label: "View expiring assets", Icon: Clock3 },
+  { label: "View expiring AMCs", Icon: Clock3 },
+  { label: "View expiring items in inventory", Icon: Layers },
   { label: "Asset count by category", Icon: Layers },
   { label: "Recent audit reports", Icon: FileText },
   { label: "Pending maintenance tasks", Icon: Wrench },
@@ -121,7 +123,9 @@ export default function ChatbotPage() {
               <div key={msg.id} className={`max-w-xl rounded-xl px-3 py-2 text-sm ${msg.from === "bot" ? "bg-white text-slate-800" : "ml-auto bg-blue-600 text-white"}`}>
                 <div className="flex items-start gap-2">
                   {msg.from === "bot" && <Bot className="mt-[2px] h-4 w-4 text-orange-500" />}
-                  <p className="flex-1">{msg.text}</p>
+                  <div className="flex-1 text-sm prose prose-sm max-w-none">
+                    <ReactMarkdown>{msg.text}</ReactMarkdown>
+                  </div>
                 </div>
                 <p className="mt-1 text-[10px] opacity-70">{msg.time}</p>
               </div>
@@ -137,9 +141,8 @@ export default function ChatbotPage() {
             />
             <button
               onClick={() => (listening ? stopListening() : startListening())}
-              className={`flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold ${
-                listening ? "bg-rose-50 text-rose-700" : "text-slate-700"
-              }`}
+              className={`flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold ${listening ? "bg-rose-50 text-rose-700" : "text-slate-700"
+                }`}
             >
               <Mic className="h-4 w-4" />
               {listening ? "Stop" : "Mic"}

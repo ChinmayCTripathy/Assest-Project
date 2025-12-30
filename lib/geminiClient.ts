@@ -15,8 +15,8 @@ export async function generateAnswer(prompt: string): Promise<string> {
 
   try {
     const response = await client.models.generateContent({
-      model: "gemini-2.5-flash",
-      contents: [{ role: "user", parts: [{ text: prompt }]}],
+      model: "gemini-2.5-flash-lite",
+      contents: [{ role: "user", parts: [{ text: prompt }] }],
     });
     // @ts-ignore: text helper available at runtime
     const text = response?.response?.text?.() ?? (response as any)?.text?.();

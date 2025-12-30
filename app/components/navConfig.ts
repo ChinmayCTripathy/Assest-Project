@@ -40,7 +40,7 @@ export const navGroups: NavGroup[] = [
     icon: LineChart,
     items: [
       { label: "AI Insights", href: "/admin/ai-analytics/insights" },
-      { label: "Demand Forecast", href: "/admin/ai-analytics/demand-forecast" },
+      { label: "Demand Forecast", href: "/admin/analytics/forecast" },
       { label: "Expiry Prediction", href: "/admin/ai-analytics/expiry-prediction" },
       { label: "Maintenance Prediction", href: "/admin/ai-analytics/maintenance-prediction" },
       { label: "Fraud Detection", href: "/admin/ai-analytics/fraud-detection" },
