@@ -68,8 +68,17 @@ export default function SidebarAdmin({ open = true, onLogout, role = "admin" }: 
       return auditorGroups;
     }
 
+
     // admin default
-    return groups;
+    return groups.map((g) => {
+      if (g.label === "Inventory") {
+        return {
+          ...g,
+          items: g.items.filter((item) => item.label !== "Stock Dashboard"),
+        };
+      }
+      return g;
+    });
   }, [role]);
 
   useEffect(() => {
@@ -81,9 +90,8 @@ export default function SidebarAdmin({ open = true, onLogout, role = "admin" }: 
 
   return (
     <aside
-      className={`fixed left-0 top-[132px] z-30 flex h-[calc(100vh-132px)] w-64 flex-col bg-[#00133c] px-3 py-6 shadow-xl transition-transform duration-200 md:top-[72px] md:h-[calc(100vh-72px)] ${
-        open ? "translate-x-0" : "-translate-x-full md:translate-x-0"
-      }`}
+      className={`fixed left-0 top-[132px] z-30 flex h-[calc(100vh-132px)] w-64 flex-col bg-[#00133c] px-3 py-6 shadow-xl transition-transform duration-200 md:top-[72px] md:h-[calc(100vh-72px)] ${open ? "translate-x-0" : "-translate-x-full md:translate-x-0"
+        }`}
     >
       <nav
         className="mt-2 flex-1 space-y-2 overflow-y-auto pr-2 text-sm"
@@ -97,11 +105,11 @@ export default function SidebarAdmin({ open = true, onLogout, role = "admin" }: 
             const items =
               role === "warehouse"
                 ? group.items.filter((item) => {
-                    if (["/admin/movement-history"].includes(item.href)) return false;
-                    if (["/admin/purchase-orders"].includes(item.href)) return false;
-                    if (["/admin/settings/user-management"].includes(item.href)) return false;
-                    return true;
-                  })
+                  if (["/admin/movement-history"].includes(item.href)) return false;
+                  if (["/admin/purchase-orders"].includes(item.href)) return false;
+                  if (["/admin/settings/user-management"].includes(item.href)) return false;
+                  return true;
+                })
                 : group.items;
             const label = role === "warehouse" && group.label === "Settings" ? "Profile" : group.label;
             const displayItems = role === "warehouse" && group.label === "Settings" ? items.filter((i) => i.href === "/admin/settings/profile-settings") : items;
@@ -123,9 +131,8 @@ export default function SidebarAdmin({ open = true, onLogout, role = "admin" }: 
                   <>
                     <button
                       onClick={() => toggle(group.label)}
-                      className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-sm font-semibold text-slate-100 hover:bg-white/10 ${
-                        groupOpen ? "bg-white/10" : ""
-                      }`}
+                      className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-sm font-semibold text-slate-100 hover:bg-white/10 ${groupOpen ? "bg-white/10" : ""
+                        }`}
                       suppressHydrationWarning
                     >
                       <span className="flex items-center gap-2">
@@ -142,9 +149,8 @@ export default function SidebarAdmin({ open = true, onLogout, role = "admin" }: 
                             <Link
                               key={item.href}
                               href={item.href}
-                              className={`flex items-center justify-between rounded-lg px-2 py-2 text-sm text-slate-200 hover:bg-white/10 ${
-                                active ? "bg-[#FF9933] text-[#00133c] font-semibold shadow-sm" : ""
-                              }`}
+                              className={`flex items-center justify-between rounded-lg px-2 py-2 text-sm text-slate-200 hover:bg-white/10 ${active ? "bg-[#FF9933] text-[#00133c] font-semibold shadow-sm" : ""
+                                }`}
                               suppressHydrationWarning
                             >
                               <span>{item.label}</span>

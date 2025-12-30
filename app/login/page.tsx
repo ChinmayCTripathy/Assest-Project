@@ -17,7 +17,7 @@ const PASSWORD_RULE = /^(?=.*[a-z])(?=.*[A-Z])(?=.*[\d\W]).+$/;
 
 export default function LoginPage() {
   const router = useRouter();
-  const [email, setEmail] = useState("user@osmcl.com");
+  const [email, setEmail] = useState("user@gmail.com");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [showPwd, setShowPwd] = useState(false);
@@ -45,20 +45,20 @@ export default function LoginPage() {
     }
 
     const variants = [
-      { suffix: ".admin.state@osmcl.com", role: "admin", level: "state" },
-      { suffix: ".warehouse.state@osmcl.com", role: "warehouse", level: "state" },
-      { suffix: ".auditor.state@osmcl.com", role: "auditor", level: "state" },
-      { suffix: ".admin.district@osmcl.com", role: "admin", level: "district" },
-      { suffix: ".warehouse.district@osmcl.com", role: "warehouse", level: "district" },
-      { suffix: ".auditor.district@osmcl.com", role: "auditor", level: "district" },
-      { suffix: ".admin.block@osmcl.com", role: "admin", level: "block" },
-      { suffix: ".warehouse.block@osmcl.com", role: "warehouse", level: "block" },
-      { suffix: ".auditor.block@osmcl.com", role: "auditor", level: "block" },
+      { suffix: ".admin.state@gmail.com", role: "admin", level: "state" },
+      { suffix: ".warehouse.state@gmail.com", role: "warehouse", level: "state" },
+      { suffix: ".auditor.state@gmail.com", role: "auditor", level: "state" },
+      { suffix: ".admin.district@gmail.com", role: "admin", level: "district" },
+      { suffix: ".warehouse.district@gmail.com", role: "warehouse", level: "district" },
+      { suffix: ".auditor.district@gmail.com", role: "auditor", level: "district" },
+      { suffix: ".admin.block@gmail.com", role: "admin", level: "block" },
+      { suffix: ".warehouse.block@gmail.com", role: "warehouse", level: "block" },
+      { suffix: ".auditor.block@gmail.com", role: "auditor", level: "block" },
     ] as const;
 
     const match = variants.find((v) => lower.endsWith(v.suffix));
     if (!match) {
-      setError("Use an email ending with .admin/.warehouse/.auditor.(state|district|block)@osmcl.com");
+      setError("Use an email ending with .admin/.warehouse/.auditor.(state|district|block)@gmail.com");
       return;
     }
 
@@ -111,10 +111,10 @@ export default function LoginPage() {
           <div className="w-full max-w-[23rem] min-h-[23rem] rounded-3xl border border-[#0b2145] bg-[#0b2145] p-6 text-white shadow-2xl sm:p-11">
             <div className="flex items-center gap-3">
               <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white/10">
-              <Image src={assetLogo} alt="OSMCL Logo" className="h-14 w-14 rounded-lg object-contain" />
+                <Image src={assetLogo} alt="OSMCL Logo" className="h-14 w-14 rounded-lg object-contain" />
               </div>
               <div>
-                
+
                 <h2 className="text-3xl font-semibold">Sign In</h2>
               </div>
             </div>
@@ -128,7 +128,7 @@ export default function LoginPage() {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     className="w-full bg-transparent text-sm text-slate-900 placeholder:text-slate-400 outline-none"
-                    placeholder="user@osmcl.com"
+                    placeholder="user@gmail.com"
                   />
                 </div>
               </div>
@@ -182,7 +182,7 @@ export default function LoginPage() {
 
 function LeaderCard({ leader, large = false }: { leader: any; large?: boolean }) {
   if (!leader) return null;
-  
+
   return (
     <div className="flex flex-col items-center">
       <div
