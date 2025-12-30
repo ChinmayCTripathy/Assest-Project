@@ -13,9 +13,9 @@ type Challan = {
   initiatedBy: string;
   role?: string;
   remark?: string;
-  status: string;
+  status?: string;
   createdAt: string;
-  lines: { assetId: string; assetName?: string; quantity: number; unit?: string }[];
+  lines: { assetId: string; assetName?: string; quantity: number; unit?: string; remark?: string }[];
 };
 
 export default function ChallanHistoryPage() {
@@ -187,11 +187,10 @@ export default function ChallanHistoryPage() {
                   filtered.map((c) => (
                     <tr
                       key={c.id}
-                      className={`transition ${
-                        highlightId === c.id
+                      className={`transition ${highlightId === c.id
                           ? "bg-amber-50 border-l-4 border-amber-500"
                           : "hover:bg-slate-50"
-                      }`}
+                        }`}
                     >
                       <td className="px-4 py-4 font-semibold text-slate-900">{c.id}</td>
                       <td className="px-4 py-4 text-slate-700">
@@ -249,7 +248,7 @@ export default function ChallanHistoryPage() {
                 value={`${selected.to.level}${selected.to.district ? " / " + selected.to.district : ""}${selected.to.block ? " / " + selected.to.block : ""}`}
               />
               <Info label="Initiated By" value={selected.initiatedBy} />
-              <Info label="Status" value={selected.status} />
+              {selected.status && <Info label="Status" value={selected.status} />}
               <Info label="Date & Time" value={formatDate(selected.createdAt)} />
               <Info label="Remark" value={selected.remark || "No remarks"} />
             </div>
@@ -263,6 +262,7 @@ export default function ChallanHistoryPage() {
                       <th className="px-5 py-3">Asset</th>
                       <th className="px-5 py-3 text-right">Quantity</th>
                       <th className="px-5 py-3">Unit</th>
+                      <th className="px-5 py-3">Remark</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -275,6 +275,9 @@ export default function ChallanHistoryPage() {
                           {l.quantity}
                         </td>
                         <td className="px-5 py-4 text-slate-600">{l.unit || "units"}</td>
+                        <td className="px-5 py-4 text-slate-600 italic">
+                          {l.remark || selected.remark || "-"}
+                        </td>
                       </tr>
                     ))}
                   </tbody>

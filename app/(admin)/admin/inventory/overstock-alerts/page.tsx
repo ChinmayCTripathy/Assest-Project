@@ -159,40 +159,33 @@ export default function OverstockAlertsPage() {
       return;
     }
 
-    if (qty > Number(selectedItem?.currentStock)) {
-      setMessage(`Cannot exceed available stock (${selectedItem?.currentStock}).`);
+    const overstockAmt = (selectedItem?.currentStock || 0) - (selectedItem?.maxLimit || 0);
+    if (qty > overstockAmt) {
+      setMessage(`Cannot exceed overstock quantity (${overstockAmt}).`);
       return;
     }
 
     try {
-      const formData = new FormData();
-      formData.append("name", itemName.trim());
-      formData.append("quantity", String(qty));
-      formData.append("fromLocation", fromLocation.trim());
-
-      // SEND BOTH FORMATS TO FIX "Invalid payload"
-      formData.append("toLocation", `${toDistrict} - ${toBlock}`);
-      formData.append("toDistrict", toDistrict);
-      formData.append("toBlock", toBlock);
-
-      formData.append("initiatedBy", initiatedBy.trim() || "Unknown");
-      formData.append("date", date);
-      formData.append("maxLimit", maxLimit || "0");
-      formData.append("remark", remark.trim());
-
-      // Attachment is completely optional
-      if (uploadedFile) {
-        if (uploadedFile.size > 10 * 1024 * 1024) {
-          setMessage("File too large (max 10MB).");
-          return;
-        }
-        formData.append("attachment", uploadedFile);
-      }
+      const payload = {
+        name: itemName.trim(),
+        quantity: qty,
+        fromLocation: fromLocation.trim(),
+        toLocation: `${toDistrict} - ${toBlock}`,
+        toDistrict,
+        toBlock,
+        initiatedBy: initiatedBy.trim() || "Unknown",
+        date,
+        maxLimit: maxLimit || 0,
+        remark: remark.trim(),
+      };
 
       const response = await fetch(`${base}/inventory/redistribute`, {
         method: "POST",
-        headers: { "ngrok-skip-browser-warning": "true" },
-        body: formData,
+        headers: {
+          "ngrok-skip-browser-warning": "true",
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify(payload),
       });
 
       if (!response.ok) {
@@ -247,11 +240,10 @@ export default function OverstockAlertsPage() {
         </div>
 
         {message && (
-          <div className={`mb-4 p-3 rounded-lg text-sm border ${
-            message.includes("successfully") 
-              ? "bg-green-100 text-green-800 border-green-300" 
-              : "bg-red-100 text-red-800 border-red-300"
-          }`}>
+          <div className={`mb-4 p-3 rounded-lg text-sm border ${message.includes("successfully")
+            ? "bg-green-100 text-green-800 border-green-300"
+            : "bg-red-100 text-red-800 border-red-300"
+            }`}>
             {message}
           </div>
         )}
@@ -335,9 +327,9 @@ export default function OverstockAlertsPage() {
                 />
               </div>
 
-              {/* Auto-filled From Location */}
+              {/* Auto-filled Current Location */}
               <div>
-                <label className="block font-semibold text-slate-700 mb-0.5">From Location</label>
+                <label className="block font-semibold text-slate-700 mb-0.5">Current Location</label>
                 <input
                   type="text"
                   value={fromLocation}
@@ -401,9 +393,9 @@ export default function OverstockAlertsPage() {
                 />
               </div>
 
-              {/* Overstock Qty */}
+              {/* Quantity to Redistribute */}
               <div>
-                <label className="block font-semibold text-slate-700 mb-0.5">Overstock Qty *</label>
+                <label className="block font-semibold text-slate-700 mb-0.5">Quantity to Redistribute *</label>
                 <input
                   type="number"
                   value={quantity}
