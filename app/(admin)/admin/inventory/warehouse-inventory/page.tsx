@@ -16,6 +16,7 @@ import { ArrowDownRight, ArrowUpRight, Info } from "lucide-react";
 
 type WarehouseBatch = { batchNumber?: string; quantity?: number; expiryDate?: string };
 type WarehouseRow = {
+  id: string;
   name: string;
   category: string;
   quantity: number;
@@ -95,8 +96,8 @@ export default function WarehouseInventoryPage() {
       const statusLabel = inventoryStatusLabels[deriveInventoryStatus(row)];
       const matchesSearch = term
         ? [row.name, row.category, totalQuantity, row.unit, row.location, row.value, row.status, statusLabel]
-            .map((field) => String(field).toLowerCase())
-            .some((field) => field.includes(term))
+          .map((field) => String(field).toLowerCase())
+          .some((field) => field.includes(term))
         : true;
       const matchesCategory = category ? row.category === category : true;
       const matchesStatus = status ? deriveInventoryStatus(row) === status : true;
@@ -260,7 +261,7 @@ export default function WarehouseInventoryPage() {
               {!loading &&
                 !error &&
                 filtered.map((row) => (
-                  <tr key={row.name} className="text-slate-800">
+                  <tr key={row.id} className="text-slate-800">
                     <td className="px-2 py-2">{row.name}</td>
                     <td className="px-2 py-2 text-slate-600">{row.category}</td>
                     <td className="px-2 py-2">{getInventoryTotalQuantity(row)}</td>

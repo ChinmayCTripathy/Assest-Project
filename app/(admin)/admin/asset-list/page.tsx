@@ -17,10 +17,13 @@ type SimpleAsset = {
   location: string;
   status: string;
   value: string;
-   quantity?: number;
+  quantity?: number;
   level?: "state" | "district" | "block";
   district?: string;
   block?: string;
+  last_maintenance_date?: string;
+  amc_expiry_date?: string;
+  criticality?: string;
 };
 
 export default function AssetListPage() {
@@ -365,19 +368,18 @@ export default function AssetListPage() {
                           aria-label="Forward"
                           disabled={userLevel === "block"}
                           onClick={() => startForward(asset)}
-                          className={`rounded-md px-2 py-1 text-xs font-semibold ${
-                            userLevel === "block"
-                              ? "bg-slate-100 text-slate-400 cursor-not-allowed"
-                              : "bg-[#00133c]/10 text-[#00133c] hover:bg-[#00133c]/20"
-                          }`}
+                          className={`rounded-md px-2 py-1 text-xs font-semibold ${userLevel === "block"
+                            ? "bg-slate-100 text-slate-400 cursor-not-allowed"
+                            : "bg-[#00133c]/10 text-[#00133c] hover:bg-[#00133c]/20"
+                            }`}
                           title={userLevel === "block" ? "Forwarding not allowed at block level" : "Forward asset"}
                         >
                           Forward to
                         </button>
                       </div>
                     </td>
-                </tr>
-              ))}
+                  </tr>
+                ))}
             </tbody>
           </table>
         </div>
@@ -452,6 +454,11 @@ export default function AssetListPage() {
               <p>Status: {viewAsset.status}</p>
               <p>Quantity: {viewAsset.quantity ?? 1}</p>
               <p>Value: {formatValue(viewAsset.value)}</p>
+              <div className="mt-3 border-t border-slate-100 pt-2 text-slate-600">
+                <p><span className="font-semibold text-slate-800">Criticality:</span> {viewAsset.criticality || "N/A"}</p>
+                <p><span className="font-semibold text-slate-800">Last Maintenance:</span> {viewAsset.last_maintenance_date || "N/A"}</p>
+                <p><span className="font-semibold text-slate-800">AMC Expiry:</span> {viewAsset.amc_expiry_date || "N/A"}</p>
+              </div>
             </div>
           </div>
         </div>

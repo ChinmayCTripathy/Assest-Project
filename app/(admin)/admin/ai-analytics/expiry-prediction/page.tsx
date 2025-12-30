@@ -1,98 +1,162 @@
+
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Card } from "@/app/components/Card";
 import { Badge } from "@/app/components/Badge";
 import PageHeader from "@/app/components/PageHeader";
+import { Loader2, RefreshCcw, TrendingDown } from "lucide-react";
+
+interface WeeklyForecast {
+  week: string;
+  label: string;
+  count: number;
+  value: string;
+}
+
+interface ExpiryItem {
+  id: string;
+  name: string;
+  risk: "Critical" | "High" | "Medium" | "Low";
+  batchInfo: string;
+  action: string;
+  confidence: string;
+}
+
+interface ExpiryData {
+  summary: {
+    critical: number;
+    high: number;
+    medium: number;
+    low: number;
+  };
+  weeklyForecast: WeeklyForecast[];
+  items: ExpiryItem[];
+}
 
 export default function ExpiryPredictionPage() {
-  const base = process.env.NEXT_PUBLIC_BACKEND_URL || "";
-  const [cards, setCards] = useState<any[]>([]);
-  const [items, setItems] = useState<any[]>([]);
+  const [base, setBase] = useState(process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:8000/api");
+  // Ensure base URL doesn't end with slash
+  const apiUrl = base.replace(/\/+$/, "");
+
+  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState<ExpiryData | null>(null);
+
+  const fetchData = async (refresh = false) => {
+    setLoading(true);
+    try {
+      const res = await fetch(`${apiUrl}/expiry/prediction?refresh=${refresh}`, {
+        headers: { "ngrok-skip-browser-warning": "true" },
+      });
+      if (res.ok) {
+        const json = await res.json();
+        setData(json);
+      }
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    const load = async () => {
-      try {
-        const res = await fetch(`${base}/inventory/expiry-alerts`, { headers: { "ngrok-skip-browser-warning": "true" } });
-        const data = await res.json();
-        setCards(data.cards || []);
-        setItems(data.items || []);
-      } catch (err) {
-        console.error(err);
-      }
-    };
-    if (base) load();
-  }, [base]);
+    fetchData();
+  }, []);
 
-  const weekly = useMemo(() => {
-    const buckets = [
-      { label: "Week 1", critical: 0, high: 0, medium: 0, low: 0 },
-      { label: "Week 2", critical: 0, high: 0, medium: 0, low: 0 },
-      { label: "Week 3", critical: 0, high: 0, medium: 0, low: 0 },
-      { label: "Week 4", critical: 0, high: 0, medium: 0, low: 0 },
-    ];
-    items.forEach((item) => {
-      const days = Number(item.days);
-      const severity =
-        (item.severity || "").toLowerCase() ||
-        (days < 15 ? "critical" : days < 20 ? "high" : days < 30 ? "medium" : "low");
-      let idx = 0;
-      if (Number.isFinite(days)) {
-        if (days <= 7) idx = 0;
-        else if (days <= 14) idx = 1;
-        else if (days <= 21) idx = 2;
-        else idx = 3;
-      }
-      if (severity === "critical") buckets[idx].critical += 1;
-      else if (severity === "high") buckets[idx].high += 1;
-      else if (severity === "medium") buckets[idx].medium += 1;
-      else buckets[idx].low += 1;
-    });
-    return buckets;
-  }, [items]);
+  if (loading && !data) {
+    return (
+      <div className="flex h-96 items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin text-emerald-600" />
+      </div>
+    );
+  }
+
+  const summary = data?.summary || { critical: 0, high: 0, medium: 0, low: 0 };
+  const weeklyForecast = data?.weeklyForecast || [];
+  const items = data?.items || [];
 
   return (
-    <div className="space-y-4">
-      <PageHeader title="Expiry Prediction" subtitle="AI-powered expiry risk analysis" backHref="/admin/ai-analytics/insights" />
-      <div className="grid gap-4 md:grid-cols-3">
-        {cards.map((card) => (
-          <Card key={card.label} className="p-4">
-            <p className="text-sm font-semibold text-slate-700">{card.label}</p>
-            <p className="mt-2 text-2xl font-bold text-slate-900">{card.value}</p>
-            <p className="text-sm text-slate-600">Derived from current expiring items</p>
-          </Card>
-        ))}
+    <div className="space-y-6 pb-20">
+      <div className="flex items-center justify-between">
+        <PageHeader title="Expiry Prediction" subtitle="AI-driven batch expiry risk analysis" backHref="/admin/ai-analytics/insights" />
+        <button
+          onClick={() => fetchData(true)}
+          disabled={loading}
+          className="flex items-center gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-700 hover:bg-emerald-100 disabled:opacity-50"
+        >
+          {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCcw className="h-4 w-4" />}
+          Refresh Analysis
+        </button>
       </div>
-      <Card className="p-4">
-        <div className="flex items-center gap-2 text-sm font-semibold text-slate-800">
-          <span>⚠️</span> Weekly Expiry Risk Forecast
-        </div>
-        <div className="mt-4 grid gap-3 md:grid-cols-2 lg:grid-cols-4">
-          {weekly.map((week) => (
-            <div key={week.label} className="space-y-2 rounded-xl border border-slate-100 bg-slate-50 p-3">
-              <p className="font-semibold text-slate-900">{week.label}</p>
-              <div className="space-y-1 text-sm text-slate-700">
-                <div className="flex items-center justify-between">
-                  <span>Critical</span>
-                  <Badge label={String(week.critical)} tone="critical" />
-                </div>
-                <div className="flex items-center justify-between">
-                  <span>High</span>
-                  <Badge label={String(week.high)} tone="high" />
-                </div>
-                <div className="flex items-center justify-between">
-                  <span>Medium</span>
-                  <Badge label={String(week.medium)} tone="medium" />
-                </div>
-                <div className="flex items-center justify-between">
-                  <span>Low</span>
-                  <Badge label={String(week.low)} tone="low" />
-                </div>
+
+      {/* Summary Cards */}
+      <div className="grid gap-4 md:grid-cols-4">
+        <Card className="p-4 border-l-4 border-l-rose-500">
+          <p className="text-sm font-semibold text-slate-700">Critical Risk</p>
+          <p className="mt-2 text-2xl font-bold text-rose-600">{summary.critical} Items</p>
+        </Card>
+        <Card className="p-4 border-l-4 border-l-orange-500">
+          <p className="text-sm font-semibold text-slate-700">High Risk</p>
+          <p className="mt-2 text-2xl font-bold text-orange-600">{summary.high} Items</p>
+        </Card>
+        <Card className="p-4 border-l-4 border-l-amber-500">
+          <p className="text-sm font-semibold text-slate-700">Medium Risk</p>
+          <p className="mt-2 text-2xl font-bold text-amber-600">{summary.medium} Items</p>
+        </Card>
+        <Card className="p-4 border-l-4 border-l-emerald-500">
+          <p className="text-sm font-semibold text-slate-700">Low Risk</p>
+          <p className="mt-2 text-2xl font-bold text-emerald-600">{summary.low} Items</p>
+        </Card>
+      </div>
+
+      {/* Weekly Forecast Blocks */}
+      <div>
+        <h3 className="text-lg font-semibold text-slate-800 mb-3">4-Week Expiry Forecast</h3>
+        <div className="grid gap-4 md:grid-cols-4">
+          {weeklyForecast.map((w, idx) => (
+            <div key={idx} className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+              <div className="flex justify-between items-center mb-2">
+                <span className="text-xs font-bold uppercase text-slate-400 tracking-wider">{w.week}</span>
+                <TrendingDown className="h-4 w-4 text-rose-400" />
               </div>
+              <p className="text-lg font-bold text-slate-800">{w.count} Items</p>
+              <p className="text-xs text-slate-500 mt-1">Est. Value Loss: <span className="font-semibold text-slate-700">{w.value}</span></p>
             </div>
           ))}
         </div>
-      </Card>
+      </div>
+
+      {/* Item List */}
+      <div>
+        <h3 className="text-lg font-semibold text-slate-800 mb-3">Detailed Risk Assessment</h3>
+        <div className="space-y-3">
+          {items.length === 0 ? (
+            <div className="text-center py-10 text-slate-500 bg-slate-50 rounded-xl">No critical items found in this batch.</div>
+          ) : (items.map((item) => (
+            <Card key={item.id} className={`p-4 border-l-4 ${item.risk === 'Critical' ? 'border-l-rose-500' :
+                item.risk === 'High' ? 'border-l-orange-500' :
+                  item.risk === 'Medium' ? 'border-l-amber-500' : 'border-l-emerald-500'
+              }`}>
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div className="flex-1">
+                  <div className="flex items-center gap-2 mb-1">
+                    <h4 className="font-bold text-slate-900">{item.name}</h4>
+                    <Badge label={item.risk} tone={item.risk === 'Critical' ? 'critical' : item.risk === 'High' ? 'high' : item.risk === 'Medium' ? 'medium' : 'low'} />
+                  </div>
+                  <p className="text-sm text-slate-600 font-medium">{item.batchInfo}</p>
+                  <p className="mt-2 text-sm text-slate-500 bg-slate-50 p-2 rounded border border-slate-100 italic">
+                    "{item.action}"
+                  </p>
+                </div>
+                <div className="flex flex-col items-end min-w-[100px]">
+                  <span className="text-xs text-slate-400 uppercase font-bold">Confidence</span>
+                  <span className="text-lg font-bold text-emerald-600">{item.confidence}</span>
+                </div>
+              </div>
+            </Card>
+          )))}
+        </div>
+      </div>
     </div>
   );
 }

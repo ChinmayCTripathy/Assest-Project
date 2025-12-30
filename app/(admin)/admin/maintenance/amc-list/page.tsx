@@ -17,6 +17,8 @@ type ScheduleEntry = {
   createdBy?: string;
 };
 
+// ... (imports)
+
 export default function AmcListPage() {
   const [schedule, setSchedule] = useState<ScheduleEntry[]>([]);
   const [loading, setLoading] = useState(true);
@@ -34,6 +36,11 @@ export default function AmcListPage() {
   const [newAmc, setNewAmc] = useState({ asset: "", assetId: "", vendor: "", contact: "", cost: "", start: "", end: "" });
   const [addAmcError, setAddAmcError] = useState<string | null>(null);
   const [renewError, setRenewError] = useState<string | null>(null);
+  const [allAssets, setAllAssets] = useState<any[]>([]);
+  const [filteredAssets, setFilteredAssets] = useState<any[]>([]);
+  const [showSuggestions, setShowSuggestions] = useState(false);
+  const [isIdLocked, setIsIdLocked] = useState(false);
+
   const base = (process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:4000/api").replace(/\/+$/g, "");
 
   useEffect(() => {
@@ -53,6 +60,18 @@ export default function AmcListPage() {
         if (!res.ok) throw new Error("Failed to load schedule");
         const data = await res.json();
         setSchedule(data || []);
+
+        // Fetch all assets for dropdown
+        const assetRes = await fetch(`${base}/assets?pageSize=1000`, {
+          headers: { "ngrok-skip-browser-warning": "true" },
+        });
+        if (assetRes.ok) {
+          const assetData = await assetRes.json();
+          // Assuming structure { data: [...] } or just [...]
+          const assets = Array.isArray(assetData) ? assetData : assetData.data || [];
+          setAllAssets(assets);
+        }
+
       } catch (err: any) {
         setError(err.message || "Failed to load schedule");
       } finally {
@@ -62,13 +81,65 @@ export default function AmcListPage() {
     load();
   }, [base]);
 
+  // ... (filtering logic)
+
+  const handleAssetNameChange = (val: string) => {
+    setNewAmc(prev => ({ ...prev, asset: val }));
+
+    // Filter suggestions
+    if (val.trim()) {
+      const matches = allAssets.filter(a => a.name && a.name.toLowerCase().includes(val.toLowerCase()));
+      setFilteredAssets(matches);
+      setShowSuggestions(true);
+    } else {
+      setShowSuggestions(false);
+    }
+
+    // Unlock ID if name changes manually (unless it's an exact match?)
+    // Actually, user requirement says: "updated with respective asset ID ... when asset name change again"
+    // If typing freely, ID isn't locked to a specific asset unless selected.
+    setIsIdLocked(false);
+
+    // Attempt reverse match? No, reverse match is ID -> Name.
+    // Forward match: If name matches exactly one asset, could auto-fill ID?
+    // Let's rely on selection for locking.
+  };
+
+  const handleAssetSelect = (asset: any) => {
+    setNewAmc(prev => ({ ...prev, asset: asset.name, assetId: asset.id }));
+    setIsIdLocked(true);
+    setShowSuggestions(false);
+  };
+
+  const handleAssetIdChange = (val: string) => {
+    // If locked, prevent change? Or auto-unlock?
+    // User says: "Asset ID form field gets auto filled and locked ... becomes updated ... when asset name changed"
+    // User also says: "when asset name ... is empty and an assetId is typed... asset name is auto filled"
+
+    // If manually typing ID (which implies Name is likely empty or user is overriding)
+    setNewAmc(prev => ({ ...prev, assetId: val }));
+
+    if (!newAmc.asset.trim()) {
+      const match = allAssets.find(a => a.id === val);
+      if (match) {
+        setNewAmc(prev => ({ ...prev, asset: match.name, assetId: val }));
+        // Should we lock here? Maybe.
+      }
+    }
+  };
+
+
+  // ... (render)
+
+
+
   const filteredAmc = amcList.filter((amc) => {
     const statusMatch = statusFilter
       ? statusFilter === "active"
         ? amc.status.includes("active")
         : statusFilter === "expiring"
-        ? amc.status.includes("expiring")
-        : amc.status.includes("expired")
+          ? amc.status.includes("expiring")
+          : amc.status.includes("expired")
       : true;
     const startOk = fromDate ? new Date(amc.start).getTime() >= new Date(fromDate).getTime() : true;
     const endOk = toDate ? new Date(amc.end).getTime() <= new Date(toDate).getTime() : true;
@@ -147,7 +218,7 @@ export default function AmcListPage() {
             </thead>
             <tbody className="divide-y divide-slate-100">
               {filteredAmc.map((amc) => (
-                <tr key={amc.asset} className="text-slate-800">
+                <tr key={amc.assetId || amc.asset} className="text-slate-800">
                   <td className="px-2 py-2">{amc.asset}</td>
                   <td className="px-2 py-2">{amc.assetId || "-"}</td>
                   <td className="px-2 py-2">{amc.vendor}</td>
@@ -155,23 +226,23 @@ export default function AmcListPage() {
                   <td className="px-2 py-2">{amc.end}</td>
                   <td className="px-2 py-2">{amc.daysLeft}</td>
                   <td className="px-2 py-2">{formatINR(amc.cost)}</td>
-                    <td className="px-2 py-2">
-                      <Badge label={amc.status} tone={amc.status.includes("expired") ? "critical" : amc.status.includes("expiring") ? "high" : "low"} />
-                    </td>
-                    <td className="px-2 py-2">
-                      <button
-                        onClick={() => {
-                          setDetailAsset(amc);
-                          setRenewEnd("");
-                          setRenewCost("");
-                        }}
-                        className="rounded-lg border border-slate-200 px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                      >
-                        {amc.status === "expired" ? "Renew" : "View Details"}
-                      </button>
-                    </td>
-                  </tr>
-                ))}
+                  <td className="px-2 py-2">
+                    <Badge label={amc.status} tone={amc.status.includes("expired") ? "critical" : amc.status.includes("expiring") ? "high" : "low"} />
+                  </td>
+                  <td className="px-2 py-2">
+                    <button
+                      onClick={() => {
+                        setDetailAsset(amc);
+                        setRenewEnd("");
+                        setRenewCost("");
+                      }}
+                      className="rounded-lg border border-slate-200 px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                    >
+                      {amc.status === "expired" ? "Renew" : "View Details"}
+                    </button>
+                  </td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>
@@ -276,20 +347,48 @@ export default function AmcListPage() {
               </button>
             </div>
             <div className="mt-3 grid gap-3 md:grid-cols-2">
-              <div className="md:col-span-2">
-                <label className="text-sm font-semibold text-slate-800">Asset Name</label>
+              <div className="md:col-span-2 relative">
+                <label className="text-sm font-semibold text-slate-800">
+                  Asset Name
+                </label>
                 <input
                   className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
                   value={newAmc.asset}
-                  onChange={(e) => setNewAmc({ ...newAmc, asset: e.target.value })}
+                  onChange={(e) => handleAssetNameChange(e.target.value)}
+                  onFocus={() => {
+                    if (newAmc.asset) setShowSuggestions(true);
+                  }}
+                  onBlur={() => setTimeout(() => setShowSuggestions(false), 200)}
+                  autoComplete="off"
+                  placeholder="Type to search assets..."
                 />
+                {showSuggestions && (
+                  <ul className="absolute z-[60] mt-1 max-h-48 w-full overflow-y-auto rounded-lg border border-slate-100 bg-white shadow-lg">
+                    {filteredAssets.length > 0 ? (
+                      filteredAssets.map(a => (
+                        <li
+                          key={a.id}
+                          className="cursor-pointer px-4 py-2 text-sm hover:bg-slate-50 border-b border-slate-50 last:border-0"
+                          onClick={() => handleAssetSelect(a)}
+                        >
+                          <div className="font-medium text-slate-900">{a.name}</div>
+                          <div className="text-xs text-slate-500">{a.id} • {a.location}</div>
+                        </li>
+                      ))
+                    ) : (
+                      <li className="px-4 py-2 text-sm text-slate-500 italic">No matches found</li>
+                    )}
+                  </ul>
+                )}
               </div>
               <div>
                 <label className="text-sm font-semibold text-slate-800">Asset ID</label>
                 <input
-                  className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                  className={`mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm ${isIdLocked ? "bg-slate-100 text-slate-500" : "bg-white"}`}
                   value={newAmc.assetId}
-                  onChange={(e) => setNewAmc({ ...newAmc, assetId: e.target.value })}
+                  onChange={(e) => handleAssetIdChange(e.target.value)}
+                  readOnly={isIdLocked}
+                  placeholder="Auto-fills from selection"
                 />
               </div>
               <div>
