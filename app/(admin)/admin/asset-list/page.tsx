@@ -7,7 +7,6 @@ import { Card } from "@/app/components/Card";
 import PageHeader from "@/app/components/PageHeader";
 import { Badge } from "@/app/components/Badge";
 import { Eye, Filter, Pencil, QrCode, Trash2, Upload } from "lucide-react";
-import { DateInput } from "@/app/components/DateInput";
 
 type SimpleAsset = {
   id: string;
@@ -21,9 +20,6 @@ type SimpleAsset = {
   level?: "state" | "district" | "block";
   district?: string;
   block?: string;
-  last_maintenance_date?: string;
-  amc_expiry_date?: string;
-  criticality?: string;
 };
 
 export default function AssetListPage() {
@@ -38,18 +34,22 @@ export default function AssetListPage() {
   const [userBlock, setUserBlock] = useState("");
   const [userEmail, setUserEmail] = useState("");
   const [showFilters, setShowFilters] = useState(false);
+
+  // Filters
   const [levelFilter, setLevelFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState(""); // NEW: Category filter
 
+  // Forwarding & Modals
   const [forwardingId, setForwardingId] = useState<string | null>(null);
   const [selectedDistrict, setSelectedDistrict] = useState("");
   const [selectedBlock, setSelectedBlock] = useState("");
   const [actionMessage, setActionMessage] = useState<string | null>(null);
   const [viewAsset, setViewAsset] = useState<SimpleAsset | null>(null);
   const [editAsset, setEditAsset] = useState<SimpleAsset | null>(null);
+
   const normalizeBase = () => {
     const raw = process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:4000/api";
-    // drop trailing slashes only
     return raw.replace(/\/+$/g, "");
   };
 
@@ -62,10 +62,13 @@ export default function AssetListPage() {
     Sambalpur: ["Block 1", "Block 2"],
   };
 
+  // Dynamically get unique categories from loaded assets
+  const uniqueCategories = Array.from(new Set(assets.map((a) => a.category))).sort();
+
   useEffect(() => {
     if (typeof window === "undefined") return;
     const level = (sessionStorage.getItem("userLevel") || localStorage.getItem("userLevel")) as any;
-    setUserLevel(level);
+    setUserLevel(level || "state");
     setUserDistrict(sessionStorage.getItem("userDistrict") || localStorage.getItem("userDistrict") || "");
     setUserBlock(sessionStorage.getItem("userBlock") || localStorage.getItem("userBlock") || "");
     setUserEmail(sessionStorage.getItem("userEmail") || localStorage.getItem("userEmail") || "");
@@ -80,6 +83,8 @@ export default function AssetListPage() {
         if (search.trim()) url.searchParams.set("q", search.trim());
         if (levelFilter) url.searchParams.set("level", levelFilter);
         if (statusFilter) url.searchParams.set("status", statusFilter);
+        if (categoryFilter) url.searchParams.set("category", categoryFilter);
+
         const res = await fetch(url.toString(), {
           headers: {
             "ngrok-skip-browser-warning": "true",
@@ -99,7 +104,12 @@ export default function AssetListPage() {
       }
     };
     load();
-  }, [backendBase, search, levelFilter, statusFilter, refreshKey, userEmail, userLevel, userDistrict, userBlock]);
+  }, [backendBase, search, levelFilter, statusFilter, categoryFilter, refreshKey, userEmail, userLevel, userDistrict, userBlock]);
+
+  // Client-side fallback filtering for category (in case backend doesn't support it)
+  const filteredAssets = assets.filter((asset) => {
+    return categoryFilter ? asset.category === categoryFilter : true;
+  });
 
   const startForward = (asset: SimpleAsset) => {
     if (userLevel === "block") return;
@@ -185,7 +195,7 @@ export default function AssetListPage() {
   };
 
   const deleteAsset = async (asset: SimpleAsset) => {
-    if (!confirm(`Delete ${asset.name}?`)) return;
+    if (!confirm(`Delete ${asset.name}? This action cannot be undone.`)) return;
     try {
       const res = await fetch(`${backendBase}/assets/admin-list/${encodeURIComponent(asset.id)}`, {
         method: "DELETE",
@@ -205,8 +215,17 @@ export default function AssetListPage() {
   const formatValue = (val: string) => (val?.startsWith("₹") ? val : `₹${val || "0"}`);
 
   const exportCsv = async () => {
-    const headers = ["Name", "Type", "Category", "Location", "Level", "Status", "Value"];
-    const rows = assets.map((a) => [a.name, a.type, a.category, a.location, a.level || "", a.status, a.value]);
+    const headers = ["Name", "Type", "Category", "Location", "Level", "Status", "Value", "Quantity"];
+    const rows = filteredAssets.map((a) => [
+      a.name,
+      a.type,
+      a.category,
+      a.location,
+      a.level || "",
+      a.status,
+      a.value,
+      a.quantity ?? 1,
+    ]);
     try {
       const res = await fetch(`${backendBase}/export/csv`, {
         method: "POST",
@@ -238,6 +257,7 @@ export default function AssetListPage() {
           </Link>
         }
       />
+
       <Card className="p-4">
         <div className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center gap-2">
@@ -262,31 +282,74 @@ export default function AssetListPage() {
               Export
             </button>
           </div>
+
+          {/* Filters Panel - Now with Category */}
           {showFilters && (
-            <div className="grid gap-2 rounded-xl border border-slate-100 bg-slate-50 p-3 md:grid-cols-2 lg:grid-cols-3">
-              <select
-                className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
-                value={levelFilter}
-                onChange={(e) => setLevelFilter(e.target.value)}
-              >
-                <option value="">All Levels</option>
-                <option value="state">State</option>
-                <option value="district">District</option>
-                <option value="block">Block</option>
-              </select>
-              <select
-                className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-              >
-                <option value="">All Status</option>
-                <option value="active">Active</option>
-                <option value="maintenance">Maintenance</option>
-              </select>
+            <div className="grid gap-3 rounded-xl border border-slate-100 bg-slate-50 p-4 md:grid-cols-2 lg:grid-cols-4">
+              <div>
+                <label className="text-xs font-medium text-slate-600 block mb-1">Level</label>
+                <select
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                  value={levelFilter}
+                  onChange={(e) => setLevelFilter(e.target.value)}
+                >
+                  <option value="">All Levels</option>
+                  <option value="state">State</option>
+                  <option value="district">District</option>
+                  <option value="block">Block</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="text-xs font-medium text-slate-600 block mb-1">Status</label>
+                <select
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value)}
+                >
+                  <option value="">All Status</option>
+                  <option value="active">Active</option>
+                  <option value="maintenance">Maintenance</option>
+                  <option value="in-storage">In Storage</option>
+                </select>
+              </div>
+
+              {/* NEW: Category Filter */}
+              <div>
+                <label className="text-xs font-medium text-slate-600 block mb-1">Category</label>
+                <select
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                  value={categoryFilter}
+                  onChange={(e) => setCategoryFilter(e.target.value)}
+                >
+                  <option value="">All Categories</option>
+                  {uniqueCategories.map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="flex items-end">
+                <button
+                  onClick={() => {
+                    setLevelFilter("");
+                    setStatusFilter("");
+                    setCategoryFilter("");
+                  }}
+                  className="w-full rounded-lg bg-slate-100 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-200"
+                >
+                  Clear All
+                </button>
+              </div>
             </div>
           )}
+
           <div className="flex items-center justify-between">
-            <p className="text-sm font-semibold text-slate-700">All Assets ({assets.length})</p>
+            <p className="text-sm font-semibold text-slate-700">
+              All Assets ({filteredAssets.length})
+            </p>
             <Link
               href="/admin/scan-asset"
               className="inline-flex items-center gap-2 rounded-lg border border-[#00133c] px-3 py-2 text-sm font-semibold text-[#00133c] hover:bg-[#00133c]/5"
@@ -296,7 +359,10 @@ export default function AssetListPage() {
             </Link>
           </div>
         </div>
+
         {actionMessage && <p className="mt-2 text-xs text-emerald-600">{actionMessage}</p>}
+        {error && <p className="mt-2 text-xs text-rose-600">{error}</p>}
+
         <div className="mt-4 overflow-x-auto">
           <table className="min-w-full text-sm">
             <thead>
@@ -315,21 +381,20 @@ export default function AssetListPage() {
             <tbody className="divide-y divide-slate-100">
               {loading && (
                 <tr>
-                  <td colSpan={7} className="px-2 py-4 text-center text-slate-500">
-                    Loading...
+                  <td colSpan={9} className="px-2 py-8 text-center text-slate-500">
+                    Loading assets...
                   </td>
                 </tr>
               )}
-              {error && !loading && (
+              {!loading && filteredAssets.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="px-2 py-4 text-center text-rose-600">
-                    {error}
+                  <td colSpan={9} className="px-2 py-8 text-center text-slate-500">
+                    No assets found matching your filters.
                   </td>
                 </tr>
               )}
               {!loading &&
-                !error &&
-                assets.map((asset) => (
+                filteredAssets.map((asset) => (
                   <tr key={asset.id} className="text-slate-800">
                     <td className="px-2 py-3 font-semibold">{asset.name}</td>
                     <td className="px-2 py-2 text-slate-600">{asset.type}</td>
@@ -343,7 +408,10 @@ export default function AssetListPage() {
                       </div>
                     </td>
                     <td className="px-2 py-2">
-                      <Badge label={asset.status.toLowerCase()} tone={asset.status === "Maintenance" ? "high" : "low"} />
+                      <Badge
+                        label={asset.status.toLowerCase()}
+                        tone={asset.status === "Maintenance" ? "high" : "low"}
+                      />
                     </td>
                     <td className="px-2 py-2 text-slate-900">{formatValue(asset.value)}</td>
                     <td className="px-2 py-2 text-slate-900">{asset.quantity ?? 1}</td>
@@ -355,7 +423,11 @@ export default function AssetListPage() {
                         <button aria-label="Edit" onClick={() => setEditAsset(asset)}>
                           <Pencil className="h-4 w-4" />
                         </button>
-                        <button aria-label="Delete" className="text-rose-600 hover:text-rose-700" onClick={() => deleteAsset(asset)}>
+                        <button
+                          aria-label="Delete"
+                          className="text-rose-600 hover:text-rose-700"
+                          onClick={() => deleteAsset(asset)}
+                        >
                           <Trash2 className="h-4 w-4" />
                         </button>
                         <Link
@@ -368,10 +440,11 @@ export default function AssetListPage() {
                           aria-label="Forward"
                           disabled={userLevel === "block"}
                           onClick={() => startForward(asset)}
-                          className={`rounded-md px-2 py-1 text-xs font-semibold ${userLevel === "block"
-                            ? "bg-slate-100 text-slate-400 cursor-not-allowed"
-                            : "bg-[#00133c]/10 text-[#00133c] hover:bg-[#00133c]/20"
-                            }`}
+                          className={`rounded-md px-2 py-1 text-xs font-semibold ${
+                            userLevel === "block"
+                              ? "bg-slate-100 text-slate-400 cursor-not-allowed"
+                              : "bg-[#00133c]/10 text-[#00133c] hover:bg-[#00133c]/20"
+                          }`}
                           title={userLevel === "block" ? "Forwarding not allowed at block level" : "Forward asset"}
                         >
                           Forward to
@@ -454,11 +527,6 @@ export default function AssetListPage() {
               <p>Status: {viewAsset.status}</p>
               <p>Quantity: {viewAsset.quantity ?? 1}</p>
               <p>Value: {formatValue(viewAsset.value)}</p>
-              <div className="mt-3 border-t border-slate-100 pt-2 text-slate-600">
-                <p><span className="font-semibold text-slate-800">Criticality:</span> {viewAsset.criticality || "N/A"}</p>
-                <p><span className="font-semibold text-slate-800">Last Maintenance:</span> {viewAsset.last_maintenance_date || "N/A"}</p>
-                <p><span className="font-semibold text-slate-800">AMC Expiry:</span> {viewAsset.amc_expiry_date || "N/A"}</p>
-              </div>
             </div>
           </div>
         </div>
