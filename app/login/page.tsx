@@ -129,6 +129,7 @@ export default function LoginPage() {
                     onChange={(e) => setEmail(e.target.value)}
                     className="w-full bg-transparent text-sm text-slate-900 placeholder:text-slate-400 outline-none"
                     placeholder="user@gmail.com"
+                    suppressHydrationWarning
                   />
                 </div>
               </div>
