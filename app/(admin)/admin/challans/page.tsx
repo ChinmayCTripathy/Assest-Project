@@ -248,7 +248,7 @@ export default function ChallanHistoryPage() {
                 value={`${selected.to.level}${selected.to.district ? " / " + selected.to.district : ""}${selected.to.block ? " / " + selected.to.block : ""}`}
               />
               <Info label="Initiated By" value={selected.initiatedBy} />
-              {selected.status && <Info label="Status" value={selected.status} />}
+              {/* {selected.status && <Info label="Status" value={selected.status} />} */}
               <Info label="Date & Time" value={formatDate(selected.createdAt)} />
               <Info label="Remark" value={selected.remark || "No remarks"} />
             </div>
