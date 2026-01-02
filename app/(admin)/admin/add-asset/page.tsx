@@ -72,11 +72,48 @@ export default function AddAssetPage() {
   };
   const backendBase = normalizeBase();
 
-  const districts = ["Khordha", "Cuttack", "Sambalpur"];
-  const blocksByDistrict: Record<string, string[]> = {
-    Khordha: ["Block A", "Block B", "Block C"],
-    Cuttack: ["Block X", "Block Y"],
-    Sambalpur: ["Block 1", "Block 2"],
+  // Metadata State
+  const [metadata, setMetadata] = useState<{ types: Record<string, string[]>; districts: Record<string, string[]> } | null>(null);
+  const [isCustomType, setIsCustomType] = useState(false);
+  const [isCustomCategory, setIsCustomCategory] = useState(false);
+
+  // Fetch Metadata
+  useState(() => {
+    if (typeof window !== "undefined") {
+      fetch(`${backendBase}/assets/metadata`)
+        .then((res) => res.json())
+        .then((data) => setMetadata(data))
+        .catch((err) => console.error("Failed to load metadata", err));
+    }
+  });
+
+  const districts = metadata ? Object.keys(metadata.districts) : [];
+  const blocksByDistrict = metadata ? metadata.districts : {};
+
+  // Handling Type Change
+  const handleTypeChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const val = e.target.value;
+    if (val === "Others") {
+      setIsCustomType(true);
+      setForm((prev) => ({ ...prev, type: "", category: "" }));
+      setIsCustomCategory(true); // If Type is Others, Category effectively becomes custom/others flow
+    } else {
+      setIsCustomType(false);
+      setIsCustomCategory(false);
+      setForm((prev) => ({ ...prev, type: val, category: "" }));
+    }
+  };
+
+  // Handling Category Change
+  const handleCategoryChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const val = e.target.value;
+    if (val === "Others") {
+      setIsCustomCategory(true);
+      setForm((prev) => ({ ...prev, category: "" }));
+    } else {
+      setIsCustomCategory(false);
+      setForm((prev) => ({ ...prev, category: val }));
+    }
   };
 
   const effectiveDistrict =
@@ -86,8 +123,8 @@ export default function AddAssetPage() {
   const derivedLevel = effectiveBlock
     ? "block"
     : effectiveDistrict
-    ? "district"
-    : "state";
+      ? "district"
+      : "state";
 
   // Enhanced scanner: parses multiple fields from QR
   const handleScan = (detectedCodes: any[]) => {
@@ -320,30 +357,92 @@ export default function AddAssetPage() {
             </div>
 
             {/* Rest of your fields... */}
+            {/* Dynamic Asset Type */}
             <div>
-              <label className="text-sm font-semibold text-slate-800">
-                Asset Type *
-              </label>
-              <input
-                required
-                className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm"
-                placeholder="Enter Asset Type"
-                value={form.type}
-                onChange={(e) => setForm({ ...form, type: e.target.value })}
-              />
+              <label className="text-sm font-semibold text-slate-800">Asset Type *</label>
+              {!isCustomType ? (
+                <select
+                  required
+                  className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm"
+                  value={form.type}
+                  onChange={handleTypeChange}
+                >
+                  <option value="">Select Type</option>
+                  {metadata &&
+                    Object.keys(metadata.types).map((t) => (
+                      <option key={t} value={t}>
+                        {t}
+                      </option>
+                    ))}
+                  <option value="Others">Others</option>
+                </select>
+              ) : (
+                <div className="flex gap-2">
+                  <input
+                    required
+                    className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm focus:ring-2 focus:ring-[#00133c]"
+                    placeholder="Enter Custom Type"
+                    value={form.type}
+                    onChange={(e) => setForm({ ...form, type: e.target.value })}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsCustomType(false);
+                      setIsCustomCategory(false);
+                      setForm({ ...form, type: "", category: "" });
+                    }}
+                    className="mt-1 px-3 text-xs text-slate-500 hover:text-slate-800 underline"
+                  >
+                    Reset
+                  </button>
+                </div>
+              )}
             </div>
 
+            {/* Dynamic Category - Dependent on Type */}
             <div>
-              <label className="text-sm font-semibold text-slate-800">
-                Category *
-              </label>
-              <input
-                required
-                className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm"
-                placeholder="Enter Category"
-                value={form.category}
-                onChange={(e) => setForm({ ...form, category: e.target.value })}
-              />
+              <label className="text-sm font-semibold text-slate-800">Category *</label>
+              {!isCustomCategory && !isCustomType ? (
+                <select
+                  required
+                  className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm"
+                  value={form.category}
+                  onChange={handleCategoryChange}
+                  disabled={!form.type}
+                >
+                  <option value="">Select Category</option>
+                  {form.type &&
+                    metadata?.types[form.type]?.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  <option value="Others">Others</option>
+                </select>
+              ) : (
+                <div className="flex gap-2">
+                  <input
+                    required
+                    className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm focus:ring-2 focus:ring-[#00133c]"
+                    placeholder="Enter Custom Category"
+                    value={form.category}
+                    onChange={(e) => setForm({ ...form, category: e.target.value })}
+                  />
+                  {!isCustomType && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsCustomCategory(false);
+                        setForm({ ...form, category: "" });
+                      }}
+                      className="mt-1 px-3 text-xs text-slate-500 hover:text-slate-800 underline"
+                    >
+                      Reset
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
 
             <div>

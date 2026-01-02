@@ -52,10 +52,10 @@ export default function ExpiryAlertsPage() {
           const key = card.label.toLowerCase().includes("critical")
             ? "critical"
             : card.label.toLowerCase().includes("high")
-            ? "high"
-            : card.label.toLowerCase().includes("medium")
-            ? "medium"
-            : "low";
+              ? "high"
+              : card.label.toLowerCase().includes("medium")
+                ? "medium"
+                : "low";
           return (
             <Card key={card.label} className={`p-4 ${toneClasses[key]}`}>
               <p className="text-sm font-semibold">{card.label}</p>
@@ -121,7 +121,7 @@ export default function ExpiryAlertsPage() {
             </thead>
             <tbody className="divide-y divide-slate-100">
               {filteredItems.map((item) => (
-                <tr key={item.name} className="text-slate-800">
+                <tr key={`${item.name}-${item.batch}`} className="text-slate-800">
                   <td className="px-4 py-3 font-semibold">{item.name}</td>
                   <td className="px-4 py-3">{item.qty}</td>
                   <td className="px-4 py-3">{item.batch}</td>

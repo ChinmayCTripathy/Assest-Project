@@ -1,0 +1,96 @@
+"use client";
+
+import { useState } from "react";
+import { Line } from "react-chartjs-2";
+import {
+    Chart as ChartJS,
+    CategoryScale,
+    LinearScale,
+    PointElement,
+    LineElement,
+    Title,
+    Tooltip,
+    Legend,
+} from "chart.js";
+import { Maximize2, X } from "lucide-react";
+
+ChartJS.register(
+    CategoryScale,
+    LinearScale,
+    PointElement,
+    LineElement,
+    Title,
+    Tooltip,
+    Legend
+);
+
+interface EnlargeableLineChartProps {
+    data: {
+        labels: string[];
+        datasets: {
+            label: string;
+            data: number[];
+            borderColor: string;
+            backgroundColor: string;
+            tension: number;
+            pointRadius: number;
+        }[];
+    };
+    title: string;
+}
+
+export default function EnlargeableLineChart({ data, title }: EnlargeableLineChartProps) {
+    const [isModalOpen, setIsModalOpen] = useState(false);
+
+    const toggleModal = (e: React.MouseEvent) => {
+        e.stopPropagation();
+        setIsModalOpen(!isModalOpen);
+    };
+
+    const options = {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+            legend: { position: "bottom" as const },
+        },
+        scales: {
+            y: { beginAtZero: true },
+        },
+    };
+
+    const content = (
+        <div className="relative h-full w-full flex flex-col">
+            <div className="flex items-center justify-between mb-2">
+                <div>
+                    {!isModalOpen && <h3 className="text-lg font-semibold text-slate-900">{title}</h3>}
+                </div>
+                <div className="flex gap-2 z-10">
+                    <button
+                        onClick={toggleModal}
+                        className="p-1.5 rounded-md hover:bg-slate-100 text-slate-500 hover:text-slate-700 transition"
+                        title={isModalOpen ? "Close" : "Enlarge"}
+                    >
+                        {isModalOpen ? <X className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+                    </button>
+                </div>
+            </div>
+
+            <div className={`relative ${isModalOpen ? "flex-1 min-h-0" : "h-[380px]"}`}>
+                <Line data={data} options={options} />
+            </div>
+        </div>
+    );
+
+    if (isModalOpen) {
+        return (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-6">
+                <div className="bg-white rounded-2xl shadow-2xl w-full max-w-5xl h-[80vh] p-6 flex flex-col">
+                    <h2 className="text-xl font-bold text-slate-900 mb-4">{title} Detail</h2>
+                    {content}
+                </div>
+            </div>
+        );
+    }
+
+    return <div className="h-full">{content}</div>;
+}

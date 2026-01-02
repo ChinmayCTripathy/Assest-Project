@@ -138,6 +138,7 @@ export default function LoginPage() {
                 <div className="mt-1 flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-3 shadow-sm">
                   <Lock className="h-5 w-5 text-slate-500 opacity-70" />
                   <input
+                    suppressHydrationWarning
                     type={showPwd ? "text" : "password"}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
