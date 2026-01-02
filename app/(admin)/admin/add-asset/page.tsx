@@ -126,61 +126,110 @@ export default function AddAssetPage() {
       ? "district"
       : "state";
 
-  // Enhanced scanner: parses multiple fields from QR
+  // Enhanced scanner: parses multiple fields from QR (JSON or text)
   const handleScan = useCallback((detectedCodes: any[]) => {
     if (detectedCodes && detectedCodes.length > 0) {
       const rawText = detectedCodes[0].rawValue.trim();
-      const lines = rawText.split("\n");
-
-      const feedback: string[] = [];
       let scannedData: Partial<typeof form> = {};
+      const feedback: string[] = [];
 
-      lines.forEach((line: string) => {
-        const trimmed = line.trim();
-        const colonIndex = trimmed.indexOf(":");
-        if (colonIndex === -1) {
-          // Fallback: if no colon, assume it's just Asset ID
-          if (!scannedData.assetId) {
-            scannedData.assetId = trimmed;
-            scannedData.quantity = "1"; // Auto-set Quantity to 1
-            feedback.push(`Asset ID: ${trimmed}`);
+      try {
+        // Try parsing as JSON first
+        const json = JSON.parse(rawText);
+
+        // Map JSON keys to Form Data
+        if (json.assetId || json.id || json.tag || json.tagNumber || json.asset_id || json.asset_tag) {
+          scannedData.assetId = json.assetId || json.id || json.tag || json.tagNumber || json.asset_id || json.asset_tag;
+          feedback.push(`Asset ID: ${scannedData.assetId}`);
+        }
+        if (json.name || json.assetName || json.itemName) {
+          scannedData.name = json.name || json.assetName || json.itemName;
+          feedback.push(`Name: ${scannedData.name}`);
+        }
+        if (json.type || json.assetType) {
+          scannedData.type = json.type || json.assetType;
+          feedback.push(`Type: ${scannedData.type}`);
+        }
+        if (json.category) {
+          scannedData.category = json.category;
+          feedback.push(`Category: ${scannedData.category}`);
+        }
+        if (json.location) {
+          scannedData.location = json.location;
+          feedback.push(`Location: ${scannedData.location}`);
+        }
+        // Quantity handling
+        const q = Number(json.quantity || json.qty);
+        if (!isNaN(q) && q > 0) {
+          scannedData.quantity = String(q);
+          feedback.push(`Qty: ${q}`);
+        } else {
+          scannedData.quantity = "1";
+        }
+
+        if (json.valuePerUnit || json.unitValue || json.value) {
+          scannedData.value = String(json.valuePerUnit || json.unitValue || json.value);
+          feedback.push(`Value: ${scannedData.value}`);
+        }
+
+        // Handle metadata-dependent fields if possible (Type/Category logic handles strings fine)
+        if (json.department || json.dept) {
+          // Optional: could map department if we had a field for it, but currently form doesn't show it explicitly 
+          // as top-level unless we treat it as location info or custom field. 
+          // For now, ignoring as user requested mapping but form lacks 'department'.
+        }
+
+      } catch (e) {
+        // Not JSON - Fallback to existing Multi-line / Barcode Logic
+        const lines = rawText.split("\n");
+
+        lines.forEach((line: string) => {
+          const trimmed = line.trim();
+          const colonIndex = trimmed.indexOf(":");
+
+          if (colonIndex === -1) {
+            // Fallback: if no colon, assume it's just Asset ID
+            if (!scannedData.assetId) {
+              scannedData.assetId = trimmed;
+              scannedData.quantity = "1"; // Auto-set Quantity as 1 for simple barcodes
+              feedback.push(`Asset ID: ${trimmed}`);
+            }
+            return;
           }
-          return;
-        }
 
-        const key = trimmed.substring(0, colonIndex).trim().toLowerCase();
-        const value = trimmed.substring(colonIndex + 1).trim();
+          const key = trimmed.substring(0, colonIndex).trim().toLowerCase();
+          const value = trimmed.substring(colonIndex + 1).trim();
 
-        if (key === "id" || key === "asset id" || key === "tag") {
-          scannedData.assetId = value;
-          scannedData.quantity = "1"; // Auto-set Quantity to 1
-          feedback.push(`Asset ID: ${value}`);
-        } else if (key.includes("name") || key.includes("description")) {
-          scannedData.name = value;
-          feedback.push(`Name: ${value}`);
-        } else if (key.includes("serial")) {
-          scannedData.serialNumber = value;
-          feedback.push(`Serial: ${value}`);
-        } else if (key.includes("location")) {
-          scannedData.location = value;
-          feedback.push(`Location: ${value}`);
-        } else if (key.includes("status")) {
-          scannedData.status = value;
-          feedback.push(`Status: ${value}`);
-        }
-      });
+          if (key === "id" || key === "asset id" || key === "tag") {
+            scannedData.assetId = value;
+            scannedData.quantity = "1";
+            feedback.push(`Asset ID: ${value}`);
+          } else if (key.includes("name") || key.includes("description")) {
+            scannedData.name = value;
+            feedback.push(`Name: ${value}`);
+          } else if (key.includes("serial")) {
+            scannedData.serialNumber = value;
+            feedback.push(`Serial: ${value}`);
+          } else if (key.includes("location")) {
+            scannedData.location = value;
+            feedback.push(`Location: ${value}`);
+          } else if (key.includes("status")) {
+            scannedData.status = value;
+            feedback.push(`Status: ${value}`);
+          }
+        });
+      }
 
       // Apply scanned data
-      setForm((prev) => ({ ...prev, ...scannedData }));
-      setScanFeedback(feedback.length > 0 ? feedback : ["Scanned successfully"]);
-
-      setShowScanner(false);
-      setScannerError(null);
-
-      // Clear feedback after 5 seconds
-      setTimeout(() => setScanFeedback([]), 5000);
+      if (Object.keys(scannedData).length > 0) {
+        setForm((prev) => ({ ...prev, ...scannedData }));
+        setScanFeedback(feedback.length > 0 ? feedback : ["Scanned successfully"]);
+        setShowScanner(false);
+        setScannerError(null);
+        setTimeout(() => setScanFeedback([]), 5000);
+      }
     }
-  }, [form]);
+  }, []); // Stable callback
 
   const handleScannerError = (err: any) => {
     const msg = err?.message || "Unknown camera error";
@@ -555,7 +604,22 @@ export default function AddAssetPage() {
                 <Scanner
                   onScan={handleScan}
                   onError={handleScannerError}
-                  constraints={{ facingMode: "environment" }}
+                  // constraints removed to use default camera
+                  formats={[
+                    "qr_code",
+                    "code_128",
+                    "code_39",
+                    "code_93",
+                    "codabar",
+                    "ean_13",
+                    "ean_8",
+                    "upc_a",
+                    "upc_e",
+                    "pdf417",
+                    "aztec",
+                    "data_matrix",
+                    "itf"
+                  ]}
                   styles={{
                     container: { width: "100%", height: "100%" },
                     video: { objectFit: "cover" },
