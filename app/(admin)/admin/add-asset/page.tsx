@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import PageHeader from "@/app/components/PageHeader";
@@ -127,7 +127,7 @@ export default function AddAssetPage() {
       : "state";
 
   // Enhanced scanner: parses multiple fields from QR
-  const handleScan = (detectedCodes: any[]) => {
+  const handleScan = useCallback((detectedCodes: any[]) => {
     if (detectedCodes && detectedCodes.length > 0) {
       const rawText = detectedCodes[0].rawValue.trim();
       const lines = rawText.split("\n");
@@ -180,7 +180,7 @@ export default function AddAssetPage() {
       // Clear feedback after 5 seconds
       setTimeout(() => setScanFeedback([]), 5000);
     }
-  };
+  }, [form]);
 
   const handleScannerError = (err: any) => {
     const msg = err?.message || "Unknown camera error";
@@ -556,15 +556,6 @@ export default function AddAssetPage() {
                   onScan={handleScan}
                   onError={handleScannerError}
                   constraints={{ facingMode: "environment" }}
-                  formats={[
-                    "qr_code",
-                    "code_128",
-                    "ean_13",
-                    "ean_8",
-                    "upc_a",
-                    "upc_e",
-                    "code_39",
-                  ]}
                   styles={{
                     container: { width: "100%", height: "100%" },
                     video: { objectFit: "cover" },
