@@ -440,11 +440,10 @@ export default function AssetListPage() {
                           aria-label="Forward"
                           disabled={userLevel === "block"}
                           onClick={() => startForward(asset)}
-                          className={`rounded-md px-2 py-1 text-xs font-semibold ${
-                            userLevel === "block"
+                          className={`rounded-md px-2 py-1 text-xs font-semibold ${userLevel === "block"
                               ? "bg-slate-100 text-slate-400 cursor-not-allowed"
                               : "bg-[#00133c]/10 text-[#00133c] hover:bg-[#00133c]/20"
-                          }`}
+                            }`}
                           title={userLevel === "block" ? "Forwarding not allowed at block level" : "Forward asset"}
                         >
                           Forward to
@@ -526,7 +525,13 @@ export default function AssetListPage() {
               {viewAsset.block && <p>Block: {viewAsset.block}</p>}
               <p>Status: {viewAsset.status}</p>
               <p>Quantity: {viewAsset.quantity ?? 1}</p>
-              <p>Value: {formatValue(viewAsset.value)}</p>
+              <p>Value per Unit: {formatValue(viewAsset.value)}</p>
+              <p>Total Value: {(() => {
+                const v = parseFloat((viewAsset.value || "").replace(/[^0-9.]/g, "") || "0");
+                const q = viewAsset.quantity ?? 1;
+                const t = v * q;
+                return t > 0 ? `₹${t}` : "₹0";
+              })()}</p>
             </div>
           </div>
         </div>
@@ -597,11 +602,24 @@ export default function AssetListPage() {
                 />
               </div>
               <div>
-                <label className="text-sm font-semibold text-slate-800">Value</label>
+                <label className="text-sm font-semibold text-slate-800">Value per Unit</label>
                 <input
                   className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
                   value={editAsset.value}
                   onChange={(e) => setEditAsset({ ...editAsset, value: e.target.value })}
+                />
+              </div>
+              <div className="md:col-span-2">
+                <label className="text-sm font-semibold text-slate-800">Total Value</label>
+                <input
+                  disabled
+                  className="mt-1 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-500"
+                  value={(() => {
+                    const v = parseFloat((editAsset.value || "").replace(/[^0-9.]/g, "") || "0");
+                    const q = editAsset.quantity ?? 1;
+                    const t = v * q;
+                    return t > 0 ? `₹${t}` : "₹0";
+                  })()}
                 />
               </div>
             </div>
