@@ -142,6 +142,7 @@ export default function AddAssetPage() {
           // Fallback: if no colon, assume it's just Asset ID
           if (!scannedData.assetId) {
             scannedData.assetId = trimmed;
+            scannedData.quantity = "1"; // Auto-set Quantity to 1
             feedback.push(`Asset ID: ${trimmed}`);
           }
           return;
@@ -152,6 +153,7 @@ export default function AddAssetPage() {
 
         if (key === "id" || key === "asset id" || key === "tag") {
           scannedData.assetId = value;
+          scannedData.quantity = "1"; // Auto-set Quantity to 1
           feedback.push(`Asset ID: ${value}`);
         } else if (key.includes("name") || key.includes("description")) {
           scannedData.name = value;
@@ -313,19 +315,6 @@ export default function AddAssetPage() {
               />
             </div>
 
-            {/* Optional: Serial Number (auto-filled) */}
-            <div>
-              <label className="text-sm font-semibold text-slate-800">
-                Serial Number (optional)
-              </label>
-              <input
-                className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm"
-                placeholder="Enter Serial Number"
-                value={form.serialNumber}
-                onChange={(e) => setForm({ ...form, serialNumber: e.target.value })}
-              />
-            </div>
-
             {/* Location - auto-filled from scan */}
             <div>
               <label className="text-sm font-semibold text-slate-800">
@@ -340,23 +329,6 @@ export default function AddAssetPage() {
               />
             </div>
 
-            {/* Status - auto-filled from scan */}
-            <div>
-              <label className="text-sm font-semibold text-slate-800">Status</label>
-              <select
-                className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm"
-                value={form.status}
-                onChange={(e) => setForm({ ...form, status: e.target.value })}
-              >
-                <option>Active</option>
-                <option>New</option>
-                <option>In Use</option>
-                <option>Under Maintenance</option>
-                <option>In Storage</option>
-              </select>
-            </div>
-
-            {/* Rest of your fields... */}
             {/* Dynamic Asset Type */}
             <div>
               <label className="text-sm font-semibold text-slate-800">Asset Type *</label>
@@ -446,7 +418,7 @@ export default function AddAssetPage() {
             </div>
 
             <div>
-              <label className="text-sm font-semibold text-slate-800">Value *</label>
+              <label className="text-sm font-semibold text-slate-800">Value per Unit *</label>
               <input
                 required
                 className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm"
@@ -467,6 +439,20 @@ export default function AddAssetPage() {
                 placeholder="Enter Quantity"
                 value={form.quantity}
                 onChange={(e) => setForm({ ...form, quantity: e.target.value })}
+              />
+            </div>
+
+            <div>
+              <label className="text-sm font-semibold text-slate-800">Total Value</label>
+              <input
+                disabled
+                className="mt-1 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-500"
+                value={(() => {
+                  const val = parseFloat(form.value.replace(/[^0-9.]/g, "") || "0");
+                  const qty = parseFloat(form.quantity || "0");
+                  const total = val * qty;
+                  return total > 0 ? `₹${total}` : "₹0";
+                })()}
               />
             </div>
 
