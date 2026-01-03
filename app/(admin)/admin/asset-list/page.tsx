@@ -48,6 +48,7 @@ export default function AssetListPage() {
   const [actionMessage, setActionMessage] = useState<string | null>(null);
   const [viewAsset, setViewAsset] = useState<SimpleAsset | null>(null);
   const [editAsset, setEditAsset] = useState<SimpleAsset | null>(null);
+  const [metadata, setMetadata] = useState<{ districts: Record<string, string[]> } | null>(null);
 
   const normalizeBase = () => {
     const raw = process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:4000/api";
@@ -56,12 +57,17 @@ export default function AssetListPage() {
 
   const backendBase = normalizeBase();
 
-  const districts = ["Khordha", "Cuttack", "Sambalpur"];
-  const blocksByDistrict: Record<string, string[]> = {
-    Khordha: ["Block A", "Block B", "Block C"],
-    Cuttack: ["Block X", "Block Y"],
-    Sambalpur: ["Block 1", "Block 2"],
-  };
+  useEffect(() => {
+    if (typeof window !== "undefined" && backendBase) {
+      fetch(`${backendBase}/assets/metadata`)
+        .then((res) => res.json())
+        .then((data) => setMetadata(data))
+        .catch((err) => console.error("Failed to load metadata", err));
+    }
+  }, [backendBase]);
+
+  const districts = metadata ? Object.keys(metadata.districts) : [];
+  const blocksByDistrict = metadata ? metadata.districts : {};
 
   // Dynamically get unique types and categories from loaded assets
   const uniqueTypes = Array.from(new Set(assets.map((a) => a.type))).sort();
@@ -615,18 +621,18 @@ export default function AssetListPage() {
                 />
               </div>
               <div>
-  <label className="text-xs font-medium text-slate-600 block mb-1">Status</label>
-  <select
-    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
-    value={statusFilter}
-    onChange={(e) => setStatusFilter(e.target.value)}
-  >
-    <option value="">All Status</option>
-    <option value="Active">Active</option>
-    <option value="Maintenance">Maintenance</option>
-    <option value="In Storage">In Storage</option>
-  </select>
-</div>
+                <label className="text-xs font-medium text-slate-600 block mb-1">Status</label>
+                <select
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value)}
+                >
+                  <option value="">All Status</option>
+                  <option value="Active">Active</option>
+                  <option value="Maintenance">Maintenance</option>
+                  <option value="In Storage">In Storage</option>
+                </select>
+              </div>
               <div>
                 <label className="text-sm font-semibold text-slate-800">Quantity</label>
                 <input
