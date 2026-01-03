@@ -38,8 +38,8 @@ export default function AssetListPage() {
   // Filters
   const [levelFilter, setLevelFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
-  const [typeFilter, setTypeFilter] = useState(""); // NEW: Type filter
-  const [categoryFilter, setCategoryFilter] = useState(""); // NEW: Category filter
+  const [typeFilter, setTypeFilter] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("");
 
   // Forwarding & Modals
   const [forwardingId, setForwardingId] = useState<string | null>(null);
@@ -63,10 +63,13 @@ export default function AssetListPage() {
     Sambalpur: ["Block 1", "Block 2"],
   };
 
-  // Dynamically get unique categories from loaded assets
-  const uniqueCategories = Array.from(new Set(assets.map((a) => a.category))).sort();
-  // Dynamically get unique types from loaded assets
+  // Dynamically get unique types and categories from loaded assets
   const uniqueTypes = Array.from(new Set(assets.map((a) => a.type))).sort();
+
+  // Categories filtered by selected Type
+  const categoriesForSelectedType = typeFilter
+    ? Array.from(new Set(assets.filter((a) => a.type === typeFilter).map((a) => a.category))).sort()
+    : [];
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -110,11 +113,13 @@ export default function AssetListPage() {
     load();
   }, [backendBase, search, levelFilter, statusFilter, typeFilter, categoryFilter, refreshKey, userEmail, userLevel, userDistrict, userBlock]);
 
-  // Client-side fallback filtering for category (in case backend doesn't support it)
+  // Client-side filtering with exact status match
   const filteredAssets = assets.filter((asset) => {
     const matchesCategory = categoryFilter ? asset.category === categoryFilter : true;
     const matchesType = typeFilter ? asset.type === typeFilter : true;
-    return matchesCategory && matchesType;
+    const matchesStatus = statusFilter ? asset.status === statusFilter : true;
+
+    return matchesCategory && matchesType && matchesStatus;
   });
 
   const startForward = (asset: SimpleAsset) => {
@@ -200,7 +205,7 @@ export default function AssetListPage() {
     }
   };
 
-   const deleteAsset = async (asset: SimpleAsset) => {
+  const deleteAsset = async (asset: SimpleAsset) => {
     if (!confirm(`Delete ${asset.name}? This action cannot be undone.`)) return;
     try {
       const res = await fetch(`${backendBase}/assets/admin-list/${encodeURIComponent(asset.id)}`, {
@@ -289,87 +294,92 @@ export default function AssetListPage() {
             </button>
           </div>
 
-          {/* Filters Panel - Now with Category */}
-{/* Filters Panel - Type on left, Category on right */}
-{showFilters && (
-  <div className="grid gap-3 rounded-xl border border-slate-100 bg-slate-50 p-4 md:grid-cols-2 lg:grid-cols-4">
-    <div>
-      <label className="text-xs font-medium text-slate-600 block mb-1">Level</label>
-      <select
-        className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
-        value={levelFilter}
-        onChange={(e) => setLevelFilter(e.target.value)}
-      >
-        <option value="">All Levels</option>
-        <option value="state">State</option>
-        <option value="district">District</option>
-        <option value="block">Block</option>
-      </select>
-    </div>
+          {/* Updated Filters Panel */}
+          {showFilters && (
+            <div className="grid gap-3 rounded-xl border border-slate-100 bg-slate-50 p-4 md:grid-cols-2 lg:grid-cols-4">
+              <div>
+                <label className="text-xs font-medium text-slate-600 block mb-1">Level</label>
+                <select
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                  value={levelFilter}
+                  onChange={(e) => setLevelFilter(e.target.value)}
+                >
+                  <option value="">All Levels</option>
+                  <option value="state">State</option>
+                  <option value="district">District</option>
+                  <option value="block">Block</option>
+                </select>
+              </div>
 
-    <div>
-      <label className="text-xs font-medium text-slate-600 block mb-1">Status</label>
-      <select
-        className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
-        value={statusFilter}
-        onChange={(e) => setStatusFilter(e.target.value)}
-      >
-        <option value="">All Status</option>
-        <option value="active">Active</option>
-        <option value="maintenance">Maintenance</option>
-        <option value="in-storage">In Storage</option>
-      </select>
-    </div>
+              <div>
+                <label className="text-xs font-medium text-slate-600 block mb-1">Status</label>
+                <select
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value)}
+                >
+                  <option value="">All Status</option>
+                  <option value="Active">Active</option>
+                  <option value="Maintenance">Maintenance</option>
+                  <option value="In Storage">In Storage</option>
+                </select>
+              </div>
 
-    {/* TYPE on LEFT */}
-    <div>
-      <label className="text-xs font-medium text-slate-600 block mb-1">Type</label>
-      <select
-        className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
-        value={typeFilter}
-        onChange={(e) => setTypeFilter(e.target.value)}
-      >
-        <option value="">All Types</option>
-        {uniqueTypes.map((t) => (
-          <option key={t} value={t}>
-            {t}
-          </option>
-        ))}
-      </select>
-    </div>
+              {/* Type Filter */}
+              <div>
+                <label className="text-xs font-medium text-slate-600 block mb-1">Type</label>
+                <select
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                  value={typeFilter}
+                  onChange={(e) => {
+                    setTypeFilter(e.target.value);
+                    setCategoryFilter(""); // Reset category when type changes
+                  }}
+                >
+                  <option value="">All Types</option>
+                  {uniqueTypes.map((t) => (
+                    <option key={t} value={t}>
+                      {t}
+                    </option>
+                  ))}
+                </select>
+              </div>
 
-    {/* CATEGORY on RIGHT */}
-    <div>
-      <label className="text-xs font-medium text-slate-600 block mb-1">Category</label>
-      <select
-        className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
-        value={categoryFilter}
-        onChange={(e) => setCategoryFilter(e.target.value)}
-      >
-        <option value="">All Categories</option>
-        {uniqueCategories.map((cat) => (
-          <option key={cat} value={cat}>
-            {cat}
-          </option>
-        ))}
-      </select>
-    </div>
+              {/* Category Filter - Dependent on Type */}
+              <div>
+                <label className="text-xs font-medium text-slate-600 block mb-1">Category</label>
+                <select
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                  value={categoryFilter}
+                  onChange={(e) => setCategoryFilter(e.target.value)}
+                  disabled={!typeFilter}
+                >
+                  <option value="">
+                    {typeFilter ? "All Categories" : "Select Type first"}
+                  </option>
+                  {categoriesForSelectedType.map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat}
+                    </option>
+                  ))}
+                </select>
+              </div>
 
-    <div className="flex items-end">
-      <button
-        onClick={() => {
-          setLevelFilter("");
-          setStatusFilter("");
-          setTypeFilter("");
-          setCategoryFilter("");
-        }}
-        className="w-full rounded-lg bg-slate-100 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-200"
-      >
-        Clear All
-      </button>
-    </div>
-  </div>
-)}
+              <div className="flex items-end">
+                <button
+                  onClick={() => {
+                    setLevelFilter("");
+                    setStatusFilter("");
+                    setTypeFilter("");
+                    setCategoryFilter("");
+                  }}
+                  className="w-full rounded-lg bg-slate-100 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-200"
+                >
+                  Clear All
+                </button>
+              </div>
+            </div>
+          )}
 
           <div className="flex items-center justify-between">
             <p className="text-sm font-semibold text-slate-700">
@@ -605,17 +615,18 @@ export default function AssetListPage() {
                 />
               </div>
               <div>
-                <label className="text-sm font-semibold text-slate-800">Status</label>
-                <select
-                  className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
-                  value={editAsset.status}
-                  onChange={(e) => setEditAsset({ ...editAsset, status: e.target.value })}
-                >
-                  <option>Active</option>
-                  <option>Maintenance</option>
-                  <option>In Storage</option>
-                </select>
-              </div>
+  <label className="text-xs font-medium text-slate-600 block mb-1">Status</label>
+  <select
+    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+    value={statusFilter}
+    onChange={(e) => setStatusFilter(e.target.value)}
+  >
+    <option value="">All Status</option>
+    <option value="Active">Active</option>
+    <option value="Maintenance">Maintenance</option>
+    <option value="In Storage">In Storage</option>
+  </select>
+</div>
               <div>
                 <label className="text-sm font-semibold text-slate-800">Quantity</label>
                 <input
