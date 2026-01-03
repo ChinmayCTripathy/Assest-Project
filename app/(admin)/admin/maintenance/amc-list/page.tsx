@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Card } from "@/app/components/Card";
 import { Badge } from "@/app/components/Badge";
 import PageHeader from "@/app/components/PageHeader";
@@ -17,8 +17,6 @@ type ScheduleEntry = {
   createdBy?: string;
 };
 
-// ... (imports)
-
 export default function AmcListPage() {
   const [schedule, setSchedule] = useState<ScheduleEntry[]>([]);
   const [loading, setLoading] = useState(true);
@@ -28,6 +26,7 @@ export default function AmcListPage() {
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
   const [amcList, setAmcList] = useState<any[]>([]);
+  const [searchQuery, setSearchQuery] = useState(""); // ← Added search state
   const [detailAsset, setDetailAsset] = useState<any | null>(null);
   const [renewing, setRenewing] = useState(false);
   const [renewEnd, setRenewEnd] = useState("");
@@ -61,17 +60,14 @@ export default function AmcListPage() {
         const data = await res.json();
         setSchedule(data || []);
 
-        // Fetch all assets for dropdown
         const assetRes = await fetch(`${base}/assets?pageSize=1000`, {
           headers: { "ngrok-skip-browser-warning": "true" },
         });
         if (assetRes.ok) {
           const assetData = await assetRes.json();
-          // Assuming structure { data: [...] } or just [...]
           const assets = Array.isArray(assetData) ? assetData : assetData.data || [];
           setAllAssets(assets);
         }
-
       } catch (err: any) {
         setError(err.message || "Failed to load schedule");
       } finally {
@@ -81,12 +77,43 @@ export default function AmcListPage() {
     load();
   }, [base]);
 
-  // ... (filtering logic)
+  // Search + Filter Logic
+  const filteredAmc = useMemo(() => {
+    return amcList.filter((amc) => {
+      // Search by Asset Name, Asset ID, or Vendor
+      const matchesSearch = !searchQuery.trim()
+        ? true
+        : (amc.asset || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
+          (amc.assetId || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
+          (amc.vendor || "").toLowerCase().includes(searchQuery.toLowerCase());
+
+      // Status filter
+      const statusMatch = statusFilter
+        ? statusFilter === "active"
+          ? amc.status.includes("active")
+          : statusFilter === "expiring"
+          ? amc.status.includes("expiring")
+          : amc.status.includes("expired")
+        : true;
+
+      // Date range filter
+      const startOk = fromDate ? new Date(amc.start).getTime() >= new Date(fromDate).getTime() : true;
+      const endOk = toDate ? new Date(amc.end).getTime() <= new Date(toDate).getTime() : true;
+
+      return matchesSearch && statusMatch && startOk && endOk;
+    });
+  }, [amcList, searchQuery, statusFilter, fromDate, toDate]);
+
+  const summary = [
+    { label: "Total AMCs", value: filteredAmc.length },
+    { label: "Active Contracts", value: filteredAmc.filter((a) => a.status.includes("active")).length },
+    { label: "Expiring Soon", value: filteredAmc.filter((a) => a.status.includes("expiring")).length, helper: "<30 days" },
+    { label: "Expired", value: filteredAmc.filter((a) => a.status.includes("expired")).length },
+  ];
 
   const handleAssetNameChange = (val: string) => {
     setNewAmc(prev => ({ ...prev, asset: val }));
 
-    // Filter suggestions
     if (val.trim()) {
       const matches = allAssets.filter(a => a.name && a.name.toLowerCase().includes(val.toLowerCase()));
       setFilteredAssets(matches);
@@ -95,14 +122,7 @@ export default function AmcListPage() {
       setShowSuggestions(false);
     }
 
-    // Unlock ID if name changes manually (unless it's an exact match?)
-    // Actually, user requirement says: "updated with respective asset ID ... when asset name change again"
-    // If typing freely, ID isn't locked to a specific asset unless selected.
     setIsIdLocked(false);
-
-    // Attempt reverse match? No, reverse match is ID -> Name.
-    // Forward match: If name matches exactly one asset, could auto-fill ID?
-    // Let's rely on selection for locking.
   };
 
   const handleAssetSelect = (asset: any) => {
@@ -112,46 +132,16 @@ export default function AmcListPage() {
   };
 
   const handleAssetIdChange = (val: string) => {
-    // If locked, prevent change? Or auto-unlock?
-    // User says: "Asset ID form field gets auto filled and locked ... becomes updated ... when asset name changed"
-    // User also says: "when asset name ... is empty and an assetId is typed... asset name is auto filled"
-
-    // If manually typing ID (which implies Name is likely empty or user is overriding)
     setNewAmc(prev => ({ ...prev, assetId: val }));
 
     if (!newAmc.asset.trim()) {
       const match = allAssets.find(a => a.id === val);
       if (match) {
         setNewAmc(prev => ({ ...prev, asset: match.name, assetId: val }));
-        // Should we lock here? Maybe.
       }
     }
   };
 
-
-  // ... (render)
-
-
-
-  const filteredAmc = amcList.filter((amc) => {
-    const statusMatch = statusFilter
-      ? statusFilter === "active"
-        ? amc.status.includes("active")
-        : statusFilter === "expiring"
-          ? amc.status.includes("expiring")
-          : amc.status.includes("expired")
-      : true;
-    const startOk = fromDate ? new Date(amc.start).getTime() >= new Date(fromDate).getTime() : true;
-    const endOk = toDate ? new Date(amc.end).getTime() <= new Date(toDate).getTime() : true;
-    return statusMatch && startOk && endOk;
-  });
-
-  const summary = [
-    { label: "Total AMCs", value: filteredAmc.length },
-    { label: "Active Contracts", value: filteredAmc.filter((a) => a.status.includes("active")).length },
-    { label: "Expiring Soon", value: filteredAmc.filter((a) => a.status.includes("expiring")).length, helper: "<30 days" },
-    { label: "Expired", value: filteredAmc.filter((a) => a.status.includes("expired")).length },
-  ];
   return (
     <div className="space-y-4">
       <PageHeader title="AMC List" subtitle="Annual Maintenance Contracts overview" backHref="/admin/dashboard" />
@@ -166,23 +156,33 @@ export default function AmcListPage() {
       </div>
       <Card className="p-4">
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-          <h3 className="text-lg font-semibold text-slate-900">AMC Contracts ({amcList.length})</h3>
-          <div className="flex gap-2">
-            <button
-              onClick={() => setShowFilters((v) => !v)}
-              className="self-start rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
-            >
-              Filters
-            </button>
-            <button
-              onClick={() => {
-                setAddAmcError(null);
-                setShowAddAmc(true);
-              }}
-              className="self-start rounded-lg bg-[#00133c] px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-[#102a63]"
-            >
-              + Add New AMC
-            </button>
+          <h3 className="text-lg font-semibold text-slate-900">AMC Contracts ({filteredAmc.length})</h3>
+          <div className="flex flex-col gap-3 md:flex-row md:items-center">
+            {/* ← NEW SEARCH BOX */}
+            <input
+              type="text"
+              placeholder="Search by Asset Name, ID or Vendor..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full md:w-80 rounded-lg border border-slate-200 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#00133c]"
+            />
+            <div className="flex gap-2">
+              <button
+                onClick={() => setShowFilters((v) => !v)}
+                className="self-start rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                Filters
+              </button>
+              <button
+                onClick={() => {
+                  setAddAmcError(null);
+                  setShowAddAmc(true);
+                }}
+                className="self-start rounded-lg bg-[#00133c] px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-[#102a63]"
+              >
+                + Add New AMC
+              </button>
+            </div>
           </div>
         </div>
         {showFilters && (

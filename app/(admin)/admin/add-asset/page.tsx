@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import PageHeader from "@/app/components/PageHeader";
 import { Card } from "@/app/components/Card";
-import { Camera, CameraOff, AlertCircle } from "lucide-react";
+import { Camera, CameraOff, AlertCircle, QrCode, Download } from "lucide-react";
+import QRCode from "qrcode";
 
 const Scanner = dynamic(
   () => import("@yudiel/react-qr-scanner").then((mod) => mod.Scanner),
@@ -21,6 +22,7 @@ const Scanner = dynamic(
 
 export default function AddAssetPage() {
   const router = useRouter();
+  const qrCanvasRef = useRef<HTMLCanvasElement>(null);
 
   const [form, setForm] = useState({
     assetId: "",
@@ -31,40 +33,29 @@ export default function AddAssetPage() {
     status: "Active",
     value: "",
     quantity: "",
-    serialNumber: "", // New field (optional)
+    serialNumber: "",
   });
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [scanFeedback, setScanFeedback] = useState<string[]>([]); // Shows what was scanned
+  const [scanFeedback, setScanFeedback] = useState<string[]>([]);
+  const [showScanner, setShowScanner] = useState(false);
+  const [scannerError, setScannerError] = useState<string | null>(null);
+  const [showQRModal, setShowQRModal] = useState(false);
 
   const [userMeta] = useState(() => {
     if (typeof window === "undefined")
       return { level: "state", district: "", block: "", email: "" };
     return {
-      level:
-        (sessionStorage.getItem("userLevel") ||
-          localStorage.getItem("userLevel")) ||
-        "state",
-      district:
-        sessionStorage.getItem("userDistrict") ||
-        localStorage.getItem("userDistrict") ||
-        "",
-      block:
-        sessionStorage.getItem("userBlock") ||
-        localStorage.getItem("userBlock") ||
-        "",
-      email:
-        sessionStorage.getItem("userEmail") ||
-        localStorage.getItem("userEmail") ||
-        "",
+      level: (sessionStorage.getItem("userLevel") || localStorage.getItem("userLevel")) || "state",
+      district: sessionStorage.getItem("userDistrict") || localStorage.getItem("userDistrict") || "",
+      block: sessionStorage.getItem("userBlock") || localStorage.getItem("userBlock") || "",
+      email: sessionStorage.getItem("userEmail") || localStorage.getItem("userEmail") || "",
     };
   });
 
   const [assignDistrict, setAssignDistrict] = useState("");
   const [assignBlock, setAssignBlock] = useState("");
-  const [showScanner, setShowScanner] = useState(false);
-  const [scannerError, setScannerError] = useState<string | null>(null);
 
   const normalizeBase = () => {
     const raw = process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:4000/api";
@@ -72,31 +63,32 @@ export default function AddAssetPage() {
   };
   const backendBase = normalizeBase();
 
-  // Metadata State
   const [metadata, setMetadata] = useState<{ types: Record<string, string[]>; districts: Record<string, string[]> } | null>(null);
   const [isCustomType, setIsCustomType] = useState(false);
   const [isCustomCategory, setIsCustomCategory] = useState(false);
 
-  // Fetch Metadata
-  useState(() => {
+  useEffect(() => {
     if (typeof window !== "undefined") {
       fetch(`${backendBase}/assets/metadata`)
         .then((res) => res.json())
         .then((data) => setMetadata(data))
         .catch((err) => console.error("Failed to load metadata", err));
     }
-  });
+  }, [backendBase]);
 
   const districts = metadata ? Object.keys(metadata.districts) : [];
   const blocksByDistrict = metadata ? metadata.districts : {};
 
-  // Handling Type Change
+  const effectiveDistrict = userMeta.level === "state" ? assignDistrict : userMeta.district;
+  const effectiveBlock = userMeta.level === "block" ? userMeta.block : assignBlock;
+  const derivedLevel = effectiveBlock ? "block" : effectiveDistrict ? "district" : "state";
+
   const handleTypeChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const val = e.target.value;
     if (val === "Others") {
       setIsCustomType(true);
       setForm((prev) => ({ ...prev, type: "", category: "" }));
-      setIsCustomCategory(true); // If Type is Others, Category effectively becomes custom/others flow
+      setIsCustomCategory(true);
     } else {
       setIsCustomType(false);
       setIsCustomCategory(false);
@@ -104,7 +96,6 @@ export default function AddAssetPage() {
     }
   };
 
-  // Handling Category Change
   const handleCategoryChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const val = e.target.value;
     if (val === "Others") {
@@ -116,80 +107,114 @@ export default function AddAssetPage() {
     }
   };
 
-  const effectiveDistrict =
-    userMeta.level === "state" ? assignDistrict : userMeta.district;
-  const effectiveBlock =
-    userMeta.level === "block" ? userMeta.block : assignBlock;
-  const derivedLevel = effectiveBlock
-    ? "block"
-    : effectiveDistrict
-      ? "district"
-      : "state";
-
-  // Enhanced scanner: parses multiple fields from QR
-  const handleScan = (detectedCodes: any[]) => {
+  const handleScan = useCallback((detectedCodes: any[]) => {
     if (detectedCodes && detectedCodes.length > 0) {
       const rawText = detectedCodes[0].rawValue.trim();
-      const lines = rawText.split("\n");
-
-      const feedback: string[] = [];
       let scannedData: Partial<typeof form> = {};
+      const feedback: string[] = [];
 
-      lines.forEach((line: string) => {
-        const trimmed = line.trim();
-        const colonIndex = trimmed.indexOf(":");
-        if (colonIndex === -1) {
-          // Fallback: if no colon, assume it's just Asset ID
-          if (!scannedData.assetId) {
-            scannedData.assetId = trimmed;
-            feedback.push(`Asset ID: ${trimmed}`);
+      try {
+        const json = JSON.parse(rawText);
+        if (json.assetId || json.id || json.tag) scannedData.assetId = json.assetId || json.id || json.tag;
+        if (json.name) scannedData.name = json.name;
+        if (json.type) scannedData.type = json.type;
+        if (json.category) scannedData.category = json.category;
+        if (json.location) scannedData.location = json.location;
+        if (json.status) scannedData.status = json.status;
+        if (json.serialNumber || json.serial) scannedData.serialNumber = json.serialNumber || json.serial;
+        const q = Number(json.quantity || json.qty);
+        if (!isNaN(q) && q > 0) scannedData.quantity = String(q);
+      } catch (e) {
+        const lines = rawText.split("\n");
+        lines.forEach((line: string) => {
+          const trimmed = line.trim();
+          const colonIndex = trimmed.indexOf(":");
+          if (colonIndex === -1) {
+            if (!scannedData.assetId) scannedData.assetId = trimmed;
+            return;
           }
-          return;
-        }
+          const key = trimmed.substring(0, colonIndex).trim().toLowerCase();
+          const value = trimmed.substring(colonIndex + 1).trim();
+          if (key === "id" || key === "asset id" || key === "tag") scannedData.assetId = value;
+          else if (key.includes("name")) scannedData.name = value;
+          else if (key.includes("type")) scannedData.type = value;
+          else if (key.includes("category")) scannedData.category = value;
+          else if (key.includes("serial")) scannedData.serialNumber = value;
+          else if (key.includes("location")) scannedData.location = value;
+          else if (key.includes("status")) scannedData.status = value;
+          else if (key.includes("quantity") || key.includes("qty")) {
+            const num = parseInt(value);
+            if (!isNaN(num)) scannedData.quantity = String(num);
+          }
+        });
+      }
 
-        const key = trimmed.substring(0, colonIndex).trim().toLowerCase();
-        const value = trimmed.substring(colonIndex + 1).trim();
-
-        if (key === "id" || key === "asset id" || key === "tag") {
-          scannedData.assetId = value;
-          feedback.push(`Asset ID: ${value}`);
-        } else if (key.includes("name") || key.includes("description")) {
-          scannedData.name = value;
-          feedback.push(`Name: ${value}`);
-        } else if (key.includes("serial")) {
-          scannedData.serialNumber = value;
-          feedback.push(`Serial: ${value}`);
-        } else if (key.includes("location")) {
-          scannedData.location = value;
-          feedback.push(`Location: ${value}`);
-        } else if (key.includes("status")) {
-          scannedData.status = value;
-          feedback.push(`Status: ${value}`);
-        }
-      });
-
-      // Apply scanned data
-      setForm((prev) => ({ ...prev, ...scannedData }));
-      setScanFeedback(feedback.length > 0 ? feedback : ["Scanned successfully"]);
+      if (Object.keys(scannedData).length > 0) {
+        setForm((prev) => ({ ...prev, ...scannedData }));
+        setScanFeedback(["Scan successful!"]);
+        setTimeout(() => setScanFeedback([]), 5000);
+      }
 
       setShowScanner(false);
       setScannerError(null);
-
-      // Clear feedback after 5 seconds
-      setTimeout(() => setScanFeedback([]), 5000);
     }
-  };
+  }, []);
 
   const handleScannerError = (err: any) => {
     const msg = err?.message || "Unknown camera error";
-    if (msg.includes("Permission denied") || msg.includes("denied")) {
-      setScannerError(
-        "Camera access denied. Please allow camera permission in your browser settings and refresh."
-      );
-    } else if (msg.includes("not found")) {
-      setScannerError("No camera detected on this device.");
-    } else {
-      setScannerError(msg);
+    setScannerError(
+      msg.includes("Permission denied") || msg.includes("denied")
+        ? "Camera access denied. Please allow permission and refresh."
+        : msg.includes("not found")
+        ? "No camera detected."
+        : msg
+    );
+  };
+
+  // Generate QR Code
+  const generateQRCode = async () => {
+    if (!form.assetId && !form.name) {
+      alert("Please enter at least Asset ID or Name to generate QR code.");
+      return;
+    }
+
+    const qrData = [
+      form.assetId ? `ID: ${form.assetId}` : "",
+      form.name ? `Name: ${form.name}` : "",
+      form.type ? `Type: ${form.type}` : "",
+      form.category ? `Category: ${form.category}` : "",
+      form.serialNumber ? `Serial: ${form.serialNumber}` : "",
+      form.location ? `Location: ${form.location}` : "",
+      form.status ? `Status: ${form.status}` : "",
+      form.quantity ? `Quantity: ${form.quantity}` : "",
+    ]
+      .filter(Boolean)
+      .join("\n");
+
+    try {
+      const canvas = qrCanvasRef.current;
+      if (canvas) {
+        await QRCode.toCanvas(canvas, qrData, {
+          width: 400,
+          margin: 4,
+          errorCorrectionLevel: "H",
+          color: { dark: "#000000", light: "#ffffff" },
+        });
+        setShowQRModal(true);
+      }
+    } catch (err) {
+      console.error(err);
+      alert("Failed to generate QR code.");
+    }
+  };
+
+  const downloadQR = () => {
+    const canvas = qrCanvasRef.current;
+    if (canvas) {
+      const link = document.createElement("a");
+      link.download = `QR_${form.assetId || form.name || "asset"}.png`;
+      link.href = canvas.toDataURL("image/png");
+      link.click();
     }
   };
 
@@ -251,20 +276,12 @@ export default function AddAssetPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader
-        title="Add New Asset"
-        subtitle="Register a new asset in the system"
-        backHref="/admin/asset-list"
-      />
+      <PageHeader title="Add New Asset" subtitle="Register a new asset in the system" backHref="/admin/asset-list" />
 
-      {/* Scan Success Feedback Toast */}
       {scanFeedback.length > 0 && (
-        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 animate-pulse">
-          <div className="bg-green-600 text-white px-6 py-4 rounded-lg shadow-xl flex flex-col items-center gap-2">
+        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50">
+          <div className="bg-green-600 text-white px-6 py-4 rounded-lg shadow-xl flex flex-col items-center gap-2 animate-pulse">
             <span className="font-semibold">Scan Successful!</span>
-            {scanFeedback.map((item, i) => (
-              <span key={i} className="text-sm">{item}</span>
-            ))}
           </div>
         </div>
       )}
@@ -272,7 +289,6 @@ export default function AddAssetPage() {
       <Card className="p-4 md:p-6">
         <form onSubmit={submit} className="space-y-6">
           <div className="grid gap-4 md:grid-cols-2">
-            {/* Asset ID + Scan Button */}
             <div className="md:col-span-2 flex flex-wrap items-end gap-3">
               <div className="flex-1 min-w-[240px]">
                 <label className="text-sm font-semibold text-slate-800">
@@ -285,21 +301,32 @@ export default function AddAssetPage() {
                   onChange={(e) => setForm({ ...form, assetId: e.target.value })}
                 />
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setShowScanner(true);
-                  setScannerError(null);
-                  setScanFeedback([]);
-                }}
-                className="rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-[#00133c] hover:bg-slate-50 flex items-center gap-2 transition"
-              >
-                <Camera className="h-4 w-4" />
-                Scan QR / Barcode
-              </button>
+              <div className="flex gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowScanner(true);
+                    setScannerError(null);
+                    setScanFeedback([]);
+                  }}
+                  className="rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-[#00133c] hover:bg-slate-50 flex items-center gap-2 transition"
+                >
+                  <Camera className="h-4 w-4" />
+                  Scan QR / Barcode
+                </button>
+
+                <button
+                  type="button"
+                  onClick={generateQRCode}
+                  disabled={!form.assetId && !form.name}
+                  className="rounded-lg bg-[#00133c] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#102a63] disabled:opacity-50 flex items-center gap-2 transition"
+                >
+                  <QrCode className="h-4 w-4" />
+                  Generate QR
+                </button>
+              </div>
             </div>
 
-            {/* Asset Name - auto-filled from scan */}
             <div>
               <label className="text-sm font-semibold text-slate-800">
                 Name / Description *
@@ -313,20 +340,6 @@ export default function AddAssetPage() {
               />
             </div>
 
-            {/* Optional: Serial Number (auto-filled) */}
-            <div>
-              <label className="text-sm font-semibold text-slate-800">
-                Serial Number (optional)
-              </label>
-              <input
-                className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm"
-                placeholder="Enter Serial Number"
-                value={form.serialNumber}
-                onChange={(e) => setForm({ ...form, serialNumber: e.target.value })}
-              />
-            </div>
-
-            {/* Location - auto-filled from scan */}
             <div>
               <label className="text-sm font-semibold text-slate-800">
                 Location *
@@ -340,24 +353,6 @@ export default function AddAssetPage() {
               />
             </div>
 
-            {/* Status - auto-filled from scan */}
-            <div>
-              <label className="text-sm font-semibold text-slate-800">Status</label>
-              <select
-                className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm"
-                value={form.status}
-                onChange={(e) => setForm({ ...form, status: e.target.value })}
-              >
-                <option>Active</option>
-                <option>New</option>
-                <option>In Use</option>
-                <option>Under Maintenance</option>
-                <option>In Storage</option>
-              </select>
-            </div>
-
-            {/* Rest of your fields... */}
-            {/* Dynamic Asset Type */}
             <div>
               <label className="text-sm font-semibold text-slate-800">Asset Type *</label>
               {!isCustomType ? (
@@ -400,7 +395,6 @@ export default function AddAssetPage() {
               )}
             </div>
 
-            {/* Dynamic Category - Dependent on Type */}
             <div>
               <label className="text-sm font-semibold text-slate-800">Category *</label>
               {!isCustomCategory && !isCustomType ? (
@@ -446,7 +440,7 @@ export default function AddAssetPage() {
             </div>
 
             <div>
-              <label className="text-sm font-semibold text-slate-800">Value *</label>
+              <label className="text-sm font-semibold text-slate-800">Value per Unit *</label>
               <input
                 required
                 className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm"
@@ -470,7 +464,6 @@ export default function AddAssetPage() {
               />
             </div>
 
-            {/* Assignment Section - unchanged */}
             <div className="md:col-span-2 space-y-4">
               <div className="grid gap-4 md:grid-cols-3">
                 <div>
@@ -548,6 +541,36 @@ export default function AddAssetPage() {
         </form>
       </Card>
 
+      {/* Generated QR Code Modal */}
+      {showQRModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4">
+          <Card className="w-full max-w-md p-8 bg-white shadow-2xl text-center">
+            <h3 className="text-xl font-bold text-slate-900 mb-6">Asset QR Code Ready!</h3>
+            <div className="flex justify-center mb-6">
+              <canvas ref={qrCanvasRef} className="border-4 border-slate-300 rounded-xl" />
+            </div>
+            <p className="text-sm text-slate-600 mb-8">
+              {form.assetId || form.name || "New Asset"}
+            </p>
+            <div className="flex justify-center gap-4">
+              <button
+                onClick={downloadQR}
+                className="flex items-center gap-2 rounded-lg bg-[#00133c] px-6 py-3 text-sm font-semibold text-white hover:bg-[#102a63]"
+              >
+                <Download className="h-4 w-4" />
+                Download PNG
+              </button>
+              <button
+                onClick={() => setShowQRModal(false)}
+                className="rounded-lg border border-slate-300 px-6 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                Close
+              </button>
+            </div>
+          </Card>
+        </div>
+      )}
+
       {/* QR Scanner Modal */}
       {showScanner && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4">
@@ -569,15 +592,20 @@ export default function AddAssetPage() {
                 <Scanner
                   onScan={handleScan}
                   onError={handleScannerError}
-                  constraints={{ facingMode: "environment" }}
                   formats={[
                     "qr_code",
                     "code_128",
+                    "code_39",
+                    "code_93",
+                    "codabar",
                     "ean_13",
                     "ean_8",
                     "upc_a",
                     "upc_e",
-                    "code_39",
+                    "pdf417",
+                    "aztec",
+                    "data_matrix",
+                    "itf",
                   ]}
                   styles={{
                     container: { width: "100%", height: "100%" },
@@ -600,7 +628,7 @@ export default function AddAssetPage() {
 
               <div className="mt-6 text-center space-y-3">
                 <p className="text-xs text-slate-600">
-                  Supported: ID:, Name:, Serial:, Location:, Status:
+                  Supported: ID:, Name:, Type:, Category:, Serial:, Location:, Status:, Quantity:
                 </p>
                 <button
                   type="button"
@@ -609,17 +637,14 @@ export default function AddAssetPage() {
                       ...prev,
                       assetId: `TEST-${Date.now().toString().slice(-6)}`,
                       name: "Dell Laptop Pro",
+                      type: "IT Hardware",
+                      category: "Laptops",
                       serialNumber: "SN123XYZ",
                       location: "IT Room - Floor 3",
                       status: "In Use",
+                      quantity: "1",
                     }));
-                    setScanFeedback([
-                      "Asset ID: TEST-123456",
-                      "Name: Dell Laptop Pro",
-                      "Serial: SN123XYZ",
-                      "Location: IT Room - Floor 3",
-                      "Status: In Use",
-                    ]);
+                    setScanFeedback(["Simulated scan completed"]);
                     setShowScanner(false);
                   }}
                   className="text-sm font-medium text-[#00133c] hover:underline"
