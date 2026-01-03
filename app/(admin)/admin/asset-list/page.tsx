@@ -38,6 +38,7 @@ export default function AssetListPage() {
   // Filters
   const [levelFilter, setLevelFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
+  const [typeFilter, setTypeFilter] = useState(""); // NEW: Type filter
   const [categoryFilter, setCategoryFilter] = useState(""); // NEW: Category filter
 
   // Forwarding & Modals
@@ -64,6 +65,8 @@ export default function AssetListPage() {
 
   // Dynamically get unique categories from loaded assets
   const uniqueCategories = Array.from(new Set(assets.map((a) => a.category))).sort();
+  // Dynamically get unique types from loaded assets
+  const uniqueTypes = Array.from(new Set(assets.map((a) => a.type))).sort();
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -83,6 +86,7 @@ export default function AssetListPage() {
         if (search.trim()) url.searchParams.set("q", search.trim());
         if (levelFilter) url.searchParams.set("level", levelFilter);
         if (statusFilter) url.searchParams.set("status", statusFilter);
+        if (typeFilter) url.searchParams.set("type", typeFilter);
         if (categoryFilter) url.searchParams.set("category", categoryFilter);
 
         const res = await fetch(url.toString(), {
@@ -104,11 +108,13 @@ export default function AssetListPage() {
       }
     };
     load();
-  }, [backendBase, search, levelFilter, statusFilter, categoryFilter, refreshKey, userEmail, userLevel, userDistrict, userBlock]);
+  }, [backendBase, search, levelFilter, statusFilter, typeFilter, categoryFilter, refreshKey, userEmail, userLevel, userDistrict, userBlock]);
 
   // Client-side fallback filtering for category (in case backend doesn't support it)
   const filteredAssets = assets.filter((asset) => {
-    return categoryFilter ? asset.category === categoryFilter : true;
+    const matchesCategory = categoryFilter ? asset.category === categoryFilter : true;
+    const matchesType = typeFilter ? asset.type === typeFilter : true;
+    return matchesCategory && matchesType;
   });
 
   const startForward = (asset: SimpleAsset) => {
@@ -331,11 +337,29 @@ export default function AssetListPage() {
                 </select>
               </div>
 
+              {/* NEW: Type Filter */}
+              <div>
+                <label className="text-xs font-medium text-slate-600 block mb-1">Type</label>
+                <select
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                  value={typeFilter}
+                  onChange={(e) => setTypeFilter(e.target.value)}
+                >
+                  <option value="">All Types</option>
+                  {uniqueTypes.map((t) => (
+                    <option key={t} value={t}>
+                      {t}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
               <div className="flex items-end">
                 <button
                   onClick={() => {
                     setLevelFilter("");
                     setStatusFilter("");
+                    setTypeFilter("");
                     setCategoryFilter("");
                   }}
                   className="w-full rounded-lg bg-slate-100 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-200"
@@ -441,8 +465,8 @@ export default function AssetListPage() {
                           disabled={userLevel === "block"}
                           onClick={() => startForward(asset)}
                           className={`rounded-md px-2 py-1 text-xs font-semibold ${userLevel === "block"
-                              ? "bg-slate-100 text-slate-400 cursor-not-allowed"
-                              : "bg-[#00133c]/10 text-[#00133c] hover:bg-[#00133c]/20"
+                            ? "bg-slate-100 text-slate-400 cursor-not-allowed"
+                            : "bg-[#00133c]/10 text-[#00133c] hover:bg-[#00133c]/20"
                             }`}
                           title={userLevel === "block" ? "Forwarding not allowed at block level" : "Forward asset"}
                         >
