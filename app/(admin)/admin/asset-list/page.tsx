@@ -200,7 +200,7 @@ export default function AssetListPage() {
     }
   };
 
-  const deleteAsset = async (asset: SimpleAsset) => {
+   const deleteAsset = async (asset: SimpleAsset) => {
     if (!confirm(`Delete ${asset.name}? This action cannot be undone.`)) return;
     try {
       const res = await fetch(`${backendBase}/assets/admin-list/${encodeURIComponent(asset.id)}`, {
@@ -290,85 +290,86 @@ export default function AssetListPage() {
           </div>
 
           {/* Filters Panel - Now with Category */}
-          {showFilters && (
-            <div className="grid gap-3 rounded-xl border border-slate-100 bg-slate-50 p-4 md:grid-cols-2 lg:grid-cols-4">
-              <div>
-                <label className="text-xs font-medium text-slate-600 block mb-1">Level</label>
-                <select
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
-                  value={levelFilter}
-                  onChange={(e) => setLevelFilter(e.target.value)}
-                >
-                  <option value="">All Levels</option>
-                  <option value="state">State</option>
-                  <option value="district">District</option>
-                  <option value="block">Block</option>
-                </select>
-              </div>
+{/* Filters Panel - Type on left, Category on right */}
+{showFilters && (
+  <div className="grid gap-3 rounded-xl border border-slate-100 bg-slate-50 p-4 md:grid-cols-2 lg:grid-cols-4">
+    <div>
+      <label className="text-xs font-medium text-slate-600 block mb-1">Level</label>
+      <select
+        className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+        value={levelFilter}
+        onChange={(e) => setLevelFilter(e.target.value)}
+      >
+        <option value="">All Levels</option>
+        <option value="state">State</option>
+        <option value="district">District</option>
+        <option value="block">Block</option>
+      </select>
+    </div>
 
-              <div>
-                <label className="text-xs font-medium text-slate-600 block mb-1">Status</label>
-                <select
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
-                  value={statusFilter}
-                  onChange={(e) => setStatusFilter(e.target.value)}
-                >
-                  <option value="">All Status</option>
-                  <option value="active">Active</option>
-                  <option value="maintenance">Maintenance</option>
-                  <option value="in-storage">In Storage</option>
-                </select>
-              </div>
+    <div>
+      <label className="text-xs font-medium text-slate-600 block mb-1">Status</label>
+      <select
+        className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+        value={statusFilter}
+        onChange={(e) => setStatusFilter(e.target.value)}
+      >
+        <option value="">All Status</option>
+        <option value="active">Active</option>
+        <option value="maintenance">Maintenance</option>
+        <option value="in-storage">In Storage</option>
+      </select>
+    </div>
 
-              {/* NEW: Category Filter */}
-              <div>
-                <label className="text-xs font-medium text-slate-600 block mb-1">Category</label>
-                <select
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
-                  value={categoryFilter}
-                  onChange={(e) => setCategoryFilter(e.target.value)}
-                >
-                  <option value="">All Categories</option>
-                  {uniqueCategories.map((cat) => (
-                    <option key={cat} value={cat}>
-                      {cat}
-                    </option>
-                  ))}
-                </select>
-              </div>
+    {/* TYPE on LEFT */}
+    <div>
+      <label className="text-xs font-medium text-slate-600 block mb-1">Type</label>
+      <select
+        className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+        value={typeFilter}
+        onChange={(e) => setTypeFilter(e.target.value)}
+      >
+        <option value="">All Types</option>
+        {uniqueTypes.map((t) => (
+          <option key={t} value={t}>
+            {t}
+          </option>
+        ))}
+      </select>
+    </div>
 
-              {/* NEW: Type Filter */}
-              <div>
-                <label className="text-xs font-medium text-slate-600 block mb-1">Type</label>
-                <select
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
-                  value={typeFilter}
-                  onChange={(e) => setTypeFilter(e.target.value)}
-                >
-                  <option value="">All Types</option>
-                  {uniqueTypes.map((t) => (
-                    <option key={t} value={t}>
-                      {t}
-                    </option>
-                  ))}
-                </select>
-              </div>
+    {/* CATEGORY on RIGHT */}
+    <div>
+      <label className="text-xs font-medium text-slate-600 block mb-1">Category</label>
+      <select
+        className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+        value={categoryFilter}
+        onChange={(e) => setCategoryFilter(e.target.value)}
+      >
+        <option value="">All Categories</option>
+        {uniqueCategories.map((cat) => (
+          <option key={cat} value={cat}>
+            {cat}
+          </option>
+        ))}
+      </select>
+    </div>
 
-              <div className="flex items-end">
-                <button
-                  onClick={() => {
-                    setLevelFilter("");
-                    setStatusFilter("");
-                    setTypeFilter("");
-                    setCategoryFilter("");
-                  }}
-                  className="w-full rounded-lg bg-slate-100 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-200"
-                >
-                  Clear All
-                </button>
-              </div>
-            </div>
-          )}
+    <div className="flex items-end">
+      <button
+        onClick={() => {
+          setLevelFilter("");
+          setStatusFilter("");
+          setTypeFilter("");
+          setCategoryFilter("");
+        }}
+        className="w-full rounded-lg bg-slate-100 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-200"
+      >
+        Clear All
+      </button>
+    </div>
+  </div>
+)}
 
           <div className="flex items-center justify-between">
             <p className="text-sm font-semibold text-slate-700">
