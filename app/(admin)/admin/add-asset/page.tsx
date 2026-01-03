@@ -115,6 +115,10 @@ export default function AddAssetPage() {
 
       try {
         const json = JSON.parse(rawText);
+        // Numeric barcodes like "123456" are valid JSON but not objects. 
+        // Force fallback if not a proper object.
+        if (typeof json !== "object" || json === null) throw new Error("Not a JSON object");
+
         if (json.assetId || json.id || json.tag) scannedData.assetId = json.assetId || json.id || json.tag;
         if (json.name) scannedData.name = json.name;
         if (json.type) scannedData.type = json.type;
@@ -130,7 +134,10 @@ export default function AddAssetPage() {
           const trimmed = line.trim();
           const colonIndex = trimmed.indexOf(":");
           if (colonIndex === -1) {
-            if (!scannedData.assetId) scannedData.assetId = trimmed;
+            if (!scannedData.assetId) {
+              scannedData.assetId = trimmed;
+              scannedData.quantity = "1"; // Auto-set Quantity as 1 for simple barcodes
+            }
             return;
           }
           const key = trimmed.substring(0, colonIndex).trim().toLowerCase();
@@ -166,8 +173,8 @@ export default function AddAssetPage() {
       msg.includes("Permission denied") || msg.includes("denied")
         ? "Camera access denied. Please allow permission and refresh."
         : msg.includes("not found")
-        ? "No camera detected."
-        : msg
+          ? "No camera detected."
+          : msg
     );
   };
 
@@ -319,7 +326,7 @@ export default function AddAssetPage() {
                   type="button"
                   onClick={generateQRCode}
                   disabled={!form.assetId && !form.name}
-                  className="rounded-lg bg-[#00133c] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#102a63] disabled:opacity-50 flex items-center gap-2 transition"
+                  className="hidden rounded-lg bg-[#00133c] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#102a63] disabled:opacity-50 items-center gap-2 transition"
                 >
                   <QrCode className="h-4 w-4" />
                   Generate QR
@@ -461,6 +468,22 @@ export default function AddAssetPage() {
                 placeholder="Enter Quantity"
                 value={form.quantity}
                 onChange={(e) => setForm({ ...form, quantity: e.target.value })}
+              />
+            </div>
+
+            <div>
+              <label className="text-sm font-semibold text-slate-800">Total Value (Read Only)</label>
+              <input
+                readOnly
+                className="mt-1 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-500"
+                value={
+                  form.value && form.quantity
+                    ? `₹${(
+                      (Number(form.value.replace(/[^0-9.]/g, "")) || 0) *
+                      (Number(form.quantity) || 0)
+                    ).toLocaleString("en-IN")}`
+                    : "₹0"
+                }
               />
             </div>
 

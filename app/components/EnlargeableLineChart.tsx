@@ -36,10 +36,11 @@ interface EnlargeableLineChartProps {
             pointRadius: number;
         }[];
     };
+    extraTooltipData?: string[][];
     title: string;
 }
 
-export default function EnlargeableLineChart({ data, title }: EnlargeableLineChartProps) {
+export default function EnlargeableLineChart({ data, title, extraTooltipData }: EnlargeableLineChartProps) {
     const [isModalOpen, setIsModalOpen] = useState(false);
 
     const toggleModal = (e: React.MouseEvent) => {
@@ -52,6 +53,25 @@ export default function EnlargeableLineChart({ data, title }: EnlargeableLineCha
         maintainAspectRatio: false,
         plugins: {
             legend: { position: "bottom" as const },
+            tooltip: {
+                callbacks: {
+                    afterLabel: function (context: any) {
+                        if (!extraTooltipData || !extraTooltipData[context.dataIndex]) return [];
+                        const names = extraTooltipData[context.dataIndex];
+                        if (names.length === 0) return [];
+
+                        const limit = 5;
+                        const displayNames = names.slice(0, limit);
+                        const remainder = names.length - limit;
+
+                        const lines = displayNames.map(name => `• ${name}`);
+                        if (remainder > 0) {
+                            lines.push(`...and ${remainder} more`);
+                        }
+                        return lines;
+                    }
+                }
+            }
         },
         scales: {
             y: { beginAtZero: true },
