@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import PageHeader from "@/app/components/PageHeader";
 import { Card } from "@/app/components/Card";
@@ -27,6 +27,7 @@ export default function PurchaseOrdersPage() {
   const [showFilters, setShowFilters] = useState(false);
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
+  const [searchQuery, setSearchQuery] = useState(""); // ← New search state
   const router = useRouter();
 
   const [selectedPO, setSelectedPO] = useState<PO | null>(null);
@@ -70,12 +71,26 @@ export default function PurchaseOrdersPage() {
     if (base) load();
   }, [base, router]);
 
-  const filtered = list.filter((po) => {
-    const created = new Date(po.createdAt).getTime();
-    const afterFrom = fromDate ? created >= new Date(fromDate).getTime() : true;
-    const beforeTo = toDate ? created <= new Date(toDate + "T23:59:59").getTime() : true;
-    return afterFrom && beforeTo;
-  });
+  // Search + Date Filter Logic
+  const filtered = useMemo(() => {
+    return list.filter((po) => {
+      // Search by PO ID, Item Name, To (Supplier), From (Requester), Created By
+      const matchesSearch = !searchQuery.trim()
+        ? true
+        : po.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
+          po.item.toLowerCase().includes(searchQuery.toLowerCase()) ||
+          (po.to || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
+          (po.from || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
+          (po.createdBy || "").toLowerCase().includes(searchQuery.toLowerCase());
+
+      // Date filter on createdAt
+      const created = new Date(po.createdAt).getTime();
+      const afterFrom = fromDate ? created >= new Date(fromDate).getTime() : true;
+      const beforeTo = toDate ? created <= new Date(toDate + "T23:59:59").getTime() : true;
+
+      return matchesSearch && afterFrom && beforeTo;
+    });
+  }, [list, searchQuery, fromDate, toDate]);
 
   const formatDate = (dateStr: string) => {
     return new Date(dateStr).toLocaleDateString("en-US", {
@@ -119,7 +134,7 @@ export default function PurchaseOrdersPage() {
     return `${dd}-${mm}-${yyyy} ${hh}:${min}:${ss}`;
   };
 
-  // New: Client-side CSV download
+  // Client-side CSV download
   const downloadCSV = () => {
     const headers = [
       "PO ID",
@@ -143,13 +158,11 @@ export default function PurchaseOrdersPage() {
       formatCsvDateTime(po.createdAt),
     ]);
 
-    // Create CSV content
     let csvContent = headers.join(",") + "\n";
     rows.forEach((row) => {
       csvContent += row.map((field) => `"${field}"`).join(",") + "\n";
     });
 
-    // Create blob and trigger download
     const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -173,33 +186,43 @@ export default function PurchaseOrdersPage() {
       />
 
       <Card className="p-4">
-        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between mb-4">
           <p className="text-sm text-slate-600">
             {filtered.length} purchase order{filtered.length !== 1 ? "s" : ""}
           </p>
 
-          <div className="flex gap-3">
-            <button
-              onClick={() => setShowFilters((v) => !v)}
-              className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
-            >
-              Filters
-            </button>
+          <div className="flex flex-col gap-3 md:flex-row md:items-center">
+            {/* ← NEW SEARCH BOX */}
+            <input
+              type="text"
+              placeholder="Search by PO ID, Item, Supplier, Requester, or Created By..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full md:w-96 px-4 py-2.5 rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#00133c]"
+            />
 
-            {/* Updated Export Button - Now downloads directly */}
-            <button
-              onClick={downloadCSV}
-              className="rounded-lg bg-green-600 px-4 py-2 text-sm font-semibold text-white hover:bg-green-700 transition"
-            >
-              Download CSV
-            </button>
+            <div className="flex gap-3">
+              <button
+                onClick={() => setShowFilters((v) => !v)}
+                className="rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-2"
+              >
+                Filters {showFilters ? "▲" : "▼"}
+              </button>
+
+              <button
+                onClick={downloadCSV}
+                className="rounded-lg bg-green-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-green-700 transition"
+              >
+                Download CSV
+              </button>
+            </div>
           </div>
         </div>
 
         {showFilters && (
-          <div className="mt-4 grid gap-4 rounded-xl border border-slate-100 bg-slate-50 p-4 md:grid-cols-2">
-            <DateInput label="From Date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
-            <DateInput label="To Date" value={toDate} onChange={(e) => setToDate(e.target.value)} />
+          <div className="grid gap-4 rounded-lg border border-slate-100 bg-slate-50 p-4 md:grid-cols-2">
+            <DateInput label="Created From" value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
+            <DateInput label="Created Until" value={toDate} onChange={(e) => setToDate(e.target.value)} />
           </div>
         )}
 
@@ -210,8 +233,8 @@ export default function PurchaseOrdersPage() {
 
         <div className="overflow-x-auto">
           <table className="min-w-full text-sm">
-            <thead className="text-left text-slate-500">
-              <tr className="border-b border-slate-200">
+            <thead className="bg-slate-50 border-b border-slate-200">
+              <tr className="text-left text-slate-600 font-medium">
                 <th className="py-3 pl-4 pr-3">PO ID</th>
                 <th className="py-3 px-3">Item</th>
                 <th className="py-3 px-3">To (Supplier)</th>
@@ -224,49 +247,49 @@ export default function PurchaseOrdersPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {filtered.map((po) => (
-                <tr key={po.id} className="hover:bg-slate-50 transition">
-                  <td className="py-3 pl-4 pr-3 font-semibold text-slate-900">{po.id}</td>
-                  <td className="py-3 px-3 font-medium text-slate-800">{po.item}</td>
-                  <td className="py-3 px-3">
-                    <div className="font-semibold text-slate-900">{po.to || "-"}</div>
-                    {po.to && <div className="text-xs text-slate-500">Supplier</div>}
-                  </td>
-                  <td className="py-3 px-3">
-                    <div className="font-semibold text-slate-900">{po.from || "-"}</div>
-                    {po.from && <div className="text-xs text-slate-500">Requester</div>}
-                  </td>
-                  <td className="py-3 px-3 text-slate-700">{formatDate(po.date)}</td>
-                  <td className="py-3 px-3 text-right font-semibold text-slate-900">{po.quantity}</td>
-                  <td className="py-3 px-3 text-slate-700">{po.createdBy || "-"}</td>
-                  <td className="py-3 px-3 text-slate-600">
-                    {new Date(po.createdAt).toLocaleString()}
-                  </td>
-                  <td className="py-3 px-3 text-center">
-                    <button
-                      onClick={() => openDetails(po)}
-                      className="inline-flex items-center justify-center rounded-full bg-slate-100 p-2 hover:bg-slate-200 transition"
-                      title="View full details"
-                    >
-                      <Info className="h-4 w-4 text-slate-600" />
-                    </button>
-                  </td>
-                </tr>
-              ))}
-
-              {filtered.length === 0 && (
+              {filtered.length === 0 ? (
                 <tr>
                   <td colSpan={9} className="py-12 text-center text-slate-500">
-                    No purchase orders found.
+                    No purchase orders found matching your search and filters.
                   </td>
                 </tr>
+              ) : (
+                filtered.map((po) => (
+                  <tr key={po.id} className="hover:bg-slate-50 transition">
+                    <td className="py-3 pl-4 pr-3 font-semibold text-slate-900">{po.id}</td>
+                    <td className="py-3 px-3 font-medium text-slate-800">{po.item}</td>
+                    <td className="py-3 px-3">
+                      <div className="font-semibold text-slate-900">{po.to || "-"}</div>
+                      {po.to && <div className="text-xs text-slate-500">Supplier</div>}
+                    </td>
+                    <td className="py-3 px-3">
+                      <div className="font-semibold text-slate-900">{po.from || "-"}</div>
+                      {po.from && <div className="text-xs text-slate-500">Requester</div>}
+                    </td>
+                    <td className="py-3 px-3 text-slate-700">{formatDate(po.date)}</td>
+                    <td className="py-3 px-3 text-right font-semibold text-slate-900">{po.quantity}</td>
+                    <td className="py-3 px-3 text-slate-700">{po.createdBy || "-"}</td>
+                    <td className="py-3 px-3 text-slate-600">
+                      {new Date(po.createdAt).toLocaleString()}
+                    </td>
+                    <td className="py-3 px-3 text-center">
+                      <button
+                        onClick={() => openDetails(po)}
+                        className="inline-flex items-center justify-center rounded-full bg-slate-100 p-2 hover:bg-slate-200 transition"
+                        title="View full details"
+                      >
+                        <Info className="h-4 w-4 text-slate-600" />
+                      </button>
+                    </td>
+                  </tr>
+                ))
               )}
             </tbody>
           </table>
         </div>
       </Card>
 
-      {/* Details Modal */}
+      {/* Details Modal - unchanged */}
       {selectedPO && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4 overflow-y-auto">
           <div className="w-full max-w-md rounded-xl bg-white p-6 shadow-2xl">
