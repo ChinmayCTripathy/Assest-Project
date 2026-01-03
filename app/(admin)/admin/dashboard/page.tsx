@@ -21,6 +21,7 @@ type SimpleAsset = {
   category?: string;
   quantity?: number | string;
   status?: string;
+  createdAt?: string;
 };
 type InventoryItem = { name?: string; category?: string; quantity?: number | string; status?: string };
 
@@ -197,6 +198,24 @@ export default function AdminDashboardPage() {
     [details.trend]
   );
 
+  const assetNamesPerMonth = useMemo(() => {
+    if (!lineData.labels || !typeCategoryAssets.length) return [];
+
+    return lineData.labels.map((label: string) => {
+      // label is likely "Jan", "Feb", etc.
+      // Filter assets created in this month
+      // Note: This matches strictly by month name, ignoring year, which is acceptable for typical 6-month view
+      const assetsInMonth = typeCategoryAssets.filter((asset) => {
+        const dateStr = asset.createdAt || (asset as any).purchase_date;
+        if (!dateStr) return false;
+        const date = new Date(dateStr);
+        const monthName = date.toLocaleString("default", { month: "short" });
+        return monthName === label;
+      });
+      return assetsInMonth.map((a) => a.name || "Unknown Asset");
+    });
+  }, [lineData.labels, typeCategoryAssets]);
+
   const inventoryLineData = useMemo(
     () => ({
       labels: inventoryTrend.length ? inventoryTrend.map((s) => s.month) : ["Jan", "Feb", "Mar", "Apr", "May", "Jun"],
@@ -341,7 +360,11 @@ export default function AdminDashboardPage() {
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card className="p-5">
-          <EnlargeableLineChart data={lineData} title="Asset Trend" />
+          <EnlargeableLineChart
+            data={lineData}
+            title="Asset Trend"
+            extraTooltipData={assetNamesPerMonth}
+          />
         </Card>
         <Card className="p-5">
           <AssetDistributionChart assets={typeCategoryAssets} loading={typeCategoryLoading} error={typeCategoryError} />
