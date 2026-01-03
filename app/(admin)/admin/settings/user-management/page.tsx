@@ -9,7 +9,14 @@ import { Trash2 } from "lucide-react";
 export default function UserManagementPage() {
   const [editing, setEditing] = useState<any | null>(null);
   const [adding, setAdding] = useState(false);
-  const [newUser, setNewUser] = useState<any>({ name: "", email: "", role: "admin", level: "state", status: "active", department: "" });
+  const [newUser, setNewUser] = useState<any>({
+    name: "",
+    email: "",
+    role: "admin",
+    level: "state",
+    status: "active",
+    department: "",
+  });
   const [list, setList] = useState<any[]>([]);
   const [search, setSearch] = useState("");
   const [addError, setAddError] = useState<string | null>(null);
@@ -22,7 +29,9 @@ export default function UserManagementPage() {
   useEffect(() => {
     const load = async () => {
       try {
-        const res = await fetch(`${base}/users`, { headers: { "ngrok-skip-browser-warning": "true" } });
+        const res = await fetch(`${base}/users`, {
+          headers: { "ngrok-skip-browser-warning": "true" },
+        });
         const data = await res.json();
         setList(data || []);
       } catch (err) {
@@ -73,10 +82,12 @@ export default function UserManagementPage() {
       setEditing(null);
     } catch (err) {
       console.error(err);
+      setEditError("Failed to update user");
     }
   };
 
   const deleteUser = async (email: string) => {
+    if (!confirm("Are you sure you want to delete this user?")) return;
     try {
       await fetch(`${base}/users/${encodeURIComponent(email)}`, {
         method: "DELETE",
@@ -88,9 +99,39 @@ export default function UserManagementPage() {
     }
   };
 
+  const addUser = async () => {
+    try {
+      setAddError(null);
+      if (!newUser.name?.trim() || !newUser.email?.trim() || !newUser.department?.trim()) {
+        setAddError("Name, Email, and Department are required.");
+        return;
+      }
+      const res = await fetch(`${base}/users`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "ngrok-skip-browser-warning": "true" },
+        body: JSON.stringify(newUser),
+      });
+      if (!res.ok) {
+        const errData = await res.json();
+        throw new Error(errData.error || "Failed to add user");
+      }
+      const data = await res.json();
+      setList((prev) => [data, ...prev]);
+      setAdding(false);
+      setNewUser({ name: "", email: "", role: "admin", level: "state", status: "active", department: "" });
+    } catch (err: any) {
+      setAddError(err.message || "Failed to add user");
+    }
+  };
+
   return (
     <div className="space-y-4">
-      <PageHeader title="User Management" subtitle="Manage system users and access permissions" backHref="/admin/dashboard" />
+      <PageHeader
+        title="User Management"
+        subtitle="Manage system users and access permissions"
+        backHref="/admin/dashboard"
+      />
+
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         {stats.map((s) => (
           <Card key={s.label} className="p-4">
@@ -99,71 +140,98 @@ export default function UserManagementPage() {
           </Card>
         ))}
       </div>
+
       <Card className="p-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
           <h3 className="text-lg font-semibold text-slate-900">All Users</h3>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-3">
             <input
               className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm md:w-80"
-              placeholder="Search user, email, role, level..."
+              placeholder="Search by name, email, role..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
             <button
               onClick={() => {
                 setAdding(true);
-                setNewUser({ name: "", email: "", role: "admin", level: "state", status: "active", department: "" });
                 setAddError(null);
               }}
-              className="rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white"
+              className="rounded-lg bg-[#00133c] px-4 py-2 text-sm font-semibold text-white hover:bg-[#102a63]"
             >
               + Add New User
             </button>
           </div>
         </div>
-        <div className="mt-3 space-y-3">
-          {filtered.map((user) => (
-            <div key={user.email} className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50 px-4 py-3">
-              <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-900 text-white">{user.name.split(" ").map((n) => n[0]).join("")}</div>
-                <div>
-                  <p className="font-semibold text-slate-900">{user.name}</p>
-                  <p className="text-sm text-slate-600">{user.email}</p>
-                  <p className="text-xs text-slate-500">
-                    {user.department} • Last login: {user.lastLogin} {user.level ? `• ${user.level}` : ""}
-                  </p>
+
+        <div className="space-y-3">
+          {filtered.length === 0 ? (
+            <p className="text-center text-slate-500 py-8">No users found.</p>
+          ) : (
+            filtered.map((user) => (
+              <div
+                key={user.email}
+                className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50 px-4 py-3 hover:bg-slate-100 transition"
+              >
+                <div className="flex items-center gap-4">
+                  <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#00133c] text-white font-semibold text-lg">
+                    {user.name
+                      ? user.name
+                          .trim()
+                          .split(" ")
+                          .filter((part: string) => part.length > 0)
+                          .map((part: string) => part[0].toUpperCase())
+                          .join("")
+                          .slice(0, 2) || "U"
+                      : "U"}
+                  </div>
+                  <div>
+                    <p className="font-semibold text-slate-900">{user.name || "Unnamed User"}</p>
+                    <p className="text-sm text-slate-600">{user.email}</p>
+                    <p className="text-xs text-slate-500">
+                      {user.department && `${user.department}`}
+                      {user.department && user.level && " • "}
+                      {user.level && `${user.level.charAt(0).toUpperCase() + user.level.slice(1)} Level`}
+                      {user.lastLogin && ` • Last login: ${new Date(user.lastLogin).toLocaleDateString()}`}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3">
+                  <Badge label={user.role} tone="low" />
+                  {user.level && <Badge label={user.level} tone="medium" />}
+                  <Badge
+                    label={user.status}
+                    tone={user.status === "active" ? "success" : "error"}
+                  />
+                  <button
+                    onClick={() => openEdit(user)}
+                    className="rounded-lg border border-slate-300 px-4 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-200"
+                  >
+                    Edit
+                  </button>
+                  <button
+                    onClick={() => deleteUser(user.email)}
+                    className="rounded-lg border border-rose-300 p-2 text-rose-600 hover:bg-rose-50 transition"
+                    aria-label="Delete user"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
                 </div>
               </div>
-              <div className="flex items-center gap-2">
-                <Badge label={user.role} tone="low" />
-                {user.level && <Badge label={user.level} tone="medium" />}
-                <Badge label={user.status} tone={user.status === "inactive" ? "high" : "low"} />
-                <button
-                  onClick={() => openEdit(user)}
-                  className="rounded-lg border border-slate-200 px-3 py-1 text-xs font-semibold text-slate-700"
-                >
-                  Edit
-                </button>
-                <button
-                  onClick={() => deleteUser(user.email)}
-                  className="rounded-lg border border-rose-200 p-2 text-rose-600 hover:bg-rose-50"
-                  aria-label="Delete user"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
-              </div>
-            </div>
-          ))}
+            ))
+          )}
         </div>
       </Card>
+
+      {/* Add User Modal */}
       {adding && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50">
-          <Card className="w-full max-w-xl p-6">
-            <h3 className="text-lg font-semibold text-slate-900">Add User</h3>
-            <div className="mt-3 grid gap-3 md:grid-cols-2">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4">
+          <Card className="w-full max-w-2xl p-6 bg-white shadow-2xl">
+            <h3 className="text-xl font-semibold text-slate-900 mb-6">Add New User</h3>
+            <div className="grid gap-4 md:grid-cols-2">
               {[
                 { label: "Full Name", key: "name", type: "text" },
-                { label: "Email", key: "email", type: "text" },
+                { label: "Email", key: "email", type: "email" },
                 { label: "Role", key: "role", type: "select", options: roles },
                 { label: "Level", key: "level", type: "select", options: levels },
                 { label: "Status", key: "status", type: "select", options: statuses },
@@ -173,70 +241,63 @@ export default function UserManagementPage() {
                   <label className="text-sm font-semibold text-slate-800">{field.label}</label>
                   {field.type === "select" ? (
                     <select
-                      className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                      className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#00133c]"
                       value={(newUser as any)[field.key] || ""}
-                      onChange={(e) => setNewUser((prev: any) => ({ ...prev, [field.key]: e.target.value }))}
+                      onChange={(e) =>
+                        setNewUser((prev: any) => ({ ...prev, [field.key]: e.target.value }))
+                      }
                     >
-                      {(field.options || []).map((opt) => (
+                      <option value="">Select {field.label}</option>
+                      {(field.options || []).map((opt: string) => (
                         <option key={opt} value={opt}>
-                          {opt}
+                          {opt.charAt(0).toUpperCase() + opt.slice(1)}
                         </option>
                       ))}
                     </select>
                   ) : (
                     <input
-                      className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                      type={field.type}
+                      className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#00133c]"
                       value={(newUser as any)[field.key] || ""}
-                      onChange={(e) => setNewUser((prev: any) => ({ ...prev, [field.key]: e.target.value }))}
+                      onChange={(e) =>
+                        setNewUser((prev: any) => ({ ...prev, [field.key]: e.target.value }))
+                      }
+                      placeholder={field.label}
                     />
                   )}
                 </div>
               ))}
             </div>
-            <div className="mt-4 flex justify-end gap-2">
-              <button onClick={() => setAdding(false)} className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700">
+
+            {addError && <p className="mt-4 text-sm text-rose-600">{addError}</p>}
+
+            <div className="mt-6 flex justify-end gap-3">
+              <button
+                onClick={() => setAdding(false)}
+                className="rounded-lg border border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+              >
                 Cancel
               </button>
               <button
-                onClick={async () => {
-                  try {
-                    setAddError(null);
-                    if (!newUser.name?.trim() || !newUser.email?.trim() || !newUser.department?.trim()) {
-                      setAddError("Name, Email, and Department are required.");
-                      return;
-                    }
-                    const res = await fetch(`${base}/users`, {
-                      method: "POST",
-                      headers: { "Content-Type": "application/json", "ngrok-skip-browser-warning": "true" },
-                      body: JSON.stringify(newUser),
-                    });
-                    const data = await res.json();
-                    if (!res.ok) throw new Error(data.error || "Failed to add user");
-                    setList((prev) => [data, ...prev]);
-                    setNewUser({ name: "", email: "", role: "admin", level: "state", status: "active", department: "" });
-                    setAdding(false);
-                  } catch (err) {
-                    console.error(err);
-                    setAddError((err as any)?.message || "Failed to add user");
-                  }
-                }}
-                className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white"
+                onClick={addUser}
+                className="rounded-lg bg-[#00133c] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#102a63]"
               >
-                Save
+                Add User
               </button>
             </div>
-            {addError && <p className="mt-2 text-sm text-rose-600">{addError}</p>}
           </Card>
         </div>
       )}
+
+      {/* Edit User Modal */}
       {editing && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50">
-          <Card className="w-full max-w-xl p-6">
-            <h3 className="text-lg font-semibold text-slate-900">Edit User</h3>
-            <div className="mt-3 grid gap-3 md:grid-cols-2">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4">
+          <Card className="w-full max-w-2xl p-6 bg-white shadow-2xl">
+            <h3 className="text-xl font-semibold text-slate-900 mb-6">Edit User</h3>
+            <div className="grid gap-4 md:grid-cols-2">
               {[
                 { label: "Full Name", key: "name", type: "text" },
-                { label: "Email", key: "email", type: "text" },
+                { label: "Email (cannot change)", key: "email", type: "text", disabled: true },
                 { label: "Role", key: "role", type: "select", options: roles },
                 { label: "Level", key: "level", type: "select", options: levels },
                 { label: "Status", key: "status", type: "select", options: statuses },
@@ -246,39 +307,52 @@ export default function UserManagementPage() {
                   <label className="text-sm font-semibold text-slate-800">{field.label}</label>
                   {field.type === "select" ? (
                     <select
-                      className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                      className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#00133c]"
                       value={(editing as any)[field.key] || ""}
-                      onChange={(e) => setEditing((prev: any) => ({ ...prev, [field.key]: e.target.value }))}
+                      onChange={(e) =>
+                        setEditing((prev: any) => ({ ...prev, [field.key]: e.target.value }))
+                      }
                     >
-                      {(field.options || []).map((opt) => (
+                      {(field.options || []).map((opt: string) => (
                         <option key={opt} value={opt}>
-                          {opt}
+                          {opt.charAt(0).toUpperCase() + opt.slice(1)}
                         </option>
                       ))}
                     </select>
                   ) : (
                     <input
-                      className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                      type={field.type}
+                      disabled={field.disabled}
+                      className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#00133c] disabled:bg-slate-100"
                       value={(editing as any)[field.key] || ""}
-                      onChange={(e) => setEditing((prev: any) => ({ ...prev, [field.key]: e.target.value }))}
+                      onChange={(e) =>
+                        setEditing((prev: any) => ({ ...prev, [field.key]: e.target.value }))
+                      }
                     />
                   )}
                 </div>
               ))}
             </div>
-            <div className="mt-4 flex justify-end gap-2">
+
+            {editError && <p className="mt-4 text-sm text-rose-600">{editError}</p>}
+
+            <div className="mt-6 flex justify-end gap-3">
               <button
                 onClick={() => {
                   setEditError(null);
                   setEditing(null);
                 }}
-                className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700"
+                className="rounded-lg border border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
               >
                 Cancel
               </button>
-              <button onClick={saveEdit} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white">Save</button>
+              <button
+                onClick={saveEdit}
+                className="rounded-lg bg-[#00133c] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#102a63]"
+              >
+                Save Changes
+              </button>
             </div>
-            {editError && <p className="mt-2 text-sm text-rose-600">{editError}</p>}
           </Card>
         </div>
       )}
