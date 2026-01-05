@@ -54,6 +54,7 @@ export const navGroups: NavGroup[] = [
       { label: "AMC List", href: "/admin/maintenance/amc-list" },
       { label: "Warranty Alerts", href: "/admin/maintenance/warranty-alerts" },
       { label: "Maintenance Calendar", href: "/admin/maintenance/calendar" },
+      { label: "Incident Logs", href: "/admin/maintenance/incident-logs" },
     ],
   },
   {
