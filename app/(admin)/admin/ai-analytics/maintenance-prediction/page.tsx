@@ -103,6 +103,8 @@ export default function MaintenancePredictionPage() {
         </button>
       </div>
 
+
+
       <div className="grid gap-4 md:grid-cols-4">
         <Card className="p-4 border-l-4 border-l-rose-500">
           <p className="text-sm font-semibold text-slate-700">Critical At-Risk</p>
