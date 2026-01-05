@@ -14,20 +14,27 @@ export default function MaintenanceCalendarPage() {
   const [searchQuery, setSearchQuery] = useState(""); // ← New search state
 
   const filtered = useMemo(() => {
-    return maintenanceTasks.filter((task) => {
-      // Search by Asset Name
-      const matchesSearch = !searchQuery.trim()
-        ? true
-        : task.asset.toLowerCase().includes(searchQuery.trim().toLowerCase());
+  const q = searchQuery.trim().toLowerCase();
 
-      // Date range filter
-      const ts = new Date(task.date).getTime();
-      const afterFrom = fromDate ? ts >= new Date(fromDate).getTime() : true;
-      const beforeTo = toDate ? ts <= new Date(toDate + "T23:59:59").getTime() : true;
+  return maintenanceTasks.filter((task) => {
+    // Combined search fields
+    const matchesSearch = !q
+      ? true
+      : (
+          task.asset.toLowerCase().includes(q) ||
+          task.task.toLowerCase().includes(q) ||
+          task.priority.toLowerCase().includes(q)
+        );
 
-      return matchesSearch && afterFrom && beforeTo;
-    });
-  }, [fromDate, toDate, searchQuery]);
+    // Date range filter
+    const ts = new Date(task.date).getTime();
+    const afterFrom = fromDate ? ts >= new Date(fromDate).getTime() : true;
+    const beforeTo = toDate ? ts <= new Date(toDate + "T23:59:59").getTime() : true;
+
+    return matchesSearch && afterFrom && beforeTo;
+  });
+}, [fromDate, toDate, searchQuery]);
+
 
   return (
     <div className="space-y-4">

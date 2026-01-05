@@ -222,71 +222,81 @@ export default function ChallanHistoryPage() {
       </Card>
 
       {/* Details Modal */}
-      {selected && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4 overflow-y-auto">
-          <Card className="w-full max-w-4xl p-8 my-8 shadow-2xl bg-white">
-            <div className="flex items-center justify-between mb-8">
-              <div>
-                <p className="text-sm uppercase tracking-wide text-slate-500">Challan ID</p>
-                <p className="text-3xl font-bold text-slate-900 mt-1">{selected.id}</p>
-              </div>
-              <button
-                onClick={() => setSelected(null)}
-                className="rounded-lg border border-slate-300 px-6 py-3 text-sm font-medium text-slate-700 hover:bg-slate-50 transition"
-              >
-                Close
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mb-10">
-              <Info
-                label="From"
-                value={`${selected.from.level}${selected.from.district ? " / " + selected.from.district : ""}${selected.from.block ? " / " + selected.from.block : ""}`}
-              />
-              <Info
-                label="To"
-                value={`${selected.to.level}${selected.to.district ? " / " + selected.to.district : ""}${selected.to.block ? " / " + selected.to.block : ""}`}
-              />
-              <Info label="Initiated By" value={selected.initiatedBy} />
-              {/* {selected.status && <Info label="Status" value={selected.status} />} */}
-              <Info label="Date & Time" value={formatDate(selected.createdAt)} />
-              <Info label="Remark" value={selected.remark || "No remarks"} />
-            </div>
-
-            <div>
-              <p className="text-xl font-semibold text-slate-800 mb-4">Transferred Items</p>
-              <div className="overflow-x-auto">
-                <table className="min-w-full text-sm">
-                  <thead className="bg-slate-50">
-                    <tr className="text-left text-slate-600 font-medium">
-                      <th className="px-5 py-3">Asset</th>
-                      <th className="px-5 py-3 text-right">Quantity</th>
-                      <th className="px-5 py-3">Unit</th>
-                      <th className="px-5 py-3">Remark</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {selected.lines.map((l, idx) => (
-                      <tr key={idx} className="hover:bg-slate-50">
-                        <td className="px-5 py-4 font-medium text-slate-900">
-                          {l.assetName || l.assetId}
-                        </td>
-                        <td className="px-5 py-4 text-right font-bold text-slate-900">
-                          {l.quantity}
-                        </td>
-                        <td className="px-5 py-4 text-slate-600">{l.unit || "units"}</td>
-                        <td className="px-5 py-4 text-slate-600 italic">
-                          {l.remark || selected.remark || "-"}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </Card>
+{/* Details Modal */}
+{selected && (
+  // Backdrop - clicking here closes the modal
+  <div
+    className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4 overflow-y-auto"
+    onClick={() => setSelected(null)}
+  >
+    // This inner div stops propagation when clicking inside
+    <div
+      className="w-full max-w-4xl my-8"
+      onClick={(e: React.MouseEvent) => e.stopPropagation()}
+    >
+      <Card className="p-8 shadow-2xl bg-white">
+        <div className="flex items-center justify-between mb-8">
+          <div>
+            <p className="text-sm uppercase tracking-wide text-slate-500">Challan ID</p>
+            <p className="text-3xl font-bold text-slate-900 mt-1">{selected.id}</p>
+          </div>
+          <button
+            onClick={() => setSelected(null)}
+            className="rounded-lg border border-slate-300 px-6 py-3 text-sm font-medium text-slate-700 hover:bg-slate-50 transition"
+          >
+            Close
+          </button>
         </div>
-      )}
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mb-10">
+          <Info
+            label="From"
+            value={`${selected.from.level}${selected.from.district ? " / " + selected.from.district : ""}${selected.from.block ? " / " + selected.from.block : ""}`}
+          />
+          <Info
+            label="To"
+            value={`${selected.to.level}${selected.to.district ? " / " + selected.to.district : ""}${selected.to.block ? " / " + selected.to.block : ""}`}
+          />
+          <Info label="Initiated By" value={selected.initiatedBy} />
+          <Info label="Date & Time" value={formatDate(selected.createdAt)} />
+          <Info label="Remark" value={selected.remark || "No remarks"} />
+        </div>
+
+        <div>
+          <p className="text-xl font-semibold text-slate-800 mb-4">Transferred Items</p>
+          <div className="overflow-x-auto">
+            <table className="min-w-full text-sm">
+              <thead className="bg-slate-50">
+                <tr className="text-left text-slate-600 font-medium">
+                  <th className="px-5 py-3">Asset</th>
+                  <th className="px-5 py-3 text-right">Quantity</th>
+                  <th className="px-5 py-3">Unit</th>
+                  <th className="px-5 py-3">Remark</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {selected.lines.map((l, idx) => (
+                  <tr key={idx} className="hover:bg-slate-50">
+                    <td className="px-5 py-4 font-medium text-slate-900">
+                      {l.assetName || l.assetId}
+                    </td>
+                    <td className="px-5 py-4 text-right font-bold text-slate-900">
+                      {l.quantity}
+                    </td>
+                    <td className="px-5 py-4 text-slate-600">{l.unit || "units"}</td>
+                    <td className="px-5 py-4 text-slate-600 italic">
+                      {l.remark || selected.remark || "-"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </Card>
+    </div>
+  </div>
+)}
     </div>
   );
 }

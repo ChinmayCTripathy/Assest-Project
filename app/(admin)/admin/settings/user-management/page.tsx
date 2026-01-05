@@ -224,138 +224,153 @@ export default function UserManagementPage() {
       </Card>
 
       {/* Add User Modal */}
-      {adding && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4">
-          <Card className="w-full max-w-2xl p-6 bg-white shadow-2xl">
-            <h3 className="text-xl font-semibold text-slate-900 mb-6">Add New User</h3>
-            <div className="grid gap-4 md:grid-cols-2">
-              {[
-                { label: "Full Name", key: "name", type: "text" },
-                { label: "Email", key: "email", type: "email" },
-                { label: "Role", key: "role", type: "select", options: roles },
-                { label: "Level", key: "level", type: "select", options: levels },
-                { label: "Status", key: "status", type: "select", options: statuses },
-                { label: "Department", key: "department", type: "text" },
-              ].map((field) => (
-                <div key={field.key}>
-                  <label className="text-sm font-semibold text-slate-800">{field.label}</label>
-                  {field.type === "select" ? (
-                    <select
-                      className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#00133c]"
-                      value={(newUser as any)[field.key] || ""}
-                      onChange={(e) =>
-                        setNewUser((prev: any) => ({ ...prev, [field.key]: e.target.value }))
-                      }
-                    >
-                      <option value="">Select {field.label}</option>
-                      {(field.options || []).map((opt: string) => (
-                        <option key={opt} value={opt}>
-                          {opt.charAt(0).toUpperCase() + opt.slice(1)}
-                        </option>
-                      ))}
-                    </select>
-                  ) : (
-                    <input
-                      type={field.type}
-                      className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#00133c]"
-                      value={(newUser as any)[field.key] || ""}
-                      onChange={(e) =>
-                        setNewUser((prev: any) => ({ ...prev, [field.key]: e.target.value }))
-                      }
-                      placeholder={field.label}
-                    />
-                  )}
-                </div>
-              ))}
+{adding && (
+  <div
+    className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4"
+    onClick={() => setAdding(false)} // Clicking outside closes modal
+  >
+    <div onClick={(e: React.MouseEvent<HTMLDivElement>) => e.stopPropagation()}>
+      <Card className="w-full max-w-2xl p-6 bg-white shadow-2xl">
+        <h3 className="text-xl font-semibold text-slate-900 mb-6">Add New User</h3>
+        <div className="grid gap-4 md:grid-cols-2">
+          {[
+            { label: "Full Name", key: "name", type: "text" },
+            { label: "Email", key: "email", type: "email" },
+            { label: "Role", key: "role", type: "select", options: roles },
+            { label: "Level", key: "level", type: "select", options: levels },
+            { label: "Status", key: "status", type: "select", options: statuses },
+            { label: "Department", key: "department", type: "text" },
+          ].map((field) => (
+            <div key={field.key}>
+              <label className="text-sm font-semibold text-slate-800">{field.label}</label>
+              {field.type === "select" ? (
+                <select
+                  className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#00133c]"
+                  value={(newUser as any)[field.key] || ""}
+                  onChange={(e) =>
+                    setNewUser((prev: any) => ({ ...prev, [field.key]: e.target.value }))
+                  }
+                >
+                  <option value="">Select {field.label}</option>
+                  {(field.options || []).map((opt: string) => (
+                    <option key={opt} value={opt}>
+                      {opt.charAt(0).toUpperCase() + opt.slice(1)}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  type={field.type}
+                  className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#00133c]"
+                  value={(newUser as any)[field.key] || ""}
+                  onChange={(e) =>
+                    setNewUser((prev: any) => ({ ...prev, [field.key]: e.target.value }))
+                  }
+                  placeholder={field.label}
+                />
+              )}
             </div>
-
-            {addError && <p className="mt-4 text-sm text-rose-600">{addError}</p>}
-
-            <div className="mt-6 flex justify-end gap-3">
-              <button
-                onClick={() => setAdding(false)}
-                className="rounded-lg border border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={addUser}
-                className="rounded-lg bg-[#00133c] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#102a63]"
-              >
-                Add User
-              </button>
-            </div>
-          </Card>
+          ))}
         </div>
-      )}
+
+        {addError && <p className="mt-4 text-sm text-rose-600">{addError}</p>}
+
+        <div className="mt-6 flex justify-end gap-3">
+          <button
+            onClick={() => setAdding(false)}
+            className="rounded-lg border border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={addUser}
+            className="rounded-lg bg-[#00133c] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#102a63]"
+          >
+            Add User
+          </button>
+        </div>
+      </Card>
+    </div>
+  </div>
+)}
+
 
       {/* Edit User Modal */}
       {editing && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4">
-          <Card className="w-full max-w-2xl p-6 bg-white shadow-2xl">
-            <h3 className="text-xl font-semibold text-slate-900 mb-6">Edit User</h3>
-            <div className="grid gap-4 md:grid-cols-2">
-              {[
-                { label: "Full Name", key: "name", type: "text" },
-                { label: "Email (cannot change)", key: "email", type: "text", disabled: true },
-                { label: "Role", key: "role", type: "select", options: roles },
-                { label: "Level", key: "level", type: "select", options: levels },
-                { label: "Status", key: "status", type: "select", options: statuses },
-                { label: "Department", key: "department", type: "text" },
-              ].map((field) => (
-                <div key={field.key}>
-                  <label className="text-sm font-semibold text-slate-800">{field.label}</label>
-                  {field.type === "select" ? (
-                    <select
-                      className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#00133c]"
-                      value={(editing as any)[field.key] || ""}
-                      onChange={(e) =>
-                        setEditing((prev: any) => ({ ...prev, [field.key]: e.target.value }))
-                      }
-                    >
-                      {(field.options || []).map((opt: string) => (
-                        <option key={opt} value={opt}>
-                          {opt.charAt(0).toUpperCase() + opt.slice(1)}
-                        </option>
-                      ))}
-                    </select>
-                  ) : (
-                    <input
-                      type={field.type}
-                      disabled={field.disabled}
-                      className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#00133c] disabled:bg-slate-100"
-                      value={(editing as any)[field.key] || ""}
-                      onChange={(e) =>
-                        setEditing((prev: any) => ({ ...prev, [field.key]: e.target.value }))
-                      }
-                    />
-                  )}
-                </div>
-              ))}
+  <div
+    className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4"
+    onClick={() => setEditing(null)} // Click outside closes the modal
+  >
+    <div
+      onClick={(e: React.MouseEvent<HTMLDivElement>) => e.stopPropagation()} // Prevent closing when clicking inside
+      className="w-full max-w-2xl"
+    >
+      <Card className="p-6 bg-white shadow-2xl">
+        <h3 className="text-xl font-semibold text-slate-900 mb-6">Edit User</h3>
+        <div className="grid gap-4 md:grid-cols-2">
+          {[
+            { label: "Full Name", key: "name", type: "text" },
+            { label: "Email (cannot change)", key: "email", type: "text", disabled: true },
+            { label: "Role", key: "role", type: "select", options: roles },
+            { label: "Level", key: "level", type: "select", options: levels },
+            { label: "Status", key: "status", type: "select", options: statuses },
+            { label: "Department", key: "department", type: "text" },
+          ].map((field) => (
+            <div key={field.key}>
+              <label className="text-sm font-semibold text-slate-800">{field.label}</label>
+              {field.type === "select" ? (
+                <select
+                  className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#00133c]"
+                  value={(editing as any)[field.key] || ""}
+                  onChange={(e) =>
+                    setEditing((prev: any) => ({ ...prev, [field.key]: e.target.value }))
+                  }
+                >
+                  {(field.options || []).map((opt: string) => (
+                    <option key={opt} value={opt}>
+                      {opt.charAt(0).toUpperCase() + opt.slice(1)}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  type={field.type}
+                  disabled={field.disabled}
+                  className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#00133c] disabled:bg-slate-100"
+                  value={(editing as any)[field.key] || ""}
+                  onChange={(e) =>
+                    setEditing((prev: any) => ({ ...prev, [field.key]: e.target.value }))
+                  }
+                />
+              )}
             </div>
-
-            {editError && <p className="mt-4 text-sm text-rose-600">{editError}</p>}
-
-            <div className="mt-6 flex justify-end gap-3">
-              <button
-                onClick={() => {
-                  setEditError(null);
-                  setEditing(null);
-                }}
-                className="rounded-lg border border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={saveEdit}
-                className="rounded-lg bg-[#00133c] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#102a63]"
-              >
-                Save Changes
-              </button>
-            </div>
-          </Card>
+          ))}
         </div>
-      )}
+
+        {editError && <p className="mt-4 text-sm text-rose-600">{editError}</p>}
+
+        <div className="mt-6 flex justify-end gap-3">
+          <button
+            onClick={() => {
+              setEditError(null);
+              setEditing(null);
+            }}
+            className="rounded-lg border border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={saveEdit}
+            className="rounded-lg bg-[#00133c] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#102a63]"
+          >
+            Save Changes
+          </button>
+        </div>
+      </Card>
+    </div>
+  </div>
+)}
+
     </div>
   );
 }

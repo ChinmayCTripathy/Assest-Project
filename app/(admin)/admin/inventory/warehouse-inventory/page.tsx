@@ -289,56 +289,68 @@ export default function WarehouseInventoryPage() {
           </table>
         </div>
       </Card>
-      {batchInfoItem && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 px-4">
-          <Card className="w-full max-w-xl p-6">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h3 className="text-lg font-semibold text-slate-900">Batch Details</h3>
-                <p className="text-sm text-slate-600">{batchInfoItem.name}</p>
-              </div>
-              <button
-                onClick={() => setBatchInfoItem(null)}
-                className="rounded-lg border border-slate-200 px-3 py-1 text-sm font-semibold text-slate-700"
-              >
-                Close
-              </button>
-            </div>
-            <div className="mt-3 flex flex-wrap gap-4 text-sm text-slate-600">
-              <p>
-                <span className="font-semibold text-slate-800">Total Quantity:</span> {batchTotalQty}
-              </p>
-              <p>
-                <span className="font-semibold text-slate-800">Total Value:</span> {formatValue(batchInfoItem.value)}
-              </p>
-            </div>
-            <div className="mt-4 overflow-x-auto">
-              {batchList.length === 0 ? (
-                <p className="text-sm text-slate-600">No batch details available.</p>
-              ) : (
-                <table className="min-w-full text-sm">
-                  <thead>
-                    <tr className="text-left text-slate-500">
-                      <th className="px-2 py-2">Batch Number</th>
-                      <th className="px-2 py-2">Quantity</th>
-                      <th className="px-2 py-2">Expiry Date</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {batchList.map((batch, idx) => (
-                      <tr key={`${batch.batchNumber}-${idx}`} className="text-slate-800">
-                        <td className="px-2 py-2">{batch.batchNumber || "N/A"}</td>
-                        <td className="px-2 py-2">{batch.quantity ?? 0}</td>
-                        <td className="px-2 py-2">{batch.expiryDate || "N/A"}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              )}
-            </div>
-          </Card>
+{batchInfoItem && (
+  // Backdrop - clicking here closes the modal
+  <div
+    className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 px-4"
+    onClick={() => setBatchInfoItem(null)}
+  >
+    // Modal content - prevent closing when clicking inside
+    <div
+      className="w-full max-w-xl"
+      onClick={(e: React.MouseEvent) => e.stopPropagation()}
+    >
+      <Card className="p-6 shadow-xl">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h3 className="text-lg font-semibold text-slate-900">Batch Details</h3>
+            <p className="text-sm text-slate-600">{batchInfoItem.name}</p>
+          </div>
+          <button
+            onClick={() => setBatchInfoItem(null)}
+            className="rounded-lg border border-slate-200 px-3 py-1 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            Close
+          </button>
         </div>
-      )}
+
+        <div className="mt-3 flex flex-wrap gap-4 text-sm text-slate-600">
+          <p>
+            <span className="font-semibold text-slate-800">Total Quantity:</span> {batchTotalQty}
+          </p>
+          <p>
+            <span className="font-semibold text-slate-800">Total Value:</span> {formatValue(batchInfoItem.value)}
+          </p>
+        </div>
+
+        <div className="mt-4 overflow-x-auto">
+          {batchList.length === 0 ? (
+            <p className="text-sm text-slate-600">No batch details available.</p>
+          ) : (
+            <table className="min-w-full text-sm">
+              <thead className="bg-slate-50">
+                <tr className="text-left text-slate-600 font-medium">
+                  <th className="px-3 py-2">Batch Number</th>
+                  <th className="px-3 py-2">Quantity</th>
+                  <th className="px-3 py-2">Expiry Date</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {batchList.map((batch, idx) => (
+                  <tr key={`${batch.batchNumber}-${idx}`} className="hover:bg-slate-50">
+                    <td className="px-3 py-3">{batch.batchNumber || "N/A"}</td>
+                    <td className="px-3 py-3">{batch.quantity ?? 0}</td>
+                    <td className="px-3 py-3">{batch.expiryDate || "N/A"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      </Card>
+    </div>
+  </div>
+)}
     </div>
   );
 }
