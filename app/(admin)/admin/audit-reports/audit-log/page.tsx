@@ -199,69 +199,83 @@ export default function AuditLogPage() {
         )}
       </Card>
       {selected && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-900/40 px-4">
-          <div className="w-full max-w-2xl rounded-2xl bg-white p-5 shadow-2xl">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-semibold text-slate-500">Activity Detail</p>
-                <p className="text-lg font-semibold text-slate-900">{selected.action}</p>
-              </div>
-              <button
-                onClick={() => setSelected(null)}
-                className="rounded-full border border-slate-200 px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-              >
-                Close
-              </button>
-            </div>
-            <div className="mt-3 space-y-2 text-sm text-slate-700">
-              <p>
-                <span className="font-semibold">Timestamp:</span>{" "}
-                {formatIstTimestamp(selected.timestamp)}
-              </p>
-              <p>
-                <span className="font-semibold">User:</span> {selected.user}
-              </p>
-              <p>
-                <span className="font-semibold">IP:</span> {selected.ip}
-              </p>
-              <p className="rounded-lg bg-slate-50 p-3">
-                <span className="font-semibold">Details:</span> {selected.details}
-              </p>
-              {selected.meta && Object.keys(selected.meta || {}).length > 0 && (
-                <div className="rounded-lg bg-slate-50 p-3 space-y-2">
-                  <p className="font-semibold text-slate-800">Meta</p>
-                  <div className="grid gap-2 md:grid-cols-2">
-                    {Object.entries(selected.meta)
-                      .filter(([, value]) => {
-                        if (value === null || value === undefined) return false;
-                        if (typeof value === "object" && !Array.isArray(value) && Object.keys(value).length === 0) return false;
-                        if (Array.isArray(value) && value.length === 0) return false;
-                        return String(value).trim() !== "";
-                      })
-                      .map(([key, value]) => {
-                        let formatted: string;
-                        if (Array.isArray(value)) {
-                          formatted = value.join(", ");
-                        } else if (typeof value === "object") {
-                          formatted = Object.keys(value).length ? JSON.stringify(value) : "";
-                        } else {
-                          formatted = String(value);
-                        }
-                        if (!formatted) return null;
-                        return (
-                          <div key={key} className="rounded-lg border border-slate-100 bg-white px-3 py-2">
-                            <p className="text-xs font-semibold uppercase text-slate-500">{key}</p>
-                            <p className="text-sm text-slate-800 break-words">{formatted}</p>
-                          </div>
-                        );
-                      })}
-                  </div>
-                </div>
-              )}
+  <div
+    className="fixed inset-0 z-40 flex items-center justify-center bg-slate-900/40 px-4"
+    onClick={() => setSelected(null)}   // outside click closes
+  >
+    <div
+      className="w-full max-w-2xl rounded-2xl bg-white p-5 shadow-2xl"
+      onClick={(e: React.MouseEvent<HTMLDivElement>) => e.stopPropagation()} // prevent inside click
+    >
+      <div className="flex items-center justify-between">
+        <div>
+          <p className="text-sm font-semibold text-slate-500">Activity Detail</p>
+          <p className="text-lg font-semibold text-slate-900">{selected.action}</p>
+        </div>
+        <button
+          onClick={() => setSelected(null)}
+          className="rounded-full border border-slate-200 px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+        >
+          Close
+        </button>
+      </div>
+
+      <div className="mt-3 space-y-2 text-sm text-slate-700">
+        <p>
+          <span className="font-semibold">Timestamp:</span>{" "}
+          {formatIstTimestamp(selected.timestamp)}
+        </p>
+        <p>
+          <span className="font-semibold">User:</span> {selected.user}
+        </p>
+        <p>
+          <span className="font-semibold">IP:</span> {selected.ip}
+        </p>
+        <p className="rounded-lg bg-slate-50 p-3">
+          <span className="font-semibold">Details:</span> {selected.details}
+        </p>
+
+        {selected.meta && Object.keys(selected.meta).length > 0 && (
+          <div className="rounded-lg bg-slate-50 p-3 space-y-2">
+            <p className="font-semibold text-slate-800">Meta</p>
+            <div className="grid gap-2 md:grid-cols-2">
+              {Object.entries(selected.meta)
+                .filter(([, value]) => {
+                  if (value === null || value === undefined) return false;
+                  if (typeof value === "object" && !Array.isArray(value) && Object.keys(value).length === 0) return false;
+                  if (Array.isArray(value) && value.length === 0) return false;
+                  return String(value).trim() !== "";
+                })
+                .map(([key, value]) => {
+                  let formatted = "";
+                  if (Array.isArray(value)) formatted = value.join(", ");
+                  else if (typeof value === "object") formatted = JSON.stringify(value);
+                  else formatted = String(value);
+
+                  if (!formatted) return null;
+
+                  return (
+                    <div
+                      key={key}
+                      className="rounded-lg border border-slate-100 bg-white px-3 py-2"
+                    >
+                      <p className="text-xs font-semibold uppercase text-slate-500">
+                        {key}
+                      </p>
+                      <p className="text-sm text-slate-800 break-words">
+                        {formatted}
+                      </p>
+                    </div>
+                  );
+                })}
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </div>
+    </div>
+  </div>
+)}
+
     </div>
   );
 }

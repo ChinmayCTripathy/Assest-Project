@@ -212,96 +212,109 @@ export default function InventoryReceiptsPage() {
         )}
       </Card>
 
-      {selected && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-900/40 px-4">
-          <div className="w-full max-w-3xl rounded-2xl bg-white p-5 shadow-2xl">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-semibold text-slate-500">Receipt Details</p>
-                <p className="text-lg font-semibold text-slate-900">{selected.id}</p>
-              </div>
-              <button
-                onClick={() => setSelected(null)}
-                className="rounded-full border border-slate-200 px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-              >
-                Close
-              </button>
-            </div>
-            <div className="mt-3 space-y-2 text-sm text-slate-700">
-              <p>
-                <span className="font-semibold">Type:</span> {formatReceiptType(selected.type)}
-              </p>
-              <p>
-                <span className="font-semibold">Created At:</span> {formatTimestamp(selected.createdAt)}
-              </p>
-              <p>
-                <span className="font-semibold">Created By:</span> {selected.user?.role || "—"} {selected.user?.level ? `(${selected.user.level})` : ""}
-              </p>
-              {selected.status && (
-                <p>
-                  <span className="font-semibold">Status:</span> {selected.status}
-                </p>
-              )}
-              <div className="rounded-lg bg-slate-50 p-3">
-                {selected.items.map((item, idx) => (
-                  <div key={`${item.name}-${idx}`} className="mt-3 rounded-lg border border-slate-100 bg-white p-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p className="font-semibold text-slate-900">{item.name}</p>
-                      <p className="text-xs font-semibold uppercase text-slate-500">{item.category}</p>
-                    </div>
-                    <p className="mt-1 text-xs text-slate-600">
-                      Qty: {item.quantity} | Value: {formatValue(item.value)} | Unit: {item.unit || "—"}
-                    </p>
-                    {item.batches && item.batches.length > 0 ? (
-                      <div className="mt-2 overflow-x-auto">
-                        <table className="min-w-full text-xs">
-                          <thead>
-                            <tr className="text-left text-slate-500">
-                              <th className="px-2 py-1">Batch Number</th>
-                              <th className="px-2 py-1">Quantity</th>
-                              <th className="px-2 py-1">Expiry Date</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-slate-100">
-                            {item.batches.map((batch, batchIdx) => (
-                              <tr key={`${batch.batchNumber}-${batchIdx}`} className="text-slate-700">
-                                <td className="px-2 py-1">{batch.batchNumber || "N/A"}</td>
-                                <td className="px-2 py-1">{batch.quantity ?? 0}</td>
-                                <td className="px-2 py-1">{batch.expiryDate || "N/A"}</td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    ) : (
-                      <p className="mt-2 text-xs text-slate-500">No batch details available.</p>
-                    )}
-                  </div>
-                ))}
-              </div>
-              {(() => {
-                const totals = getReceiptTotals(selected);
-                return (
-                  <div className="grid gap-2 rounded-lg border border-slate-100 bg-white p-3 md:grid-cols-3">
-                    <div>
-                      <p className="text-xs font-semibold uppercase text-slate-500">Total Quantity</p>
-                      <p className="text-sm font-semibold text-slate-800">{totals.totalQty}</p>
-                    </div>
-                    <div>
-                      <p className="text-xs font-semibold uppercase text-slate-500">Total Value</p>
-                      <p className="text-sm font-semibold text-slate-800">{formatValue(totals.totalValue)}</p>
-                    </div>
-                    <div>
-                      <p className="text-xs font-semibold uppercase text-slate-500">Units</p>
-                      <p className="text-sm font-semibold text-slate-800">{totals.units.join(", ") || "—"}</p>
-                    </div>
-                  </div>
-                );
-              })()}
-            </div>
+{selected && (
+  // Backdrop - clicking here closes the modal
+  <div
+    className="fixed inset-0 z-40 flex items-center justify-center bg-slate-900/40 px-4 overflow-y-auto"
+    onClick={() => setSelected(null)}
+  >
+    // Modal content wrapper - prevents closing when clicking inside
+    <div
+      className="w-full max-w-3xl my-8"  // my-8 gives breathing room when scrolling
+      onClick={(e: React.MouseEvent) => e.stopPropagation()}
+    >
+      <div className="rounded-2xl bg-white p-5 shadow-2xl">
+        <div className="flex items-center justify-between">
+          <div>
+            <p className="text-sm font-semibold text-slate-500">Receipt Details</p>
+            <p className="text-lg font-semibold text-slate-900">{selected.id}</p>
           </div>
+          <button
+            onClick={() => setSelected(null)}
+            className="rounded-full border border-slate-200 px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            Close
+          </button>
         </div>
-      )}
+
+        <div className="mt-3 space-y-2 text-sm text-slate-700">
+          <p>
+            <span className="font-semibold">Type:</span> {formatReceiptType(selected.type)}
+          </p>
+          <p>
+            <span className="font-semibold">Created At:</span> {formatTimestamp(selected.createdAt)}
+          </p>
+          <p>
+            <span className="font-semibold">Created By:</span> {selected.user?.role || "—"} {selected.user?.level ? `(${selected.user.level})` : ""}
+          </p>
+          {selected.status && (
+            <p>
+              <span className="font-semibold">Status:</span> {selected.status}
+            </p>
+          )}
+
+          <div className="rounded-lg bg-slate-50 p-3">
+            {selected.items.map((item, idx) => (
+              <div key={`${item.name}-${idx}`} className="mt-3 rounded-lg border border-slate-100 bg-white p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="font-semibold text-slate-900">{item.name}</p>
+                  <p className="text-xs font-semibold uppercase text-slate-500">{item.category}</p>
+                </div>
+                <p className="mt-1 text-xs text-slate-600">
+                  Qty: {item.quantity} | Value: {formatValue(item.value)} | Unit: {item.unit || "—"}
+                </p>
+                {item.batches && item.batches.length > 0 ? (
+                  <div className="mt-2 overflow-x-auto">
+                    <table className="min-w-full text-xs">
+                      <thead className="bg-slate-50">
+                        <tr className="text-left text-slate-600 font-medium">
+                          <th className="px-2 py-1">Batch Number</th>
+                          <th className="px-2 py-1">Quantity</th>
+                          <th className="px-2 py-1">Expiry Date</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {item.batches.map((batch, batchIdx) => (
+                          <tr key={`${batch.batchNumber}-${batchIdx}`} className="text-slate-700">
+                            <td className="px-2 py-1">{batch.batchNumber || "N/A"}</td>
+                            <td className="px-2 py-1">{batch.quantity ?? 0}</td>
+                            <td className="px-2 py-1">{batch.expiryDate || "N/A"}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <p className="mt-2 text-xs text-slate-500">No batch details available.</p>
+                )}
+              </div>
+            ))}
+          </div>
+
+          {(() => {
+            const totals = getReceiptTotals(selected);
+            return (
+              <div className="grid gap-2 rounded-lg border border-slate-100 bg-white p-3 md:grid-cols-3">
+                <div>
+                  <p className="text-xs font-semibold uppercase text-slate-500">Total Quantity</p>
+                  <p className="text-sm font-semibold text-slate-800">{totals.totalQty}</p>
+                </div>
+                <div>
+                  <p className="text-xs font-semibold uppercase text-slate-500">Total Value</p>
+                  <p className="text-sm font-semibold text-slate-800">{formatValue(totals.totalValue)}</p>
+                </div>
+                <div>
+                  <p className="text-xs font-semibold uppercase text-slate-500">Units</p>
+                  <p className="text-sm font-semibold text-slate-800">{totals.units.join(", ") || "—"}</p>
+                </div>
+              </div>
+            );
+          })()}
+        </div>
+      </div>
+    </div>
+  </div>
+)}
     </div>
   );
 }

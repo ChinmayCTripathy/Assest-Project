@@ -299,168 +299,176 @@ export default function OverstockAlertsPage() {
       </Card>
 
       {/* Redistribution Modal with Auto-filled Category & Location */}
-      {isModalOpen && selectedItem && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-2">
-          <div className="w-full max-w-lg mx-4 rounded-xl bg-white p-3 shadow-2xl max-h-[90vh] overflow-y-auto">
-            <h2 className="text-lg font-bold text-slate-900 mb-3 text-center">Redistribute Item</h2>
+{isModalOpen && selectedItem && (
+  <div
+    className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-2"
+    onClick={closeModal}
+  >
+    <div
+      className="w-full max-w-lg mx-4 rounded-xl bg-white p-3 shadow-2xl max-h-[90vh] overflow-y-auto"
+      onClick={(e) => e.stopPropagation()}
+    >
+      <h2 className="text-lg font-bold text-slate-900 mb-3 text-center">
+        Redistribute Item
+      </h2>
 
-            <div className="grid grid-cols-1 gap-2.5 text-xs">
-              {/* Auto-filled Item Name */}
-              <div>
-                <label className="block font-semibold text-slate-700 mb-0.5">Item Name</label>
-                <input
-                  type="text"
-                  value={itemName}
-                  readOnly
-                  className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-slate-50 cursor-not-allowed"
-                />
-              </div>
-
-              {/* Auto-filled Category */}
-              <div>
-                <label className="block font-semibold text-slate-700 mb-0.5">Category</label>
-                <input
-                  type="text"
-                  value={selectedItem.category || "N/A"}
-                  readOnly
-                  className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-slate-50 cursor-not-allowed"
-                />
-              </div>
-
-              {/* Auto-filled Current Location */}
-              <div>
-                <label className="block font-semibold text-slate-700 mb-0.5">Current Location</label>
-                <input
-                  type="text"
-                  value={fromLocation}
-                  readOnly
-                  className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-slate-50 cursor-not-allowed"
-                />
-              </div>
-
-              {/* To District */}
-              <div>
-                <label className="block font-semibold text-slate-700 mb-0.5">To District *</label>
-                <select
-                  value={toDistrict}
-                  onChange={(e) => {
-                    setToDistrict(e.target.value);
-                    setToBlock("");
-                  }}
-                  className="w-full px-2.5 py-1.5 rounded border border-slate-300 focus:ring-1 focus:ring-amber-500 bg-white"
-                >
-                  <option value="">Select District</option>
-                  {districts.map((dist) => (
-                    <option key={dist} value={dist}>{dist}</option>
-                  ))}
-                </select>
-              </div>
-
-              {/* To Block */}
-              <div>
-                <label className="block font-semibold text-slate-700 mb-0.5">To Block *</label>
-                <select
-                  value={toBlock}
-                  onChange={(e) => setToBlock(e.target.value)}
-                  className="w-full px-2.5 py-1.5 rounded border border-slate-300 focus:ring-1 focus:ring-amber-500 bg-white"
-                >
-                  <option value="">Select Block</option>
-                  {toDistrict && getBlocks(toDistrict).map((block) => (
-                    <option key={block} value={block}>{block}</option>
-                  ))}
-                </select>
-              </div>
-
-              {/* Initiated By */}
-              <div>
-                <label className="block font-semibold text-slate-700 mb-0.5">Initiated By *</label>
-                <input
-                  type="text"
-                  value={initiatedBy}
-                  onChange={(e) => setInitiatedBy(e.target.value)}
-                  className="w-full px-2.5 py-1.5 rounded border border-slate-300 focus:ring-1 focus:ring-amber-500"
-                />
-              </div>
-
-              {/* Date */}
-              <div>
-                <label className="block font-semibold text-slate-700 mb-0.5">Date *</label>
-                <input
-                  type="date"
-                  value={date}
-                  onChange={(e) => setDate(e.target.value)}
-                  className="w-full px-2.5 py-1.5 rounded border border-slate-300 focus:ring-1 focus:ring-amber-500"
-                />
-              </div>
-
-              {/* Quantity to Redistribute */}
-              <div>
-                <label className="block font-semibold text-slate-700 mb-0.5">Quantity to Redistribute *</label>
-                <input
-                  type="number"
-                  value={quantity}
-                  onChange={(e) => setQuantity(e.target.value)}
-                  min="1"
-                  max={selectedItem.currentStock - selectedItem.maxLimit}
-                  className="w-full px-2.5 py-1.5 rounded border border-slate-300 focus:ring-1 focus:ring-amber-500"
-                />
-              </div>
-
-              {/* Max Limit (read-only) */}
-              <div>
-                <label className="block font-semibold text-slate-700 mb-0.5">Max Limit</label>
-                <input
-                  type="number"
-                  value={maxLimit}
-                  readOnly
-                  className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-slate-50 cursor-not-allowed"
-                />
-              </div>
-
-              {/* Remark */}
-              <div>
-                <label className="block font-semibold text-slate-700 mb-0.5">Remark (optional)</label>
-                <textarea
-                  rows={2}
-                  value={remark}
-                  onChange={(e) => setRemark(e.target.value)}
-                  placeholder="Add notes..."
-                  className="w-full px-2.5 py-1.5 rounded border border-slate-300 focus:ring-1 focus:ring-amber-500 resize-none"
-                />
-              </div>
-
-              {/* Attachment */}
-              <div>
-                <label className="block font-semibold text-slate-700 mb-0.5">Attachment (optional)</label>
-                <input
-                  type="file"
-                  accept="image/*,.pdf,.doc,.docx"
-                  onChange={(e) => setUploadedFile(e.target.files?.[0] || null)}
-                  className="w-full text-xs file:mr-2 file:py-1 file:px-2 file:rounded file:border-0 file:text-xs file:font-semibold file:bg-amber-50 file:text-amber-700"
-                />
-                {uploadedFile && (
-                  <p className="mt-1 text-xs text-green-700 truncate">✓ {uploadedFile.name}</p>
-                )}
-              </div>
-            </div>
-
-            <div className="mt-3 flex justify-end gap-2 pt-1">
-              <button
-                onClick={closeModal}
-                className="px-4 py-1.5 text-xs font-medium text-slate-700 border border-slate-300 rounded hover:bg-slate-50 transition"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleSave}
-                className="px-4 py-1.5 text-xs font-bold text-white bg-amber-600 rounded hover:bg-amber-700 transition"
-              >
-                Save & Generate Challan
-              </button>
-            </div>
-          </div>
+      <div className="grid grid-cols-1 gap-2.5 text-xs">
+        {/* Item Name */}
+        <div>
+          <label className="block font-semibold text-slate-700 mb-0.5">Item Name</label>
+          <input
+            type="text"
+            value={itemName}
+            readOnly
+            className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-slate-50 cursor-not-allowed"
+          />
         </div>
-      )}
+
+        {/* Category */}
+        <div>
+          <label className="block font-semibold text-slate-700 mb-0.5">Category</label>
+          <input
+            type="text"
+            value={selectedItem.category || "N/A"}
+            readOnly
+            className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-slate-50 cursor-not-allowed"
+          />
+        </div>
+
+        {/* Current Location */}
+        <div>
+          <label className="block font-semibold text-slate-700 mb-0.5">Current Location</label>
+          <input
+            type="text"
+            value={fromLocation}
+            readOnly
+            className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-slate-50 cursor-not-allowed"
+          />
+        </div>
+
+        {/* To District */}
+        <div>
+          <label className="block font-semibold text-slate-700 mb-0.5">To District *</label>
+          <select
+            value={toDistrict}
+            onChange={(e) => {
+              setToDistrict(e.target.value);
+              setToBlock("");
+            }}
+            className="w-full px-2.5 py-1.5 rounded border border-slate-300 focus:ring-1 focus:ring-amber-500 bg-white"
+          >
+            <option value="">Select District</option>
+            {districts.map((dist) => (
+              <option key={dist} value={dist}>{dist}</option>
+            ))}
+          </select>
+        </div>
+
+        {/* To Block */}
+        <div>
+          <label className="block font-semibold text-slate-700 mb-0.5">To Block *</label>
+          <select
+            value={toBlock}
+            onChange={(e) => setToBlock(e.target.value)}
+            className="w-full px-2.5 py-1.5 rounded border border-slate-300 focus:ring-1 focus:ring-amber-500 bg-white"
+          >
+            <option value="">Select Block</option>
+            {toDistrict && getBlocks(toDistrict).map((block) => (
+              <option key={block} value={block}>{block}</option>
+            ))}
+          </select>
+        </div>
+
+        {/* Initiated By */}
+        <div>
+          <label className="block font-semibold text-slate-700 mb-0.5">Initiated By *</label>
+          <input
+            type="text"
+            value={initiatedBy}
+            onChange={(e) => setInitiatedBy(e.target.value)}
+            className="w-full px-2.5 py-1.5 rounded border border-slate-300 focus:ring-1 focus:ring-amber-500"
+          />
+        </div>
+
+        {/* Date */}
+        <div>
+          <label className="block font-semibold text-slate-700 mb-0.5">Date *</label>
+          <input
+            type="date"
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+            className="w-full px-2.5 py-1.5 rounded border border-slate-300 focus:ring-1 focus:ring-amber-500"
+          />
+        </div>
+
+        {/* Quantity */}
+        <div>
+          <label className="block font-semibold text-slate-700 mb-0.5">Quantity *</label>
+          <input
+            type="number"
+            value={quantity}
+            onChange={(e) => setQuantity(e.target.value)}
+            min="1"
+            max={selectedItem.currentStock - selectedItem.maxLimit}
+            className="w-full px-2.5 py-1.5 rounded border border-slate-300 focus:ring-1 focus:ring-amber-500"
+          />
+        </div>
+
+        {/* Max Limit */}
+        <div>
+          <label className="block font-semibold text-slate-700 mb-0.5">Max Limit</label>
+          <input
+            type="number"
+            value={maxLimit}
+            readOnly
+            className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-slate-50 cursor-not-allowed"
+          />
+        </div>
+
+        {/* Remark */}
+        <div>
+          <label className="block font-semibold text-slate-700 mb-0.5">Remark</label>
+          <textarea
+            rows={2}
+            value={remark}
+            onChange={(e) => setRemark(e.target.value)}
+            className="w-full px-2.5 py-1.5 rounded border border-slate-300 focus:ring-1 focus:ring-amber-500 resize-none"
+          />
+        </div>
+
+        {/* Attachment */}
+        <div>
+          <label className="block font-semibold text-slate-700 mb-0.5">Attachment</label>
+          <input
+            type="file"
+            accept="image/*,.pdf,.doc,.docx"
+            onChange={(e) => setUploadedFile(e.target.files?.[0] || null)}
+            className="w-full text-xs"
+          />
+          {uploadedFile && (
+            <p className="mt-1 text-xs text-green-700">✓ {uploadedFile.name}</p>
+          )}
+        </div>
+      </div>
+
+      <div className="mt-3 flex justify-end gap-2">
+        <button
+          onClick={closeModal}
+          className="px-4 py-1.5 text-xs border rounded"
+        >
+          Cancel
+        </button>
+        <button
+          onClick={handleSave}
+          className="px-4 py-1.5 text-xs bg-amber-600 text-white rounded"
+        >
+          Save & Generate Challan
+        </button>
+      </div>
+    </div>
+  </div>
+)}
+
     </div>
   );
 }

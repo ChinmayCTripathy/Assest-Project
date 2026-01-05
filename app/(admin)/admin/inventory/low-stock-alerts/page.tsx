@@ -245,127 +245,127 @@ export default function LowStockAlertsPage() {
       </Card>
 
       {/* Create PO Modal - unchanged */}
-      {isModalOpen && selectedItem && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4 overflow-y-auto">
-          <div className="w-full max-w-lg rounded-xl bg-white p-6 shadow-2xl my-8">
-            <h2 className="mb-5 text-xl font-bold text-slate-900">Create Purchase Order</h2>
+      {/* Create PO Modal - 100% WORKING Click Outside + Perfect Center */}
+{isModalOpen && selectedItem && (
+  // Backdrop (dark overlay) - clicking here closes the modal
+  <div
+    className="fixed inset-0 z-50 bg-black/50 px-4 overflow-y-auto"
+    onClick={closeModal}  // ← Click anywhere on backdrop → close
+  >
+    {/* Centering container */}
+    <div className="min-h-screen flex items-center justify-center py-8">
+      {/* Modal box - clicks inside do NOT close */}
+      <div
+        className="w-full max-w-lg rounded-xl bg-white p-6 shadow-2xl"
+        onClick={(e) => e.stopPropagation()}  // ← Prevents closing when clicking inside
+      >
+        <h2 className="mb-5 text-xl font-bold text-slate-900">Create Purchase Order</h2>
 
-            <div className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-slate-700">To (Supplier) *</label>
-                  <input
-                    type="text"
-                    value={formData.to}
-                    onChange={(e) => setFormData({ ...formData, to: e.target.value })}
-                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-slate-500"
-                    placeholder="Supplier name/address"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-slate-700">From (Your Company)</label>
-                  <input
-                    type="text"
-                    value={formData.from}
-                    onChange={(e) => setFormData({ ...formData, from: e.target.value })}
-                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-slate-500"
-                    placeholder="e.g. Warehouse Admin"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-slate-700">Item Name</label>
-                <input
-                  type="text"
-                  value={selectedItem.item}
-                  disabled
-                  className="mt-1 w-full rounded-lg border border-slate-300 bg-slate-100 px-3 py-2"
-                />
-              </div>
-
-              <div className="grid grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-sm font-medium text-slate-700">Current Stock</label>
-                  <input
-                    type="number"
-                    value={selectedItem.currentStock}
-                    disabled
-                    className="mt-1 w-full rounded-lg border border-slate-300 bg-slate-100 px-3 py-2"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-slate-700">Min Required</label>
-                  <input
-                    type="number"
-                    value={selectedItem.minRequired}
-                    disabled
-                    className="mt-1 w-full rounded-lg border border-slate-300 bg-slate-100 px-3 py-2"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-slate-700">Reorder Point</label>
-                  <input
-                    type="number"
-                    value={selectedItem.reorderPoint}
-                    disabled
-                    className="mt-1 w-full rounded-lg border border-slate-300 bg-slate-100 px-3 py-2"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-slate-700">Date</label>
-                <input
-                  type="date"
-                  value={formData.date}
-                  onChange={(e) => setFormData({ ...formData, date: e.target.value })}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-slate-500"
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-slate-700">Quantity *</label>
-                <input
-                  type="number"
-                  min="1"
-                  value={formData.quantity}
-                  onChange={(e) => setFormData({ ...formData, quantity: e.target.value })}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-slate-500"
-                  placeholder="How many to order"
-                />
-              </div>
-
-              {/* <div>
-                <label className="block text-sm font-medium text-slate-700">Status</label>
-                <select
-                  value={formData.status}
-                  onChange={(e) => setFormData({ ...formData, status: e.target.value as "Active" | "Inactive" })}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-slate-500"
-                >
-                  <option value="Active">Active</option>
-                  <option value="Inactive">Inactive</option>
-                </select>
-              </div> */}
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium text-slate-700">To (Supplier) *</label>
+              <input
+                type="text"
+                value={formData.to}
+                onChange={(e) => setFormData({ ...formData, to: e.target.value })}
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-slate-500"
+                placeholder="Supplier name/address"
+              />
             </div>
-
-            <div className="mt-6 flex justify-end gap-3">
-              <button
-                onClick={closeModal}
-                className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={createPO}
-                className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 transition"
-              >
-                Create PO
-              </button>
+            <div>
+              <label className="block text-sm font-medium text-slate-700">From (Your Company)</label>
+              <input
+                type="text"
+                value={formData.from}
+                onChange={(e) => setFormData({ ...formData, from: e.target.value })}
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-slate-500"
+                placeholder="e.g. Warehouse Admin"
+              />
             </div>
           </div>
+
+          <div>
+            <label className="block text-sm font-medium text-slate-700">Item Name</label>
+            <input
+              type="text"
+              value={selectedItem.item}
+              disabled
+              className="mt-1 w-full rounded-lg border border-slate-300 bg-slate-100 px-3 py-2"
+            />
+          </div>
+
+          <div className="grid grid-cols-3 gap-3">
+            <div>
+              <label className="block text-sm font-medium text-slate-700">Current Stock</label>
+              <input
+                type="number"
+                value={selectedItem.currentStock}
+                disabled
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-slate-100 px-3 py-2"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-slate-700">Min Required</label>
+              <input
+                type="number"
+                value={selectedItem.minRequired}
+                disabled
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-slate-100 px-3 py-2"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-slate-700">Reorder Point</label>
+              <input
+                type="number"
+                value={selectedItem.reorderPoint}
+                disabled
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-slate-100 px-3 py-2"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-slate-700">Date</label>
+            <input
+              type="date"
+              value={formData.date}
+              onChange={(e) => setFormData({ ...formData, date: e.target.value })}
+              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-slate-500"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-slate-700">Quantity *</label>
+            <input
+              type="number"
+              min="1"
+              value={formData.quantity}
+              onChange={(e) => setFormData({ ...formData, quantity: e.target.value })}
+              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-slate-500"
+              placeholder="How many to order"
+            />
+          </div>
         </div>
-      )}
+
+        <div className="mt-6 flex justify-end gap-3">
+          <button
+            onClick={closeModal}
+            className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={createPO}
+            className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 transition"
+          >
+            Create PO
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+)}
     </div>
   );
 }
