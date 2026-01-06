@@ -68,7 +68,8 @@ export default function IncidentLogsPage() {
         try {
             const res = await fetch(`${apiUrl}/assets/admin-list?pageSize=1000`, { headers: { "ngrok-skip-browser-warning": "true" } });
             const data = await res.json();
-            setAssetOptions(data.data || []);
+            // Backend returns raw array for /admin-list, but pagination wrapper returns { data: [] }
+            setAssetOptions(Array.isArray(data) ? data : data.data || []);
         } catch (err) {
             console.error("Failed to load assets", err);
         }
@@ -113,6 +114,22 @@ export default function IncidentLogsPage() {
         }
     };
 
+    const resetForm = () => {
+        setForm({
+            assetName: "",
+            assetId: "",
+            type: "",
+            category: "",
+            date: new Date().toISOString().split('T')[0],
+            incidentType: "Observation",
+            description: "",
+            status: "",
+            location: "",
+            amcEnd: "",
+            reportedBy: ""
+        });
+    };
+
     const mainSubmit = async () => {
         try {
             await fetch(`${apiUrl}/maintenance/logs`, {
@@ -121,25 +138,29 @@ export default function IncidentLogsPage() {
                 body: JSON.stringify(form)
             });
             setShowModal(false);
-            fetchLogs(); // Reload
-            // Reset form
-            setForm({
-                assetName: "",
-                assetId: "",
-                type: "",
-                category: "",
-                date: new Date().toISOString().split('T')[0],
-                incidentType: "Observation",
-                description: "",
-                status: "",
-                location: "",
-                amcEnd: "",
-                reportedBy: ""
-            });
+            fetchLogs();
+            resetForm();
         } catch (err) {
             alert("Failed to save");
         }
-    }
+    };
+
+    const handleClose = () => {
+        setShowModal(false);
+        resetForm();
+    };
+
+    // AMC Expiry Check
+    const isAmcExpired = () => {
+        if (!form.amcEnd || form.amcEnd === "N/A" || form.amcEnd === "-") return false;
+        const expiry = new Date(form.amcEnd);
+        const today = new Date();
+        // Reset time parts for accurate date comparison
+        today.setHours(0, 0, 0, 0);
+        return expiry < today;
+    };
+
+    const amcExpired = isAmcExpired();
 
     // Filter Logic
     const filteredLogs = logs.filter(l =>
@@ -216,8 +237,8 @@ export default function IncidentLogsPage() {
                                     </td>
                                     <td className="px-4 py-3">
                                         <span className={`inline-flex items-center gap-1.5 px-2 py-1 rounded text-xs font-semibold ${log.incidentType === 'Error' ? 'bg-rose-50 text-rose-700' :
-                                                log.incidentType === 'Warning' ? 'bg-amber-50 text-amber-700' :
-                                                    'bg-blue-50 text-blue-700'
+                                            log.incidentType === 'Warning' ? 'bg-amber-50 text-amber-700' :
+                                                'bg-blue-50 text-blue-700'
                                             }`}>
                                             {log.incidentType === 'Error' ? <AlertTriangle className="h-3 w-3" /> : <FileText className="h-3 w-3" />}
                                             {log.incidentType}
@@ -244,7 +265,7 @@ export default function IncidentLogsPage() {
                             <h3 className="font-bold text-lg text-slate-800 flex items-center gap-2">
                                 <Plus className="h-5 w-5 text-emerald-600" /> New Incident Log
                             </h3>
-                            <button onClick={() => setShowModal(false)} className="text-slate-400 hover:text-slate-600">✕</button>
+                            <button onClick={handleClose} className="text-slate-400 hover:text-slate-600">✕</button>
                         </div>
 
                         <div className="p-6 grid gap-6 grid-cols-2 max-h-[80vh] overflow-y-auto">
@@ -281,9 +302,21 @@ export default function IncidentLogsPage() {
                                     </div>
                                     <div className="col-span-2">
                                         <label className="text-xs font-bold text-slate-400 uppercase">AMC End Date</label>
-                                        <input className="w-full bg-transparent text-sm font-semibold text-slate-700" disabled value={form.amcEnd} placeholder="-" />
+                                        <div className="flex items-center gap-2">
+                                            <input className={`w-full bg-transparent text-sm font-semibold ${amcExpired ? "text-rose-600" : "text-slate-700"}`} disabled value={form.amcEnd} placeholder="-" />
+                                            {amcExpired && <span className="text-[10px] font-bold text-white bg-rose-500 px-1.5 py-0.5 rounded">EXPIRED</span>}
+                                        </div>
                                     </div>
                                 </div>
+                                {amcExpired && (
+                                    <div className="flex items-start gap-2 p-3 bg-rose-50 border border-rose-100 rounded-lg">
+                                        <AlertTriangle className="h-4 w-4 text-rose-600 mt-0.5" />
+                                        <div>
+                                            <p className="text-sm font-semibold text-rose-700">AMC Expired!</p>
+                                            <p className="text-xs text-rose-600">You cannot modify or log incidents for assets with expired maintenance contracts. Please renew the AMC first.</p>
+                                        </div>
+                                    </div>
+                                )}
                             </div>
 
                             {/* Column 2: Log Details */}
@@ -304,6 +337,7 @@ export default function IncidentLogsPage() {
                                         className="w-full p-2 border border-slate-300 rounded-lg text-sm"
                                         value={form.incidentType}
                                         onChange={e => setForm({ ...form, incidentType: e.target.value })}
+                                        disabled={amcExpired}
                                     >
                                         <option>Observation</option>
                                         <option>Warning</option>
@@ -315,28 +349,36 @@ export default function IncidentLogsPage() {
                                 <div>
                                     <label className="block text-sm font-semibold text-slate-700 mb-1">Description / Technician Note</label>
                                     <textarea
-                                        className="w-full p-2 border border-slate-300 rounded-lg text-sm h-24 resize-none focus:ring-2 focus:ring-emerald-500"
+                                        className="w-full p-2 border border-slate-300 rounded-lg text-sm h-24 resize-none focus:ring-2 focus:ring-emerald-500 disabled:bg-slate-50 disabled:text-slate-400"
                                         placeholder="Describe the issue, error codes, or observations..."
                                         value={form.description}
                                         onChange={e => setForm({ ...form, description: e.target.value })}
+                                        disabled={amcExpired}
                                     />
                                 </div>
 
                                 <div>
                                     <label className="block text-sm font-semibold text-slate-700 mb-1">Reported By</label>
                                     <input
-                                        className="w-full p-2 border border-slate-300 rounded-lg text-sm"
+                                        className="w-full p-2 border border-slate-300 rounded-lg text-sm disabled:bg-slate-50 disabled:text-slate-400"
                                         placeholder="Technician Name / ID"
                                         value={form.reportedBy}
                                         onChange={e => setForm({ ...form, reportedBy: e.target.value })}
+                                        disabled={amcExpired}
                                     />
                                 </div>
                             </div>
                         </div>
 
                         <div className="bg-slate-50 border-t border-slate-200 p-4 flex justify-end gap-3">
-                            <button onClick={() => setShowModal(false)} className="px-4 py-2 text-sm font-medium text-slate-600 hover:text-slate-800">Cancel</button>
-                            <button onClick={mainSubmit} className="px-6 py-2 text-sm font-bold text-white bg-emerald-600 rounded-lg hover:bg-emerald-700 shadow-sm">Save Incident Log</button>
+                            <button onClick={handleClose} className="px-4 py-2 text-sm font-medium text-slate-600 hover:text-slate-800">Cancel</button>
+                            <button
+                                onClick={mainSubmit}
+                                disabled={amcExpired}
+                                className="px-6 py-2 text-sm font-bold text-white bg-emerald-600 rounded-lg hover:bg-emerald-700 shadow-sm disabled:bg-slate-300 disabled:cursor-not-allowed"
+                            >
+                                {amcExpired ? "AMC Expired" : "Save Incident Log"}
+                            </button>
                         </div>
                     </div>
                 </div>
