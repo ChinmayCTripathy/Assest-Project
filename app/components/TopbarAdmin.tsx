@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { createPortal } from "react-dom";
 import { Bell, Menu, X } from "lucide-react";
 import Image from "next/image";
@@ -15,6 +15,7 @@ export default function TopbarAdmin({ navOpen, onToggleNav, isMobile = false }: 
   const [notifications, setNotifications] = useState<{ timestamp: string; action: string; details: string }[]>([]);
   const [selectedNotification, setSelectedNotification] = useState<{ timestamp: string; action: string; details: string } | null>(null);
   const [mounted, setMounted] = useState(false);
+  const dropdownRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -52,6 +53,25 @@ export default function TopbarAdmin({ navOpen, onToggleNav, isMobile = false }: 
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  useEffect(() => {
+  // Only add listener if dropdown is open
+  if (!showNotifications) return;
+
+  const handleClickOutside = (event: MouseEvent) => {
+    if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+      setShowNotifications(false);
+    }
+  };
+
+  // Add listener
+  document.addEventListener('mousedown', handleClickOutside);
+
+  // Cleanup listener on unmount or when dropdown closes
+  return () => {
+    document.removeEventListener('mousedown', handleClickOutside);
+  };
+}, [showNotifications]);
 
   return (
     <header className="fixed top-0 left-0 right-0 z-40 flex min-h-[72px] flex-col items-start gap-2 border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur md:flex-row md:items-center md:justify-between md:gap-3 md:px-6">
@@ -116,32 +136,40 @@ export default function TopbarAdmin({ navOpen, onToggleNav, isMobile = false }: 
             <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-rose-500"></span>
           </button>
           {showNotifications && (
-            <div className="absolute right-0 mt-2 w-72 rounded-2xl border border-slate-200 bg-white p-3 shadow-xl">
-              <div className="mb-2 flex items-center justify-between">
-                <p className="text-sm font-semibold text-slate-800">Notifications</p>
-                <button onClick={() => setShowNotifications(false)} className="text-xs font-semibold text-slate-500 hover:text-slate-700">
-                  Close
-                </button>
-              </div>
-              {notifications.length === 0 ? (
-                <p className="text-xs text-slate-500">No recent activity.</p>
-              ) : (
-                <ul className="space-y-2">
-                  {notifications.map((n) => (
-                    <li
-                      key={n.timestamp + n.action}
-                      className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-700 hover:bg-slate-100 cursor-pointer"
-                      onClick={() => setSelectedNotification(n)}
-                    >
-                      <p className="font-semibold text-slate-800">{n.action}</p>
-                      <p className="line-clamp-2">{n.details}</p>
-                      <p className="text-[10px] text-slate-500">{new Date(n.timestamp).toLocaleString()}</p>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          )}
+      <div 
+        ref={dropdownRef} 
+        className="absolute right-0 mt-2 w-72 rounded-2xl border border-slate-200 bg-white p-3 shadow-xl z-50"
+      >
+        <div className="mb-2 flex items-center justify-between">
+          <p className="text-sm font-semibold text-slate-800">Notifications</p>
+          <button 
+            onClick={() => setShowNotifications(false)} 
+            className="text-xs font-semibold text-slate-500 hover:text-slate-700"
+          >
+            Close
+          </button>
+        </div>
+        {notifications.length === 0 ? (
+          <p className="text-xs text-slate-500">No recent activity.</p>
+        ) : (
+          <ul className="space-y-2">
+            {notifications.map((n) => (
+              <li
+                key={n.timestamp + n.action}
+                className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-700 hover:bg-slate-100 cursor-pointer"
+                onClick={() => setSelectedNotification(n)}
+              >
+                <p className="font-semibold text-slate-800">{n.action}</p>
+                <p className="line-clamp-2">{n.details}</p>
+                <p className="text-[10px] text-slate-500">
+                  {new Date(n.timestamp).toLocaleString()}
+                </p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    )}
         </div>
         <div className="flex min-w-0 w-full items-center gap-3 rounded-full border border-slate-200 bg-white px-3 py-2 shadow-sm md:w-auto">
           <div className="flex h-10 w-10 flex-none items-center justify-center rounded-full bg-slate-900 text-white">{initials}</div>

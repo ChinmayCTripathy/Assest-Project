@@ -218,7 +218,6 @@ export default function InventoryReceiptsPage() {
     className="fixed inset-0 z-40 flex items-center justify-center bg-slate-900/40 px-4 overflow-y-auto"
     onClick={() => setSelected(null)}
   >
-    // Modal content wrapper - prevents closing when clicking inside
     <div
       className="w-full max-w-3xl my-8"  // my-8 gives breathing room when scrolling
       onClick={(e: React.MouseEvent) => e.stopPropagation()}

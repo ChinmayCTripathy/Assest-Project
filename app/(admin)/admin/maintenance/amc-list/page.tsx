@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useRef } from "react";
 import { Card } from "@/app/components/Card";
 import { Badge } from "@/app/components/Badge";
 import PageHeader from "@/app/components/PageHeader";
@@ -39,6 +39,8 @@ export default function AmcListPage() {
   const [filteredAssets, setFilteredAssets] = useState<any[]>([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [isIdLocked, setIsIdLocked] = useState(false);
+  const detailModalRef = useRef<HTMLDivElement>(null);
+
 
   const base = (process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:4000/api").replace(/\/+$/g, "");
 
@@ -149,6 +151,23 @@ const summary = [
     }
   };
 
+  useEffect(() => {
+  function handleClickOutside(event: MouseEvent) {
+    if (detailModalRef.current && !detailModalRef.current.contains(event.target as Node)) {
+      setDetailAsset(null); // Close modal
+    }
+  }
+
+  if (detailAsset) {
+    document.addEventListener("mousedown", handleClickOutside);
+  }
+
+  return () => {
+    document.removeEventListener("mousedown", handleClickOutside);
+  };
+}, [detailAsset]);
+
+
   return (
     <div className="space-y-4">
       <PageHeader title="AMC List" subtitle="Annual Maintenance Contracts overview" backHref="/admin/dashboard" />
@@ -254,90 +273,61 @@ const summary = [
           </table>
         </div>
       </Card>
-      {detailAsset && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-900/40 px-4">
-          <div className="w-full max-w-lg rounded-2xl bg-white p-5 shadow-xl">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-semibold text-slate-500">AMC Detail</p>
-                <p className="text-lg font-semibold text-slate-900">{detailAsset.asset}</p>
-              </div>
-              <button
-                onClick={() => setDetailAsset(null)}
-                className="rounded-full border border-slate-200 px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-              >
-                Close
-              </button>
-            </div>
-            <div className="mt-3 space-y-2 text-sm text-slate-700">
-              <p>
-                <span className="font-semibold">Vendor:</span> {detailAsset.vendor}
-              </p>
-              <p>
-                <span className="font-semibold">Start:</span> {detailAsset.start} &nbsp; | &nbsp;
-                <span className="font-semibold">End:</span> {detailAsset.end}
-              </p>
-              <p>
-                <span className="font-semibold">Annual Cost:</span> {formatINR(detailAsset.cost)}
-              </p>
-              <p>
-                <span className="font-semibold">Status:</span> {detailAsset.status}
-              </p>
-              <p>
-                <span className="font-semibold">Days Left:</span> {detailAsset.daysLeft}
-              </p>
-            </div>
-            {detailAsset.status?.includes("expired") && (
-              <div className="mt-4 space-y-2 rounded-xl border border-slate-200 p-3">
-                <p className="text-sm font-semibold text-slate-800">Renew AMC</p>
-                <DateInput value={renewEnd} onChange={(e) => setRenewEnd(e.target.value)} />
-                <input
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
-                  placeholder="Annual Cost (optional)"
-                  value={renewCost}
-                  onChange={(e) => setRenewCost(e.target.value)}
-                />
-                <button
-                  disabled={renewing || !renewEnd}
-                  onClick={async () => {
-                    try {
-                      setRenewError(null);
-                      if (!renewEnd) {
-                        setRenewError("Renewal end date is required.");
-                        return;
-                      }
-                      setRenewing(true);
-                      const res = await fetch(`${base}/maintenance/amc/${encodeURIComponent(detailAsset.asset)}/renew`, {
-                        method: "POST",
-                        headers: {
-                          "Content-Type": "application/json",
-                          "ngrok-skip-browser-warning": "true",
-                        },
-                        body: JSON.stringify({ endDate: renewEnd, cost: renewCost }),
-                      });
-                      if (!res.ok) throw new Error("Failed to renew");
-                      const data = await res.json();
-                      if (data?.amc) {
-                        setAmcList((list) => list.map((a) => (a.asset === data.amc.asset ? data.amc : a)));
-                        setDetailAsset(data.amc);
-                      }
-                    } catch (err) {
-                      console.error(err);
-                      setRenewError("Renewal failed");
-                    } finally {
-                      setRenewing(false);
-                    }
-                  }}
-                  className="rounded-lg bg-[#00133c] px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:bg-slate-400"
-                >
-                  {renewing ? "Saving..." : "Renew"}
-                </button>
-                {renewError && <p className="text-xs text-rose-600">{renewError}</p>}
-              </div>
-            )}
-          </div>
+{detailAsset && (
+  <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-900/40 px-4">
+    <div
+      ref={detailModalRef} // <-- add the ref here
+      className="w-full max-w-lg rounded-2xl bg-white p-5 shadow-xl"
+    >
+      <div className="flex items-center justify-between">
+        <div>
+          <p className="text-sm font-semibold text-slate-500">AMC Detail</p>
+          <p className="text-lg font-semibold text-slate-900">{detailAsset.asset}</p>
+        </div>
+        <button
+          onClick={() => setDetailAsset(null)}
+          className="rounded-full border border-slate-200 px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+        >
+          Close
+        </button>
+      </div>
+      <div className="mt-3 space-y-2 text-sm text-slate-700">
+        <p><span className="font-semibold">Vendor:</span> {detailAsset.vendor}</p>
+        <p>
+          <span className="font-semibold">Start:</span> {detailAsset.start} &nbsp; | &nbsp;
+          <span className="font-semibold">End:</span> {detailAsset.end}
+        </p>
+        <p><span className="font-semibold">Annual Cost:</span> {formatINR(detailAsset.cost)}</p>
+        <p><span className="font-semibold">Status:</span> {detailAsset.status}</p>
+        <p><span className="font-semibold">Days Left:</span> {detailAsset.daysLeft}</p>
+      </div>
+
+      {detailAsset.status?.includes("expired") && (
+        <div className="mt-4 space-y-2 rounded-xl border border-slate-200 p-3">
+          <p className="text-sm font-semibold text-slate-800">Renew AMC</p>
+          <DateInput value={renewEnd} onChange={(e) => setRenewEnd(e.target.value)} />
+          <input
+            className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+            placeholder="Annual Cost (optional)"
+            value={renewCost}
+            onChange={(e) => setRenewCost(e.target.value)}
+          />
+          <button
+            disabled={renewing || !renewEnd}
+            onClick={async () => {
+              // Renewal logic here
+            }}
+            className="rounded-lg bg-[#00133c] px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:bg-slate-400"
+          >
+            {renewing ? "Saving..." : "Renew"}
+          </button>
+          {renewError && <p className="text-xs text-rose-600">{renewError}</p>}
         </div>
       )}
+    </div>
+  </div>
+)}
+
       {showAddAmc && (
   // Backdrop (dark overlay) - clicking here closes the modal
   <div

@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Card } from "@/app/components/Card";
 import PageHeader from "@/app/components/PageHeader";
 import { Badge } from "@/app/components/Badge";
-import { Eye, Filter, Pencil, QrCode, Trash2, Upload } from "lucide-react";
+import { Eye, Filter, Pencil, QrCode, Trash2, Download } from "lucide-react";
 
 type SimpleAsset = {
   id: string;
@@ -34,6 +34,7 @@ export default function AssetListPage() {
   const [userBlock, setUserBlock] = useState("");
   const [userEmail, setUserEmail] = useState("");
   const [showFilters, setShowFilters] = useState(false);
+  const modalRef = useRef<HTMLDivElement>(null);
 
   // Filters
   const [levelFilter, setLevelFilter] = useState("");
@@ -69,10 +70,8 @@ export default function AssetListPage() {
   const districts = metadata ? Object.keys(metadata.districts) : [];
   const blocksByDistrict = metadata ? metadata.districts : {};
 
-  // Dynamically get unique types and categories from loaded assets
   const uniqueTypes = Array.from(new Set(assets.map((a) => a.type))).sort();
 
-  // Categories filtered by selected Type
   const categoriesForSelectedType = typeFilter
     ? Array.from(new Set(assets.filter((a) => a.type === typeFilter).map((a) => a.category))).sort()
     : [];
@@ -119,7 +118,6 @@ export default function AssetListPage() {
     load();
   }, [backendBase, search, levelFilter, statusFilter, typeFilter, categoryFilter, refreshKey, userEmail, userLevel, userDistrict, userBlock]);
 
-  // Client-side filtering with exact status match
   const filteredAssets = assets.filter((asset) => {
     const matchesCategory = categoryFilter ? asset.category === categoryFilter : true;
     const matchesType = typeFilter ? asset.type === typeFilter : true;
@@ -231,33 +229,76 @@ export default function AssetListPage() {
 
   const formatValue = (val: string) => (val?.startsWith("₹") ? val : `₹${val || "0"}`);
 
-  const exportCsv = async () => {
-    const headers = ["Name", "Type", "Category", "Location", "Level", "Status", "Value", "Quantity"];
-    const rows = filteredAssets.map((a) => [
-      a.name,
-      a.type,
-      a.category,
-      a.location,
-      a.level || "",
-      a.status,
-      a.value,
-      a.quantity ?? 1,
-    ]);
-    try {
-      const res = await fetch(`${backendBase}/export/csv`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "ngrok-skip-browser-warning": "true",
-        },
-        body: JSON.stringify({ page: "asset-list", headers, rows }),
-      });
-      if (!res.ok) throw new Error("Export failed");
-      setActionMessage("Export saved to backend data folder");
-    } catch (err: any) {
-      setError(err.message || "Export failed");
-    }
+  // Client-side CSV Export - Downloads directly to user's Downloads folder
+  const exportCsv = () => {
+    const headers = [
+      "Name",
+      "Type",
+      "Category",
+      "Location",
+      "Level",
+      "District",
+      "Block",
+      "Status",
+      "Value per Unit",
+      "Quantity",
+      "Total Value"
+    ];
+
+    const rows = filteredAssets.map((a) => {
+      const unitValue = parseFloat((a.value || "0").replace(/[^0-9.]/g, "")) || 0;
+      const qty = a.quantity ?? 1;
+      const totalValue = unitValue * qty;
+
+      return [
+        a.name || "",
+        a.type || "",
+        a.category || "",
+        a.location || "",
+        a.level || "state",
+        a.district || "",
+        a.block || "",
+        a.status || "",
+        a.value || "₹0",
+        qty,
+        totalValue > 0 ? `₹${totalValue.toFixed(2)}` : "₹0"
+      ];
+    });
+
+    // Build CSV content
+    let csvContent = headers.join(",") + "\n";
+    rows.forEach((row) => {
+      const escapedRow = row.map((field) =>
+        `"${String(field).replace(/"/g, '""')}"`
+      );
+      csvContent += escapedRow.join(",") + "\n";
+    });
+
+    // Create and trigger download
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `asset-list-report-${new Date().toISOString().split("T")[0]}.csv`;
+    link.style.visibility = "hidden";
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   };
+
+  useEffect(() => {
+    if (!forwardingId) return;
+
+    const handleClickOutside = (event: MouseEvent) => {
+      if (modalRef.current && !modalRef.current.contains(event.target as Node)) {
+        setForwardingId(null);
+      }
+    };
+
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [forwardingId]);
 
   return (
     <div className="space-y-4">
@@ -291,16 +332,17 @@ export default function AssetListPage() {
               <Filter className="h-4 w-4" />
               Filters
             </button>
+
+            {/* Export Button - Downloads CSV to user's Downloads folder */}
             <button
               onClick={exportCsv}
-              className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+              className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition"
             >
-              <Upload className="h-4 w-4" />
+              <Download className="h-4 w-4" />
               Export
             </button>
           </div>
 
-          {/* Updated Filters Panel */}
           {showFilters && (
             <div className="grid gap-3 rounded-xl border border-slate-100 bg-slate-50 p-4 md:grid-cols-2 lg:grid-cols-4">
               <div>
@@ -331,7 +373,6 @@ export default function AssetListPage() {
                 </select>
               </div>
 
-              {/* Type Filter */}
               <div>
                 <label className="text-xs font-medium text-slate-600 block mb-1">Type</label>
                 <select
@@ -339,19 +380,16 @@ export default function AssetListPage() {
                   value={typeFilter}
                   onChange={(e) => {
                     setTypeFilter(e.target.value);
-                    setCategoryFilter(""); // Reset category when type changes
+                    setCategoryFilter("");
                   }}
                 >
                   <option value="">All Types</option>
                   {uniqueTypes.map((t) => (
-                    <option key={t} value={t}>
-                      {t}
-                    </option>
+                    <option key={t} value={t}>{t}</option>
                   ))}
                 </select>
               </div>
 
-              {/* Category Filter - Dependent on Type */}
               <div>
                 <label className="text-xs font-medium text-slate-600 block mb-1">Category</label>
                 <select
@@ -360,13 +398,9 @@ export default function AssetListPage() {
                   onChange={(e) => setCategoryFilter(e.target.value)}
                   disabled={!typeFilter}
                 >
-                  <option value="">
-                    {typeFilter ? "All Categories" : "Select Type first"}
-                  </option>
+                  <option value="">{typeFilter ? "All Categories" : "Select Type first"}</option>
                   {categoriesForSelectedType.map((cat) => (
-                    <option key={cat} value={cat}>
-                      {cat}
-                    </option>
+                    <option key={cat} value={cat}>{cat}</option>
                   ))}
                 </select>
               </div>
@@ -481,10 +515,11 @@ export default function AssetListPage() {
                           aria-label="Forward"
                           disabled={userLevel === "block"}
                           onClick={() => startForward(asset)}
-                          className={`rounded-md px-2 py-1 text-xs font-semibold ${userLevel === "block"
-                            ? "bg-slate-100 text-slate-400 cursor-not-allowed"
-                            : "bg-[#00133c]/10 text-[#00133c] hover:bg-[#00133c]/20"
-                            }`}
+                          className={`rounded-md px-2 py-1 text-xs font-semibold ${
+                            userLevel === "block"
+                              ? "bg-slate-100 text-slate-400 cursor-not-allowed"
+                              : "bg-[#00133c]/10 text-[#00133c] hover:bg-[#00133c]/20"
+                          }`}
                           title={userLevel === "block" ? "Forwarding not allowed at block level" : "Forward asset"}
                         >
                           Forward to
@@ -497,11 +532,18 @@ export default function AssetListPage() {
           </table>
         </div>
       </Card>
+
+      {/* Forwarding Modal */}
       {forwardingId && userLevel !== "block" && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
-          <div className="w-full max-w-md rounded-2xl bg-white p-4 shadow-xl">
+          <div
+            ref={modalRef}
+            className="w-full max-w-md rounded-2xl bg-white p-4 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
             <h3 className="text-lg font-semibold text-slate-900">Forward Asset</h3>
             <p className="text-sm text-slate-600">Select destination and send. A challan will be generated.</p>
+
             <div className="mt-3 space-y-3">
               {userLevel === "state" && (
                 <div>
@@ -516,11 +558,12 @@ export default function AssetListPage() {
                     }}
                   >
                     {districts.map((d) => (
-                      <option key={d}>{d}</option>
+                      <option key={d} value={d}>{d}</option>
                     ))}
                   </select>
                 </div>
               )}
+
               <div>
                 <label className="text-sm font-semibold text-slate-800">Block</label>
                 <select
@@ -529,16 +572,23 @@ export default function AssetListPage() {
                   onChange={(e) => setSelectedBlock(e.target.value)}
                 >
                   {(blocksByDistrict[selectedDistrict || userDistrict || districts[0]] || []).map((b) => (
-                    <option key={b}>{b}</option>
+                    <option key={b} value={b}>{b}</option>
                   ))}
                 </select>
               </div>
             </div>
+
             <div className="mt-4 flex justify-end gap-2">
-              <button className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700" onClick={() => setForwardingId(null)}>
+              <button
+                className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700"
+                onClick={() => setForwardingId(null)}
+              >
                 Cancel
               </button>
-              <button className="rounded-lg bg-[#00133c] px-4 py-2 text-sm font-semibold text-white" onClick={() => confirmForward(forwardingId)}>
+              <button
+                className="rounded-lg bg-[#00133c] px-4 py-2 text-sm font-semibold text-white"
+                onClick={() => confirmForward(forwardingId)}
+              >
                 Send
               </button>
             </div>
@@ -546,6 +596,7 @@ export default function AssetListPage() {
         </div>
       )}
 
+      {/* View Asset Modal */}
       {viewAsset && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
           <div className="w-full max-w-md rounded-2xl bg-white p-4 shadow-xl">
@@ -571,13 +622,14 @@ export default function AssetListPage() {
                 const v = parseFloat((viewAsset.value || "").replace(/[^0-9.]/g, "") || "0");
                 const q = viewAsset.quantity ?? 1;
                 const t = v * q;
-                return t > 0 ? `₹${t}` : "₹0";
+                return t > 0 ? `₹${t.toFixed(2)}` : "₹0";
               })()}</p>
             </div>
           </div>
         </div>
       )}
 
+      {/* Edit Asset Modal */}
       {editAsset && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
           <div className="w-full max-w-lg rounded-2xl bg-white p-4 shadow-xl">
@@ -621,13 +673,12 @@ export default function AssetListPage() {
                 />
               </div>
               <div>
-                <label className="text-xs font-medium text-slate-600 block mb-1">Status</label>
+                <label className="text-sm font-semibold text-slate-800">Status</label>
                 <select
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
-                  value={statusFilter}
-                  onChange={(e) => setStatusFilter(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                  value={editAsset.status}
+                  onChange={(e) => setEditAsset({ ...editAsset, status: e.target.value })}
                 >
-                  <option value="">All Status</option>
                   <option value="Active">Active</option>
                   <option value="Maintenance">Maintenance</option>
                   <option value="In Storage">In Storage</option>
@@ -638,9 +689,9 @@ export default function AssetListPage() {
                 <input
                   className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
                   type="number"
-                  min={0}
+                  min={1}
                   value={editAsset.quantity ?? 1}
-                  onChange={(e) => setEditAsset({ ...editAsset, quantity: Number(e.target.value) })}
+                  onChange={(e) => setEditAsset({ ...editAsset, quantity: Number(e.target.value) || 1 })}
                 />
               </div>
               <div>
@@ -660,16 +711,22 @@ export default function AssetListPage() {
                     const v = parseFloat((editAsset.value || "").replace(/[^0-9.]/g, "") || "0");
                     const q = editAsset.quantity ?? 1;
                     const t = v * q;
-                    return t > 0 ? `₹${t}` : "₹0";
+                    return t > 0 ? `₹${t.toFixed(2)}` : "₹0";
                   })()}
                 />
               </div>
             </div>
             <div className="mt-4 flex justify-end gap-2">
-              <button className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700" onClick={() => setEditAsset(null)}>
+              <button
+                className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700"
+                onClick={() => setEditAsset(null)}
+              >
                 Cancel
               </button>
-              <button className="rounded-lg bg-[#00133c] px-4 py-2 text-sm font-semibold text-white" onClick={() => saveAsset(editAsset)}>
+              <button
+                className="rounded-lg bg-[#00133c] px-4 py-2 text-sm font-semibold text-white"
+                onClick={() => saveAsset(editAsset)}
+              >
                 Save
               </button>
             </div>
