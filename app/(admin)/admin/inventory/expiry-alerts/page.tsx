@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useRef } from "react";
 import { Card } from "@/app/components/Card";
 import { Badge } from "@/app/components/Badge";
 import PageHeader from "@/app/components/PageHeader";
 import { Download } from "lucide-react";
 import { DateInput } from "@/app/components/DateInput";
+import Link from "next/link";
 
 const toneClasses: Record<string, string> = {
   critical: "bg-rose-50 border border-rose-100 text-rose-700",
@@ -16,14 +17,124 @@ const toneClasses: Record<string, string> = {
 
 export default function ExpiryAlertsPage() {
   const base = process.env.NEXT_PUBLIC_BACKEND_URL || "";
+
   const [cards, setCards] = useState<any[]>([]);
   const [items, setItems] = useState<any[]>([]);
   const [showFilters, setShowFilters] = useState(false);
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
-  const [searchQuery, setSearchQuery] = useState(""); // ← New search state
-  const cleanBase = base.replace(/\/+$/g, "");
+  const [searchQuery, setSearchQuery] = useState("");
 
+  // Disposal Modal States
+  const [disposalItem, setDisposalItem] = useState<any | null>(null);
+  const [disposeQty, setDisposeQty] = useState("");
+  const [disposalReason, setDisposalReason] = useState("");
+  const [disposalMethod, setDisposalMethod] = useState("");
+  const [disposalDate, setDisposalDate] = useState(new Date().toISOString().split("T")[0]);
+  const [disposedBy, setDisposedBy] = useState("user.admin@osmcl.com");
+  const [remarks, setRemarks] = useState("");
+  const [confirmed, setConfirmed] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const disposalModalRef = useRef<HTMLDivElement>(null);
+
+  // Click outside to close modal
+  useEffect(() => {
+    if (!disposalItem) return;
+
+    const handleClickOutside = (event: MouseEvent) => {
+      if (disposalModalRef.current && !disposalModalRef.current.contains(event.target as Node)) {
+        setDisposalItem(null);
+        resetDisposalForm();
+      }
+    };
+
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [disposalItem]);
+
+  const resetDisposalForm = () => {
+    setDisposeQty("");
+    setDisposalReason("");
+    setDisposalMethod("");
+    setDisposalDate(new Date().toISOString().split("T")[0]);
+    setRemarks("");
+    setConfirmed(false);
+  };
+
+  const handleTakeAction = (item: any) => {
+    setDisposalItem(item);
+    setDisposeQty(String(item.qty));
+  };
+
+  const handleSubmitDisposal = async () => {
+    if (!confirmed) {
+      alert("Please confirm the disposal is accurate.");
+      return;
+    }
+
+    if (
+      !disposalReason ||
+      !disposalMethod ||
+      !disposeQty ||
+      Number(disposeQty) <= 0 ||
+      Number(disposeQty) > disposalItem.qty
+    ) {
+      alert("Please fill all required fields correctly and ensure quantity is valid.");
+      return;
+    }
+
+    setIsSubmitting(true);
+
+    try {
+      const payload = {
+        name: disposalItem.name,
+        batch: disposalItem.batch,
+        quantityDisposed: Number(disposeQty),
+        originalQuantity: disposalItem.qty,
+        reason: disposalReason,
+        method: disposalMethod,
+        disposalDate,
+        disposedBy,
+        remarks,
+        expiry: disposalItem.expiry,
+        severity: disposalItem.severity,
+      };
+
+      const cleanBase = base.replace(/\/+$/g, "");
+      const res = await fetch(`${cleanBase}/inventory/dispose`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "ngrok-skip-browser-warning": "true",
+        },
+        body: JSON.stringify(payload),
+      });
+
+      if (!res.ok) {
+        const errorText = await res.text();
+        throw new Error(errorText || "Disposal recording failed");
+      }
+
+      alert("Disposal recorded successfully!");
+
+      setDisposalItem(null);
+      resetDisposalForm();
+
+      const refreshRes = await fetch(`${base}/inventory/expiry-alerts`, {
+        headers: { "ngrok-skip-browser-warning": "true" },
+      });
+      const data = await refreshRes.json();
+      setCards(data.cards || []);
+      setItems(data.items || []);
+    } catch (err: any) {
+      alert(err.message || "Failed to record disposal");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  // Load initial data
   useEffect(() => {
     const load = async () => {
       try {
@@ -40,17 +151,18 @@ export default function ExpiryAlertsPage() {
     if (base) load();
   }, [base]);
 
-  // Search + Date Filter Logic
+  // Updated: Search now includes Severity
   const filteredItems = useMemo(() => {
     return items.filter((item) => {
-      // Search by Item Name, Quantity, Batch Number
-      const matchesSearch = !searchQuery.trim()
-        ? true
-        : item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          String(item.qty).includes(searchQuery) ||
-          item.batch.toLowerCase().includes(searchQuery.toLowerCase());
+      const searchLower = searchQuery.toLowerCase().trim();
 
-      // Date filter on expiry date
+      const matchesSearch =
+        !searchLower ||
+        item.name.toLowerCase().includes(searchLower) ||
+        String(item.qty).includes(searchLower) ||
+        item.batch.toLowerCase().includes(searchLower) ||
+        item.severity.toLowerCase().includes(searchLower); // ← NEW: Search by severity
+
       const exp = new Date(item.expiry).getTime();
       const afterFrom = fromDate ? exp >= new Date(fromDate).getTime() : true;
       const beforeTo = toDate ? exp <= new Date(toDate + "T23:59:59").getTime() : true;
@@ -59,9 +171,41 @@ export default function ExpiryAlertsPage() {
     });
   }, [items, searchQuery, fromDate, toDate]);
 
+  // Client-side CSV Export
+  const handleExportCSV = () => {
+    const headers = ["Item Name", "Quantity", "Batch Number", "Expiry Date", "Days Left", "Severity"];
+    const rows = filteredItems.map((i) => [
+      i.name,
+      i.qty,
+      i.batch,
+      i.expiry,
+      i.days,
+      i.severity,
+    ]);
+
+    let csvContent = headers.join(",") + "\n";
+    rows.forEach((row) => {
+      csvContent += row.map((field) => `"${field}"`).join(",") + "\n";
+    });
+
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.setAttribute("href", url);
+    link.setAttribute("download", `expiry-alerts-report-${new Date().toISOString().split("T")[0]}.csv`);
+    link.style.visibility = "hidden";
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
   return (
     <div className="space-y-4">
-      <PageHeader title="Expiry Alerts" subtitle="Items nearing expiry date" backHref="/admin/inventory/stock-dashboard" />
+      <PageHeader
+        title="Expiry Alerts"
+        subtitle="Items nearing expiry date"
+        backHref="/admin/inventory/stock-dashboard"
+      />
 
       <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
         {cards.map((card) => {
@@ -72,6 +216,7 @@ export default function ExpiryAlertsPage() {
             : card.label.toLowerCase().includes("medium")
             ? "medium"
             : "low";
+
           return (
             <Card key={card.label} className={`p-4 ${toneClasses[key]}`}>
               <p className="text-sm font-semibold">{card.label}</p>
@@ -91,10 +236,10 @@ export default function ExpiryAlertsPage() {
           </div>
 
           <div className="flex flex-col gap-3 md:flex-row md:items-center">
-            {/* ← NEW SEARCH BOX */}
+            {/* Updated placeholder to mention Severity */}
             <input
               type="text"
-              placeholder="Search by Item Name, Quantity, or Batch Number..."
+              placeholder="Search by Item Name, Quantity, Batch, or Severity..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full md:w-96 px-4 py-2.5 rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#00133c]"
@@ -109,26 +254,18 @@ export default function ExpiryAlertsPage() {
               </button>
 
               <button
-                onClick={async () => {
-                  const headers = ["Item Name", "Quantity", "Batch Number", "Expiry Date", "Days Left", "Severity"];
-                  const rows = filteredItems.map((i: any) => [i.name, i.qty, i.batch, i.expiry, i.days, i.severity]);
-                  try {
-                    const res = await fetch(`${cleanBase}/export/csv`, {
-                      method: "POST",
-                      headers: { "Content-Type": "application/json", "ngrok-skip-browser-warning": "true" },
-                      body: JSON.stringify({ page: "expiry-alerts", headers, rows }),
-                    });
-                    if (!res.ok) throw new Error("Export failed");
-                    alert("Export saved to backend data folder");
-                  } catch (err: any) {
-                    alert(err.message || "Export failed");
-                  }
-                }}
+                onClick={handleExportCSV}
                 className="flex items-center gap-2 rounded-lg bg-green-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-green-700 transition"
               >
                 <Download className="h-4 w-4" />
                 Export Report
               </button>
+
+              <Link href="/admin/inventory/disposal-history">
+                <button className="rounded-lg border border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-100 transition">
+                  View Disposal History
+                </button>
+              </Link>
             </div>
           </div>
         </div>
@@ -168,7 +305,15 @@ export default function ExpiryAlertsPage() {
                     <td className="px-4 py-3 text-slate-700">{item.batch}</td>
                     <td className="px-4 py-3 text-slate-700">{item.expiry}</td>
                     <td className="px-4 py-3 text-center">
-                      <span className={`font-semibold ${item.days <= 30 ? "text-rose-600" : item.days <= 90 ? "text-amber-600" : "text-slate-700"}`}>
+                      <span
+                        className={`font-semibold ${
+                          item.days <= 30
+                            ? "text-rose-600"
+                            : item.days <= 90
+                            ? "text-amber-600"
+                            : "text-slate-700"
+                        }`}
+                      >
                         {item.days} days
                       </span>
                     </td>
@@ -177,24 +322,8 @@ export default function ExpiryAlertsPage() {
                     </td>
                     <td className="px-4 py-3 text-center">
                       <button
+                        onClick={() => handleTakeAction(item)}
                         className="rounded-lg border border-slate-300 px-5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition"
-                        onClick={async () => {
-                          try {
-                            await fetch(`${base}/audit/log`, {
-                              method: "POST",
-                              headers: { "Content-Type": "application/json", "ngrok-skip-browser-warning": "true" },
-                              body: JSON.stringify({
-                                action: "Expiry Action",
-                                details: `Action taken on ${item.name} batch ${item.batch}`,
-                                user: "user.admin@osmcl.com",
-                                meta: item,
-                              }),
-                            });
-                            alert("Action recorded in audit log.");
-                          } catch (err: any) {
-                            alert(err.message || "Failed to record action");
-                          }
-                        }}
                       >
                         Take Action
                       </button>
@@ -206,6 +335,133 @@ export default function ExpiryAlertsPage() {
           </table>
         </div>
       </Card>
+
+      {/* Disposal Modal remains unchanged */}
+      {disposalItem && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
+          <div
+            ref={disposalModalRef}
+            className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="text-xl font-bold text-slate-900 mb-2">Record Disposal</h3>
+            <p className="text-sm text-slate-600 mb-4">
+              Item: <strong>{disposalItem.name}</strong> (Batch: {disposalItem.batch}) – Expires: {disposalItem.expiry}
+            </p>
+
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-semibold text-slate-800 mb-1">Quantity to Dispose *</label>
+                <input
+                  type="number"
+                  min="1"
+                  max={disposalItem.qty}
+                  value={disposeQty}
+                  onChange={(e) => setDisposeQty(e.target.value)}
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#00133c]"
+                  placeholder={`Max: ${disposalItem.qty}`}
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-semibold text-slate-800 mb-1">Reason for Disposal *</label>
+                <select
+                  value={disposalReason}
+                  onChange={(e) => setDisposalReason(e.target.value)}
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                >
+                  <option value="">Select reason</option>
+                  <option value="Expired">Expired</option>
+                  <option value="Damaged">Damaged</option>
+                  <option value="Quality Issue">Quality Issue</option>
+                  <option value="Recalled">Recalled</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-sm font-semibold text-slate-800 mb-1">Disposal Method *</label>
+                <select
+                  value={disposalMethod}
+                  onChange={(e) => setDisposalMethod(e.target.value)}
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                >
+                  <option value="">Select method</option>
+                  <option value="Destroyed">Destroyed</option>
+                  <option value="Incinerated">Incinerated</option>
+                  <option value="Returned to Supplier">Returned to Supplier</option>
+                  <option value="Donated">Donated</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-sm font-semibold text-slate-800 mb-1">Date of Disposal</label>
+                <input
+                  type="date"
+                  value={disposalDate}
+                  onChange={(e) => setDisposalDate(e.target.value)}
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-semibold text-slate-800 mb-1">Disposed By</label>
+                <input
+                  type="text"
+                  value={disposedBy}
+                  onChange={(e) => setDisposedBy(e.target.value)}
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-semibold text-slate-800 mb-1">Remarks (Optional)</label>
+                <textarea
+                  rows={3}
+                  value={remarks}
+                  onChange={(e) => setRemarks(e.target.value)}
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm resize-none"
+                  placeholder="Any additional notes..."
+                />
+              </div>
+
+              <div className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  id="confirm"
+                  checked={confirmed}
+                  onChange={(e) => setConfirmed(e.target.checked)}
+                  className="h-4 w-4"
+                />
+                <label htmlFor="confirm" className="text-sm text-slate-700">
+                  I confirm that this disposal is accurate and authorized.
+                </label>
+              </div>
+            </div>
+
+            <div className="mt-6 flex justify-end gap-3">
+              <button
+                onClick={() => {
+                  setDisposalItem(null);
+                  resetDisposalForm();
+                }}
+                disabled={isSubmitting}
+                className="rounded-lg border border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleSubmitDisposal}
+                disabled={isSubmitting}
+                className="rounded-lg bg-rose-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {isSubmitting ? "Recording..." : "Record Disposal"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -122,36 +122,48 @@ export default function ChallanHistoryPage() {
 
           {/* Filters Row */}
           {showFilters && (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <DateInput
-                label="From Date"
-                value={fromDate}
-                onChange={(e: ChangeEvent<HTMLInputElement>) => setFromDate(e.target.value)}
-              />
-              <DateInput
-                label="To Date"
-                value={toDate}
-                onChange={(e: ChangeEvent<HTMLInputElement>) => setToDate(e.target.value)}
-              />
-              <div className="relative">
-                <input
-                  type="text"
-                  placeholder="Search by ID, From, To, or User..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full px-4 py-3 pl-10 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
-                />
-                <svg
-                  className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                </svg>
-              </div>
-            </div>
-          )}
+  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+    <DateInput
+      label="From Date"
+      value={fromDate}
+      onChange={(e: ChangeEvent<HTMLInputElement>) => setFromDate(e.target.value)}
+    />
+    <DateInput
+      label="To Date"
+      value={toDate}
+      onChange={(e: ChangeEvent<HTMLInputElement>) => setToDate(e.target.value)}
+    />
+
+    <div className="flex flex-col gap-1">
+      <label className="text-sm font-medium text-slate-700">Search</label>
+
+      <div className="relative">
+        <input
+          type="text"
+          placeholder="Search by ID, From, To, or User..."
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          className="w-full px-3 py-2 pl-9 rounded-lg border border-slate-300 focus:outline-none focus:ring-0 focus:border-black text-sm leading-none"
+        />
+
+        <svg
+          className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none"
+          fill="none"
+          stroke="currentColor"
+          viewBox="0 0 24 24"
+        >
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={2}
+            d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 0 0114 0z"
+          />
+        </svg>
+      </div>
+    </div>
+  </div>
+)}
+
 
           {/* Table */}
           <div className="overflow-x-auto">
@@ -224,31 +236,31 @@ export default function ChallanHistoryPage() {
       {/* Details Modal */}
 {/* Details Modal */}
 {selected && (
-  // Backdrop - clicking here closes the modal
   <div
     className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4 overflow-y-auto"
     onClick={() => setSelected(null)}
   >
-    // This inner div stops propagation when clicking inside
     <div
-      className="w-full max-w-4xl my-8"
+      className="w-full max-w-3xl my-4"
       onClick={(e: React.MouseEvent) => e.stopPropagation()}
     >
-      <Card className="p-8 shadow-2xl bg-white">
-        <div className="flex items-center justify-between mb-8">
+      <Card className="p-5 shadow-xl bg-white rounded-2xl">
+        {/* Header */}
+        <div className="flex items-center justify-between mb-6">
           <div>
-            <p className="text-sm uppercase tracking-wide text-slate-500">Challan ID</p>
-            <p className="text-3xl font-bold text-slate-900 mt-1">{selected.id}</p>
+            <p className="text-xs uppercase tracking-wide text-slate-500">Challan ID</p>
+            <p className="text-2xl font-semibold text-slate-900 mt-1">{selected.id}</p>
           </div>
           <button
             onClick={() => setSelected(null)}
-            className="rounded-lg border border-slate-300 px-6 py-3 text-sm font-medium text-slate-700 hover:bg-slate-50 transition"
+            className="rounded-lg border border-slate-300 px-5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 transition"
           >
             Close
           </button>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mb-10">
+        {/* Info Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-5 mb-7">
           <Info
             label="From"
             value={`${selected.from.level}${selected.from.district ? " / " + selected.from.district : ""}${selected.from.block ? " / " + selected.from.block : ""}`}
@@ -262,29 +274,30 @@ export default function ChallanHistoryPage() {
           <Info label="Remark" value={selected.remark || "No remarks"} />
         </div>
 
+        {/* Items Table */}
         <div>
-          <p className="text-xl font-semibold text-slate-800 mb-4">Transferred Items</p>
-          <div className="overflow-x-auto">
+          <p className="text-lg font-semibold text-slate-800 mb-3">Transferred Items</p>
+          <div className="overflow-x-auto rounded-lg border">
             <table className="min-w-full text-sm">
               <thead className="bg-slate-50">
                 <tr className="text-left text-slate-600 font-medium">
-                  <th className="px-5 py-3">Asset</th>
-                  <th className="px-5 py-3 text-right">Quantity</th>
-                  <th className="px-5 py-3">Unit</th>
-                  <th className="px-5 py-3">Remark</th>
+                  <th className="px-4 py-2.5">Asset</th>
+                  <th className="px-4 py-2.5 text-right">Quantity</th>
+                  <th className="px-4 py-2.5">Unit</th>
+                  <th className="px-4 py-2.5">Remark</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {selected.lines.map((l, idx) => (
                   <tr key={idx} className="hover:bg-slate-50">
-                    <td className="px-5 py-4 font-medium text-slate-900">
+                    <td className="px-4 py-3 font-medium text-slate-900">
                       {l.assetName || l.assetId}
                     </td>
-                    <td className="px-5 py-4 text-right font-bold text-slate-900">
+                    <td className="px-4 py-3 text-right font-semibold text-slate-900">
                       {l.quantity}
                     </td>
-                    <td className="px-5 py-4 text-slate-600">{l.unit || "units"}</td>
-                    <td className="px-5 py-4 text-slate-600 italic">
+                    <td className="px-4 py-3 text-slate-600">{l.unit || "units"}</td>
+                    <td className="px-4 py-3 text-slate-600 italic">
                       {l.remark || selected.remark || "-"}
                     </td>
                   </tr>
@@ -297,6 +310,7 @@ export default function ChallanHistoryPage() {
     </div>
   </div>
 )}
+
     </div>
   );
 }

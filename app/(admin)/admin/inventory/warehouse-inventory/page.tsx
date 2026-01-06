@@ -105,29 +105,35 @@ export default function WarehouseInventoryPage() {
     });
   }, [search, category, status, items]);
 
-  const exportCsv = async () => {
-    const headers = ["Item Name", "Category", "Quantity", "Unit", "Location", "Value", "Status"];
-    const rows = filtered.map((row) => [
-      row.name,
-      row.category,
-      getInventoryTotalQuantity(row),
-      row.unit,
-      row.location,
-      row.value,
-      inventoryStatusLabels[deriveInventoryStatus(row)],
-    ]);
-    try {
-      const res = await fetch(`${base}/export/csv`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "ngrok-skip-browser-warning": "true" },
-        body: JSON.stringify({ page: "warehouse-inventory", headers, rows }),
-      });
-      if (!res.ok) throw new Error("Export failed");
-      alert("CSV saved to backend data folder");
-    } catch (err: any) {
-      alert(err.message || "Export failed");
-    }
-  };
+  const exportCsv = () => {
+  const headers = ["Item Name", "Category", "Quantity", "Unit", "Location", "Value", "Status"];
+
+  const rows = filtered.map((row) => [
+    row.name,
+    row.category,
+    getInventoryTotalQuantity(row),
+    row.unit,
+    row.location,
+    row.value,
+    inventoryStatusLabels[deriveInventoryStatus(row)],
+  ]);
+
+  let csvContent = headers.join(",") + "\n";
+  rows.forEach((row) => {
+    csvContent += row.map((v) => `"${v}"`).join(",") + "\n";
+  });
+
+  const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+  const url = window.URL.createObjectURL(blob);
+
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "warehouse_inventory.csv";
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+};
+
 
   const getBatchList = (item: WarehouseRow) => {
     if (item.batches && item.batches.length > 0) return item.batches;
@@ -295,7 +301,6 @@ export default function WarehouseInventoryPage() {
     className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 px-4"
     onClick={() => setBatchInfoItem(null)}
   >
-    // Modal content - prevent closing when clicking inside
     <div
       className="w-full max-w-xl"
       onClick={(e: React.MouseEvent) => e.stopPropagation()}
