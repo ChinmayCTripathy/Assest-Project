@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, useRef } from "react";
+import { useRouter } from "next/navigation"; // ← Added for redirection
 import { Card } from "@/app/components/Card";
 import { Badge } from "@/app/components/Badge";
 import PageHeader from "@/app/components/PageHeader";
@@ -16,6 +17,7 @@ const toneClasses: Record<string, string> = {
 };
 
 export default function ExpiryAlertsPage() {
+  const router = useRouter(); // ← Initialize router for navigation
   const base = process.env.NEXT_PUBLIC_BACKEND_URL || "";
 
   const [cards, setCards] = useState<any[]>([]);
@@ -102,7 +104,7 @@ export default function ExpiryAlertsPage() {
       };
 
       const cleanBase = base.replace(/\/+$/g, "");
-      const res = await fetch(`${cleanBase}/inventory/dispose`, {
+      const res = await fetch(`${cleanBase}/inventory/disposal-report`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -118,15 +120,20 @@ export default function ExpiryAlertsPage() {
 
       alert("Disposal recorded successfully!");
 
+      // Close modal and reset form
       setDisposalItem(null);
       resetDisposalForm();
 
+      // Refresh the expiry alerts data
       const refreshRes = await fetch(`${base}/inventory/expiry-alerts`, {
         headers: { "ngrok-skip-browser-warning": "true" },
       });
       const data = await refreshRes.json();
       setCards(data.cards || []);
       setItems(data.items || []);
+
+      // ← Automatically redirect to Disposal History page
+      router.push("/admin/inventory/disposal-report");
     } catch (err: any) {
       alert(err.message || "Failed to record disposal");
     } finally {
@@ -151,7 +158,7 @@ export default function ExpiryAlertsPage() {
     if (base) load();
   }, [base]);
 
-  // Updated: Search now includes Severity
+  // Search includes Severity
   const filteredItems = useMemo(() => {
     return items.filter((item) => {
       const searchLower = searchQuery.toLowerCase().trim();
@@ -161,7 +168,7 @@ export default function ExpiryAlertsPage() {
         item.name.toLowerCase().includes(searchLower) ||
         String(item.qty).includes(searchLower) ||
         item.batch.toLowerCase().includes(searchLower) ||
-        item.severity.toLowerCase().includes(searchLower); // ← NEW: Search by severity
+        item.severity.toLowerCase().includes(searchLower);
 
       const exp = new Date(item.expiry).getTime();
       const afterFrom = fromDate ? exp >= new Date(fromDate).getTime() : true;
@@ -236,7 +243,6 @@ export default function ExpiryAlertsPage() {
           </div>
 
           <div className="flex flex-col gap-3 md:flex-row md:items-center">
-            {/* Updated placeholder to mention Severity */}
             <input
               type="text"
               placeholder="Search by Item Name, Quantity, Batch, or Severity..."
@@ -261,7 +267,7 @@ export default function ExpiryAlertsPage() {
                 Export Report
               </button>
 
-              <Link href="/admin/inventory/disposal-history">
+              <Link href="/admin/inventory/disposal-report">
                 <button className="rounded-lg border border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-100 transition">
                   View Disposal History
                 </button>
@@ -336,7 +342,7 @@ export default function ExpiryAlertsPage() {
         </div>
       </Card>
 
-      {/* Disposal Modal remains unchanged */}
+      {/* Disposal Modal */}
       {disposalItem && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
           <div
