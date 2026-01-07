@@ -2,201 +2,181 @@
 
 This document outlines the detailed process flows, data sources, and interaction logic for the key modules of the AI-AMS (Asset Management System).
 
-## 1. Admin Dashboard Flow
+## 1. Master Process Flow
+The following diagram illustrates the complete system navigation and process logic, acting as the "Bird's Eye View" of the application architecture.
+
+```mermaid
+graph TD
+    %% ==========================================
+    %% GLOBAL ENTRY & NAVIGATION
+    %% ==========================================
+    Start((User Login)) --> Dashboard
+
+    %% Dashboard as HUB
+    subgraph Dashboard_Module["1. Admin Dashboard and Hub"]
+        Dashboard["Page Load: /admin/dashboard"]
+        D_Check["Check Role and Session"]
+        D_API["Fetch KPIs, Charts, Recent Data"]
+        D_Render["Render Dashboard UI"]
+
+        Dashboard --> D_Check --> D_API --> D_Render
+        D_Render --> Nav_Choice{"User Navigation"}
+    end
+
+    %% ==========================================
+    %% ASSET MANAGEMENT BRANCH
+    %% ==========================================
+    subgraph Asset_Module["2. Asset Management System"]
+        direction TB
+
+        Nav_Choice -->|Asset List| AL_Load
+        Nav_Choice -->|Add Asset| AA_Start
+        Nav_Choice -->|Maintenance| AM_List
+
+        %% A. Asset List
+        subgraph List_Sub["A. View and Filter Assets"]
+            AL_Load["Fetch List: /api/assets/admin-list"]
+            AL_Action{"Filter or Export"}
+            AL_Refetch["Re-fetch Data"]
+            AL_CSV["Download CSV"]
+            
+            AL_Load --> AL_Action
+            AL_Action -->|Filter| AL_Refetch --> AL_Load
+            AL_Action -->|Export| AL_CSV
+            AL_Action -->|Forward| AF_Init["Select Destination"]
+            AF_Init --> AF_Post["POST Transfer"]
+            AF_Post --> AF_Challan["Generate Challan"]
+        end
+
+        %% B. Add Asset
+        subgraph Add_Sub["B. Add New Asset"]
+            AA_Start["Input Form or Scan QR"] --> AA_Valid{"Validate"}
+            AA_Valid -->|Success| AA_Post["POST /api/assets"]
+            AA_Post --> AA_QR["Download QR"]
+            AA_Post -.->|Update| AL_Load
+        end
+
+        %% D. Maintenance and AMC
+        subgraph AMC_Sub["C. Maintenance & AMC"]
+            AM_List["View AMC/Incident Lists"] --> AM_Action{"Action"}
+            
+            %% AMC Flow
+            AM_Action -->|Add AMC| AM_Add["Add Contract"]
+            AM_Add --> AM_Post["POST /api/maintenance"]
+            AM_Action -->|Remove| AM_Del["Delete (Admin)"]
+            AM_Del --> AM_Rem["DELETE /api/amc"]
+            
+            %% Incident Log Flow (New)
+            AM_Action -->|Log Incident| IL_Modal["Incident Modal"]
+            IL_Modal --> IL_Asset["Select Asset"]
+            IL_Asset --> IL_Check{"AMC Valid?"}
+            IL_Check -->|No| IL_Block["Block Save"]
+            IL_Check -->|Yes| IL_Post["POST Log"]
+        end
+    end
+
+    %% ==========================================
+    %% ADVANCED MODULES (Grouped for Layout)
+    %% ==========================================
+    subgraph Advanced_Module["3. Advanced Operations"]
+        direction TB
+        Nav_Choice -->|Inventory| Inv_Dash
+        Nav_Choice -->|Analytics| AI_Hub
+        Nav_Choice -->|Audit| Aud_Hub
+
+        %% Inventory
+        subgraph Inv_Sub["Inventory Mgmt"]
+            Inv_Dash["Stock Dashboard"] --> Inv_Act{"Ops"}
+            Inv_Act -->|In/Out| Inv_Ops["Stock Ops"]
+            Inv_Act -->|Alerts| Inv_Warn["View Alerts"]
+        end
+
+        %% AI Analytics
+        subgraph AI_Sub["AI Analytics"]
+            AI_Hub["AI Hub"] --> AI_Sel{"Select"}
+            AI_Sel -->|Trend| AI_Fore["Demand/Expiry"]
+            AI_Sel -->|Fraud| AI_Fraud["Fraud Detect"]
+            %% Breakdown & Maintenance Prediction Hidden
+        end
+
+        %% Audit
+        subgraph Audit_Sub["Audit & Reports"]
+            Aud_Hub["Audit Hub"] --> Aud_Act{"Action"}
+            Aud_Act -->|Logs| Aud_View["View Logs"]
+            Aud_Act -->|Report| Aud_Gen["Generate PDF"]
+        end
+    end
+
+    %% ==========================================
+    %% ADMIN UTILITIES
+    %% ==========================================
+    subgraph Admin_Module["4. Admin Utilities"]
+        direction TB
+        Nav_Choice -->|Users| UM_View
+        Nav_Choice -->|Scan| SA_Cam
+
+        %% User Mgmt
+        subgraph User_Sub["User Mgmt"]
+            UM_View["View Users"] --> UM_Act{"CRUD"}
+            UM_Act -->|Add/Edit| UM_Post["POST/PUT User"]
+            UM_Act -->|Delete| UM_Del["DELETE User"]
+        end
+
+        %% Scan Asset
+        subgraph Scan_Sub["Scanner"]
+            SA_Cam["Camera Active"] --> SA_Detect["Detect QR"]
+            SA_Detect --> SA_Data["Decode Data"]
+        end
+    end
+
+    %% Styling
+    classDef main fill:#333,stroke:#fff,stroke-width:2px,color:#fff;
+    classDef action fill:#005f99,stroke:#fff,color:#fff;
+    classDef api fill:#e8f5e9,stroke:#2e7d32,color:#000,stroke-dasharray: 5 5;
+
+    class Dashboard,AL_Load,UM_View,SA_Cam,Inv_Dash,AI_Hub,Aud_Hub main;
+    class Nav_Choice,AL_Action,UM_Act,AA_Valid,IL_Check,Inv_Act,AI_Sel,Aud_Act,AM_Action action;
+    class AA_Post,AF_Post,AM_Post,IL_Post,UM_Post,UM_Del api;
+```
+
+## 2. Admin Dashboard Flow
 **Path:** `/admin/dashboard`
+*(See diagram Section 1)*
 
 The dashboard serves as the central hub, aggregating data from multiple services to provide high-level insights.
 
-### Data Sources
-*   **KPIs**: `GET /api/kpis` (Total assets, values, inventory stats)
-*   **KPI Details**: `GET /api/kpis/details` (Category distribution, trends)
-*   **Recent Assets**: `GET /api/assets/admin-list` (Latest asset additions)
-*   **Inventory Stats**: `GET /api/inventory/stock-dashboard` (Stock levels)
+*   **Data Sources**: `GET /api/kpis`, `GET /api/kpis/details`, `GET /api/assets/admin-list`, `GET /api/inventory/stock-dashboard`.
+*   **Logic**: User role check -> Parallel data fetching -> Visualization rendering.
 
-### Process Flow
-1.  **Page Load**:
-    *   System checks user role/level (sessionStorage).
-    *   Parallel API calls are triggered to fetch KPIs, Charts, and recent data.
-2.  **Data Rendering**:
-    *   **KPI Cards**: Display raw counts and currency values.
-    *   **Charts**:
-        *   *Asset Distribution* (Pie): Visualizes assets by category.
-        *   *Inventory Trends* (Line): Shows stock vs. low stock over time.
-    *   **Recent Activity**: Lists the 5 most recently added assets.
-3.  **User Actions**:
-    *   User clicks specific cards/links (e.g., "Low Stock") -> Redirects to specific list pages with pre-applied filters is intended behavior (currently directs to general pages).
+## 3. Asset Management Flows
+*(See diagram Section 2)*
 
-### Mermaid Diagram
-```mermaid
-graph TD
-    User[User/Admin] -->|Access| Dashboard[Dashboard Page]
-    Dashboard -->|Fetch| API_KPI[GET /kpis]
-    Dashboard -->|Fetch| API_Details[GET /kpis/details]
-    Dashboard -->|Fetch| API_Inv[GET /inventory/stock-dashboard]
-    
-    API_KPI -->|Return JSON| Dashboard
-    API_Details -->|Return JSON| Dashboard
-    API_Inv -->|Return JSON| Dashboard
-    
-    Dashboard -->|Render| UI[KPI Cards & Charts]
-    
-    UI -->|Click 'Asset List'| AssetPage[Asset List Page]
-    UI -->|Click 'Inventory'| InvPage[Inventory Page]
-```
+Includes specific workflows for:
+*   **Asset List**: Filtering, searching, and CSV export.
+*   **Add Asset**: Form submission, QR code generation, validation.
+*   **Forwarding (Transfer)**: Movement of assets between blocks/districts with challan generation.
+*   **Maintenance & AMC**: Tracking maintenance contracts and expiry alerts.
+*   **Incident Logs**: Logging observations, warnings, or errors. **Includes AMC Expiry Validation**: If an asset's AMC is expired, incidents cannot be logged (Save disabled, visual alert shown).
 
----
+## 4. Inventory, AI, and Audit Modules
+*(See diagram Sections 3, 4, 5)*
 
-## 2. Asset Management Flows
+*   **Inventory**: Tracks stock levels (In/Out) and generates alerts for Low Stock, Overstock, and Expiry.
+*   **AI Analytics**:
+    *   **Breakdown Prediction**: Uses asset age, usage, and history to predict failure probability.
+    *   **Demand Forecast**: Predicts future asset requirements based on historical usage.
+    *   **Fraud Detection**: Identifies anomalies in asset usage or location patterns.
+*   **Audit**: Generates compliance reports and tracks all system actions (Audit Log).
 
-### A. Asset List & Filtering
-**Path:** `/admin/asset-list`
-
-The primary interface for viewing, searching, and managing assets.
-
-**Data Sources**:
-*   **List Data**: `GET /api/assets/admin-list`
-    *   *Query Params*: `q` (search), `level`, `status`, `type`, `category`.
-*   **Metadata**: `GET /api/assets/metadata` (For district/block dropdowns).
-
-**Process Flow**:
-1.  **Load**: Fetches assets based on user's authorized level (State/District/Block).
-2.  **Filter/Search**:
-    *   User inputs text or selects filters.
-    *   `useEffect` triggers re-fetch with new query parameters.
-3.  **Export**:
-    *   User clicks "Export".
-    *   Client converts current `filteredAssets` state to CSV blob.
-    *   Browser initiates download of `asset-list-report.csv`.
-
-### B. Add New Asset
-**Path:** `/admin/add-asset`
-
-**Process Flow**:
-1.  **Input**: User fills form (Name, Type, Category, Location, Value, Quantity) OR Scans QR to autofill.
-2.  **Validation**: Client-side check for required fields.
-3.  **Submission**:
-    *   `POST /api/assets/admin-list`
-    *   Payload includes user's hierarchy level (District/Block).
-4.  **QR Generation**:
-    *   User clicks "Generate QR".
-    *   System generates visual QR code containing Asset ID & details.
-    *   User can download as PNG.
-
-### C. Forward Asset (Transfer)
-**Context**: Modal within Asset List
-
-**Process Flow**:
-1.  **Initiate**: User clicks "Forward to" on an asset row.
-2.  **Select Destination**:
-    *   Dropdowns populated by `metadata`.
-    *   User selects target District and Block.
-3.  **Confirm**:
-    *   `POST /api/assets/{id}/forward`
-    *   Backend updates asset location/owner.
-    *   Backend generates a **Challan** record.
-4.  **Completion**: User redirected to `/admin/challans` to view the transfer document.
-
-### D. Asset Maintenance (AMC)
-**Path:** `/admin/maintenance/amc-list`
-
-**Process Flow**:
-1.  **View List**: `GET /api/maintenance/amc`.
-2.  **Add Contract**:
-    *   User opens "Add AMC" modal.
-    *   Searches for Asset (autocomplete).
-    *   Fills Vendor, Cost, Dates.
-    *   `POST /api/maintenance/amc`.
-3.  **Expiry Check**:
-    *   Front-end calculates `daysLeft`.
-    *   Badges show "Expiring Soon" (<30 days) or "Expired".
-
-### Mermaid Diagram: Asset Lifecycle
-```mermaid
-sequenceDiagram
-    participant User
-    participant FE as Frontend
-    participant API as Backend API
-    participant DB as Database
-
-    %% Add Asset
-    User->>FE: Fill Asset Form / Scan QR
-    FE->>API: POST /assets/admin-list
-    API->>DB: Insert Asset Record
-    DB-->>API: Success
-    API-->>FE: Asset Created
-
-    %% View List
-    User->>FE: Open Asset List
-    FE->>API: GET /assets/admin-list?filters...
-    API->>DB: Query Assets
-    DB-->>API: Return Data
-    FE-->>User: Display Table
-
-    %% Forwarding
-    User->>FE: Click "Forward" -> Select Dest
-    FE->>API: POST /assets/{id}/forward
-    API->>DB: Update Asset Location
-    API->>DB: Create Challan Record
-    DB-->>API: Success
-    FE-->>User: Redirect to Challans
-```
-
----
-
-## 3. User Management Flow
+## 5. User Management Flow
 **Path:** `/admin/settings/user-management`
+*(See diagram Section 6)*
 
-Manages system access, roles, and hierarchy.
+Manages system access, roles (Admin, Auditor, Warehouse, Maintenance), and hierarchy (State, District, Block). Supported actions: Create, Read, Update, Delete (CRUD).
 
-### Data Sources
-*   **Users**: `GET /api/users`
-
-### Process Flow
-1.  **View Users**: Lists all users with their Roles (Admin/Auditor/etc.) and Levels (State/District/Block).
-2.  **Add User**:
-    *   User clicks "Add User".
-    *   Fills Name, Email, Role, Level, Department.
-    *   `POST /api/users`.
-    *   Backend returns new user object -> List updates locally.
-3.  **Edit User**:
-    *   User clicks "Edit".
-    *   Modifies fields (Email is ID, cannot change).
-    *   `PUT /api/users/{email}`.
-4.  **Delete User**:
-    *   User clicks "Trash" icon.
-    *   `DELETE /api/users/{email}`.
-
-### Mermaid Diagram: User Mgmt
-```mermaid
-graph LR
-    Admin[Admin User] -->|View| List[User List UI]
-    List -->|Fetch| GetAPI[GET /users]
-    
-    Admin -->|Add| AddModal[Add User Form]
-    AddModal -->|Submit| PostAPI[POST /users]
-    PostAPI -->|Success| List
-    
-    Admin -->|Edit| EditModal[Edit User Form]
-    EditModal -->|Save| PutAPI[PUT /users/:id]
-    PutAPI -->|Success| List
-    
-    Admin -->|Delete| DelAction[Delete Button]
-    DelAction -->|Confirm| DelAPI[DELETE /users/:id]
-    DelAPI -->|Success| List
-```
-
----
-
-## 4. Scan Asset Flow
+## 6. Scan Asset Flow
 **Path:** `/admin/scan-asset`
+*(See diagram Section 7)*
 
-*Note: Currently features a functional scanner UI with planned backend integration for data retrieval.*
-
-**Process Flow**:
-1.  **Scan**: User activates camera.
-2.  **Detection**: `react-qr-scanner` library detects QR/Barcode.
-3.  **Result**:
-    *   Decodes raw string (e.g., JSON or Asset ID).
-    *   Displays code on screen.
-    *   *(Future)*: Will call `GET /api/assets/{id}` to show full details.
+Utilizes device camera to scan QR codes/Barcodes. Decodes asset IDs to quickly retrieve asset details (Integration to Asset Details page pending).
 
