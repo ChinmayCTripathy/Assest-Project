@@ -78,10 +78,10 @@ export default function PurchaseOrdersPage() {
       const matchesSearch = !searchQuery.trim()
         ? true
         : po.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          po.item.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          (po.to || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
-          (po.from || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
-          (po.createdBy || "").toLowerCase().includes(searchQuery.toLowerCase());
+        po.item.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (po.to || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (po.from || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (po.createdBy || "").toLowerCase().includes(searchQuery.toLowerCase());
 
       // Date filter on createdAt
       const created = new Date(po.createdAt).getTime();
@@ -163,7 +163,7 @@ export default function PurchaseOrdersPage() {
       csvContent += row.map((field) => `"${field}"`).join(",") + "\n";
     });
 
-    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const blob = new Blob(["\uFEFF" + csvContent], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.setAttribute("href", url);
@@ -291,93 +291,93 @@ export default function PurchaseOrdersPage() {
 
       {/* Details Modal - unchanged */}
       {selectedPO && (
-  <div
-    className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4 overflow-y-auto"
-    onClick={closeDetails}
-  >
-    <div
-      className="w-full max-w-md rounded-xl bg-white p-6 shadow-2xl"
-      onClick={(e) => e.stopPropagation()}
-    >
-      <h2 className="text-xl font-bold text-slate-900 mb-6 text-center">
-        Purchase Order Details
-      </h2>
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4 overflow-y-auto"
+          onClick={closeDetails}
+        >
+          <div
+            className="w-full max-w-md rounded-xl bg-white p-6 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 className="text-xl font-bold text-slate-900 mb-6 text-center">
+              Purchase Order Details
+            </h2>
 
-      <div className="grid grid-cols-1 gap-4 text-sm">
-        <div className="flex justify-between">
-          <span className="font-medium text-slate-500">PO ID</span>
-          <span className="font-semibold text-slate-900">{selectedPO.id}</span>
-        </div>
+            <div className="grid grid-cols-1 gap-4 text-sm">
+              <div className="flex justify-between">
+                <span className="font-medium text-slate-500">PO ID</span>
+                <span className="font-semibold text-slate-900">{selectedPO.id}</span>
+              </div>
 
-        <div className="flex justify-between">
-          <span className="font-medium text-slate-500">Item</span>
-          <span className="font-semibold text-slate-900">{selectedPO.item}</span>
-        </div>
+              <div className="flex justify-between">
+                <span className="font-medium text-slate-500">Item</span>
+                <span className="font-semibold text-slate-900">{selectedPO.item}</span>
+              </div>
 
-        <div className="flex justify-between">
-          <span className="font-medium text-slate-500">Quantity</span>
-          <span className="font-bold text-slate-900">{selectedPO.quantity}</span>
-        </div>
+              <div className="flex justify-between">
+                <span className="font-medium text-slate-500">Quantity</span>
+                <span className="font-bold text-slate-900">{selectedPO.quantity}</span>
+              </div>
 
-        <div className="flex justify-between">
-          <span className="font-medium text-slate-500">To (Supplier)</span>
-          <span className="font-semibold text-slate-900">{selectedPO.to || "-"}</span>
-        </div>
+              <div className="flex justify-between">
+                <span className="font-medium text-slate-500">To (Supplier)</span>
+                <span className="font-semibold text-slate-900">{selectedPO.to || "-"}</span>
+              </div>
 
-        <div className="flex justify-between">
-          <span className="font-medium text-slate-500">From</span>
-          <span className="font-semibold text-slate-900">{selectedPO.from || "-"}</span>
-        </div>
+              <div className="flex justify-between">
+                <span className="font-medium text-slate-500">From</span>
+                <span className="font-semibold text-slate-900">{selectedPO.from || "-"}</span>
+              </div>
 
-        <div className="flex justify-between">
-          <span className="font-medium text-slate-500">Order Date</span>
-          <span className="text-slate-800">{formatDate(selectedPO.date)}</span>
-        </div>
+              <div className="flex justify-between">
+                <span className="font-medium text-slate-500">Order Date</span>
+                <span className="text-slate-800">{formatDate(selectedPO.date)}</span>
+              </div>
 
-        <div className="flex justify-between">
-          <span className="font-medium text-slate-500">Created</span>
-          <span className="text-slate-800">
-            {new Date(selectedPO.createdAt).toLocaleDateString()}
-          </span>
-        </div>
+              <div className="flex justify-between">
+                <span className="font-medium text-slate-500">Created</span>
+                <span className="text-slate-800">
+                  {new Date(selectedPO.createdAt).toLocaleDateString()}
+                </span>
+              </div>
 
-        <div className="flex justify-between">
-          <span className="font-medium text-slate-500">Created By</span>
-          <span className="text-slate-800">{selectedPO.createdBy || "-"}</span>
-        </div>
+              <div className="flex justify-between">
+                <span className="font-medium text-slate-500">Created By</span>
+                <span className="text-slate-800">{selectedPO.createdBy || "-"}</span>
+              </div>
 
-        <div className="mt-5 pt-4 border-t">
-          <p className="text-xs font-semibold text-slate-600 mb-3">
-            Stock at Time of Order
-          </p>
-          <div className="grid grid-cols-3 gap-3 text-center">
-            <div className="bg-slate-50 rounded p-2">
-              <p className="text-xs text-slate-500">Current</p>
-              <p className="font-bold text-slate-900">{selectedPO.currentStock}</p>
+              <div className="mt-5 pt-4 border-t">
+                <p className="text-xs font-semibold text-slate-600 mb-3">
+                  Stock at Time of Order
+                </p>
+                <div className="grid grid-cols-3 gap-3 text-center">
+                  <div className="bg-slate-50 rounded p-2">
+                    <p className="text-xs text-slate-500">Current</p>
+                    <p className="font-bold text-slate-900">{selectedPO.currentStock}</p>
+                  </div>
+                  <div className="bg-slate-50 rounded p-2">
+                    <p className="text-xs text-slate-500">Min Req.</p>
+                    <p className="font-bold text-slate-900">{selectedPO.minRequired}</p>
+                  </div>
+                  <div className="bg-slate-50 rounded p-2">
+                    <p className="text-xs text-slate-500">Reorder</p>
+                    <p className="font-bold text-slate-900">{selectedPO.reorderPoint}</p>
+                  </div>
+                </div>
+              </div>
             </div>
-            <div className="bg-slate-50 rounded p-2">
-              <p className="text-xs text-slate-500">Min Req.</p>
-              <p className="font-bold text-slate-900">{selectedPO.minRequired}</p>
-            </div>
-            <div className="bg-slate-50 rounded p-2">
-              <p className="text-xs text-slate-500">Reorder</p>
-              <p className="font-bold text-slate-900">{selectedPO.reorderPoint}</p>
+
+            <div className="mt-8 flex justify-center">
+              <button
+                onClick={closeDetails}
+                className="rounded-lg bg-slate-900 px-8 py-2.5 text-sm font-medium text-white hover:bg-slate-800 transition"
+              >
+                Close
+              </button>
             </div>
           </div>
         </div>
-      </div>
-
-      <div className="mt-8 flex justify-center">
-        <button
-          onClick={closeDetails}
-          className="rounded-lg bg-slate-900 px-8 py-2.5 text-sm font-medium text-white hover:bg-slate-800 transition"
-        >
-          Close
-        </button>
-      </div>
-    </div>
-  </div>
-)}
+      )}
 
     </div>
   );

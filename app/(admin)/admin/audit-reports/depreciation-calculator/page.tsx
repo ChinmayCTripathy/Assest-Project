@@ -33,20 +33,20 @@ export default function DepreciationCalculatorPage() {
   };
 
   const downloadCSV = (headers: string[], rows: any[], filename = "depreciation_schedule.csv") => {
-  const csvContent =
-    [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
-  const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
+    const csvContent =
+      [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
+    const blob = new Blob(["\uFEFF" + csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
 
-  const link = document.createElement("a");
-  link.setAttribute("href", url);
-  link.setAttribute("download", filename);
-  link.style.display = "none";
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
-};
+    const link = document.createElement("a");
+    link.setAttribute("href", url);
+    link.setAttribute("download", filename);
+    link.style.display = "none";
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
 
 
   return (
@@ -83,17 +83,17 @@ export default function DepreciationCalculatorPage() {
           <div className="flex items-center justify-between">
             <h3 className="text-lg font-semibold text-slate-900">Results</h3>
             <button
-  disabled={!schedule}
-  onClick={() => {
-    if (!schedule) return;
-    const headers = ["Year", "Annual Depreciation", "Book Value"];
-    const rows = schedule.map((row) => [row.year, row.depreciation, row.bookValue]);
-    downloadCSV(headers, rows, "depreciation_schedule.csv");
-  }}
-  className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 disabled:cursor-not-allowed disabled:opacity-50"
->
-  Export Report
-</button>
+              disabled={!schedule}
+              onClick={() => {
+                if (!schedule) return;
+                const headers = ["Year", "Annual Depreciation", "Book Value"];
+                const rows = schedule.map((row) => [row.year, row.depreciation, row.bookValue]);
+                downloadCSV(headers, rows, "depreciation_schedule.csv");
+              }}
+              className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Export Report
+            </button>
 
           </div>
           {!schedule && (

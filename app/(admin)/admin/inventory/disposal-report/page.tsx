@@ -50,6 +50,17 @@ export default function DisposalReportPage() {
     if (base) fetchDisposals();
   }, [base]);
 
+  // Helper for consistent CSV date formatting (DD-MM-YYYY)
+  const formatCsvDate = (value: string) => {
+    if (!value) return "";
+    const date = new Date(value);
+    if (isNaN(date.getTime())) return value; // Return original if invalid
+    const dd = String(date.getDate()).padStart(2, "0");
+    const mm = String(date.getMonth() + 1).padStart(2, "0");
+    const yyyy = date.getFullYear();
+    return `${dd}-${mm}-${yyyy}`;
+  };
+
   const handleExportCSV = () => {
     const headers = [
       "Item Name",
@@ -72,9 +83,9 @@ export default function DisposalReportPage() {
       d.originalQuantity || "",
       d.reason || "",
       d.method || "",
-      d.disposalDate || "",
+      formatCsvDate(d.disposalDate),
       d.disposedBy || "",
-      d.expiry || "",
+      formatCsvDate(d.expiry),
       d.severity || "",
       d.remarks || "",
     ]);
@@ -86,7 +97,7 @@ export default function DisposalReportPage() {
         .join(",") + "\n";
     });
 
-    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const blob = new Blob(["\uFEFF" + csvContent], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.setAttribute("href", url);
@@ -174,15 +185,14 @@ export default function DisposalReportPage() {
                     <td className="px-4 py-3 text-slate-700">{record.expiry}</td>
                     <td className="px-4 py-3">
                       <span
-                        className={`inline-block px-2 py-1 text-xs font-medium rounded-full ${
-                          record.severity?.toLowerCase() === "critical"
-                            ? "bg-rose-100 text-rose-700"
-                            : record.severity?.toLowerCase() === "high"
+                        className={`inline-block px-2 py-1 text-xs font-medium rounded-full ${record.severity?.toLowerCase() === "critical"
+                          ? "bg-rose-100 text-rose-700"
+                          : record.severity?.toLowerCase() === "high"
                             ? "bg-amber-100 text-amber-700"
                             : record.severity?.toLowerCase() === "medium"
-                            ? "bg-blue-100 text-blue-700"
-                            : "bg-emerald-100 text-emerald-700"
-                        }`}
+                              ? "bg-blue-100 text-blue-700"
+                              : "bg-emerald-100 text-emerald-700"
+                          }`}
                       >
                         {record.severity || "Low"}
                       </span>

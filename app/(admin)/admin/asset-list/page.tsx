@@ -275,7 +275,7 @@ export default function AssetListPage() {
     });
 
     // Create and trigger download
-    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const blob = new Blob(["\uFEFF" + csvContent], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
@@ -515,11 +515,10 @@ export default function AssetListPage() {
                           aria-label="Forward"
                           disabled={userLevel === "block"}
                           onClick={() => startForward(asset)}
-                          className={`rounded-md px-2 py-1 text-xs font-semibold ${
-                            userLevel === "block"
+                          className={`rounded-md px-2 py-1 text-xs font-semibold ${userLevel === "block"
                               ? "bg-slate-100 text-slate-400 cursor-not-allowed"
                               : "bg-[#00133c]/10 text-[#00133c] hover:bg-[#00133c]/20"
-                          }`}
+                            }`}
                           title={userLevel === "block" ? "Forwarding not allowed at block level" : "Forward asset"}
                         >
                           Forward to
