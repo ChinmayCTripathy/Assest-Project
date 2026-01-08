@@ -178,6 +178,17 @@ export default function ExpiryAlertsPage() {
     });
   }, [items, searchQuery, fromDate, toDate]);
 
+  // Helper for consistent CSV date formatting (DD-MM-YYYY)
+  const formatCsvDate = (value: string) => {
+    if (!value) return "";
+    const date = new Date(value);
+    if (isNaN(date.getTime())) return value; // Return original if invalid
+    const dd = String(date.getDate()).padStart(2, "0");
+    const mm = String(date.getMonth() + 1).padStart(2, "0");
+    const yyyy = date.getFullYear();
+    return `${dd}-${mm}-${yyyy}`;
+  };
+
   // Client-side CSV Export
   const handleExportCSV = () => {
     const headers = ["Item Name", "Quantity", "Batch Number", "Expiry Date", "Days Left", "Severity"];
@@ -185,7 +196,7 @@ export default function ExpiryAlertsPage() {
       i.name,
       i.qty,
       i.batch,
-      i.expiry,
+      formatCsvDate(i.expiry),
       i.days,
       i.severity,
     ]);
@@ -195,7 +206,7 @@ export default function ExpiryAlertsPage() {
       csvContent += row.map((field) => `"${field}"`).join(",") + "\n";
     });
 
-    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const blob = new Blob(["\uFEFF" + csvContent], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.setAttribute("href", url);
@@ -219,10 +230,10 @@ export default function ExpiryAlertsPage() {
           const key = card.label.toLowerCase().includes("critical")
             ? "critical"
             : card.label.toLowerCase().includes("high")
-            ? "high"
-            : card.label.toLowerCase().includes("medium")
-            ? "medium"
-            : "low";
+              ? "high"
+              : card.label.toLowerCase().includes("medium")
+                ? "medium"
+                : "low";
 
           return (
             <Card key={card.label} className={`p-4 ${toneClasses[key]}`}>
@@ -312,13 +323,12 @@ export default function ExpiryAlertsPage() {
                     <td className="px-4 py-3 text-slate-700">{item.expiry}</td>
                     <td className="px-4 py-3 text-center">
                       <span
-                        className={`font-semibold ${
-                          item.days <= 30
-                            ? "text-rose-600"
-                            : item.days <= 90
+                        className={`font-semibold ${item.days <= 30
+                          ? "text-rose-600"
+                          : item.days <= 90
                             ? "text-amber-600"
                             : "text-slate-700"
-                        }`}
+                          }`}
                       >
                         {item.days} days
                       </span>
