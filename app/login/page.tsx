@@ -150,6 +150,7 @@ export default function LoginPage() {
                     onClick={() => setShowPwd((v) => !v)}
                     className="text-slate-500 opacity-70 hover:text-slate-700"
                     aria-label={showPwd ? "Hide password" : "Show password"}
+                    suppressHydrationWarning={true}
                   >
                     {showPwd ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
                   </button>
@@ -171,6 +172,7 @@ export default function LoginPage() {
               <button
                 type="submit"
                 className="mt-2 w-full rounded-lg bg-orange-500 px-4 py-3 text-m font-bold text-white transition hover:bg-orange-600"
+                suppressHydrationWarning={true}
               >
                 LOGIN
               </button>

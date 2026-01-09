@@ -46,6 +46,7 @@ export default function IncidentLogsPage() {
         amcEnd: "",
         reportedBy: ""
     });
+    const [role, setRole] = useState("admin");
 
     // Asset Options for Dropdown
     const [assetOptions, setAssetOptions] = useState<any[]>([]);
@@ -79,6 +80,7 @@ export default function IncidentLogsPage() {
         if (base) {
             fetchLogs();
             fetchAssetsForDropdown();
+            setRole(sessionStorage.getItem("userRole") || "admin");
         }
     }, [base]);
 
@@ -184,13 +186,15 @@ export default function IncidentLogsPage() {
                         </div>
                         Breakdown Prediction <sup className="text-[10px] ml-1">AI</sup>
                     </button>
-                    <button
-                        onClick={() => setShowModal(true)}
-                        className="flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 shadow-sm"
-                    >
-                        <Plus className="h-4 w-4" />
-                        Add Incident Log
-                    </button>
+                    {role !== "auditor" && (
+                        <button
+                            onClick={() => setShowModal(true)}
+                            className="flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 shadow-sm"
+                        >
+                            <Plus className="h-4 w-4" />
+                            Add Incident Log
+                        </button>
+                    )}
                 </div>
             </div>
 

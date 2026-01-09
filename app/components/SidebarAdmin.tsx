@@ -41,30 +41,70 @@ export default function SidebarAdmin({ open = true, onLogout, role = "admin" }: 
     }
 
     if (role === "auditor") {
-      const fraudItem = navGroups.find((g) => g.label === "AI Analytics")?.items.find((i) => i.label === "Fraud Detection");
-      const auditorGroups = [];
-      // Dashboard
-      const dash = groups.find((g) => g.label === "Dashboard");
-      if (dash) auditorGroups.push(dash);
-      // Audit & Reports
-      const audit = groups.find((g) => g.label === "Audit & Reports");
-      if (audit) auditorGroups.push(audit);
-      // Fraud Detection (single link)
-      if (fraudItem) {
-        auditorGroups.push({ label: "Fraud Detection", icon: navGroups.find((g) => g.label === "AI Analytics")?.icon, items: [fraudItem] });
-      }
-      // Asset list only
+      const auditorGroups: typeof groups = [];
+
+      // 0. Dashboard
+      const overviewGroup = groups.find((g) => g.label === "Dashboard");
+      if (overviewGroup) auditorGroups.push(overviewGroup);
+
+      // 1. Asset Management (Challan, Movement, Asset List)
       const assetGroup = groups.find((g) => g.label === "Asset Management");
       if (assetGroup) {
-        assetGroup.items = assetGroup.items.filter((item) => item.href === "/admin/asset-list");
-        auditorGroups.push(assetGroup);
+        const ag = { ...assetGroup, items: [...assetGroup.items] };
+        ag.items = ag.items.filter((item) =>
+          ["/admin/asset-list", "/admin/challan-history", "/admin/movement-history"].includes(item.href)
+        );
+        auditorGroups.push(ag);
       }
-      // AI Assistant
+
+      // 2. Inventory (Warehouse, Receipts, Alerts, POs)
+      const invGroup = groups.find((g) => g.label === "Inventory");
+      if (invGroup) {
+        const ig = { ...invGroup, items: [...invGroup.items] };
+        ig.items = ig.items.filter((item) =>
+          [
+            "/admin/inventory/warehouse-inventory",
+            "/admin/inventory/inventory-receipts",
+            "/admin/inventory/low-stock-alerts",
+            "/admin/inventory/expiry-alerts",
+            "/admin/inventory/overstock-alerts",
+            "/admin/inventory/purchase-orders",
+          ].includes(item.href)
+        );
+        auditorGroups.push(ig);
+      }
+
+      // 3. Maintenance (AMC, Incidents)
+      const maintGroup = groups.find((g) => g.label === "Maintenance");
+      if (maintGroup) {
+        auditorGroups.push(maintGroup); // Assuming it contains AMC List and Incident Logs
+      }
+
+      // 4. AI Assistant
       const aiGroup = groups.find((g) => g.label === "AI Assistant");
       if (aiGroup) auditorGroups.push(aiGroup);
-      // Profile
-      const profile = groups.find((g) => g.label === "Profile Settings");
-      if (profile) auditorGroups.push(profile);
+
+      // 5. Audit & Reports (Audit Log, Depreciation)
+      const auditGroup = groups.find((g) => g.label === "Audit & Reports");
+      if (auditGroup) {
+        auditorGroups.push(auditGroup);
+      }
+
+      // 6. Profile
+      const settingsGroup = groups.find((g) => g.label === "Settings"); // Assuming Profile is under Settings in navConfig
+      const profileItem = settingsGroup?.items.find((i) => i.href === "/admin/settings/profile-settings");
+      if (settingsGroup && profileItem) {
+        auditorGroups.push({
+          label: "Profile Settings",
+          icon: settingsGroup.icon,
+          items: [profileItem],
+        });
+      } else {
+        // Fallback if "Profile Settings" group exists directly
+        const profGroup = groups.find((g) => g.label === "Profile Settings");
+        if (profGroup) auditorGroups.push(profGroup);
+      }
+
       return auditorGroups;
     }
 

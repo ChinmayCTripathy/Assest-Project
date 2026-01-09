@@ -34,6 +34,7 @@ export default function AssetListPage() {
   const [userBlock, setUserBlock] = useState("");
   const [userEmail, setUserEmail] = useState("");
   const [showFilters, setShowFilters] = useState(false);
+  const [role, setRole] = useState("admin");
   const modalRef = useRef<HTMLDivElement>(null);
 
   // Filters
@@ -83,6 +84,8 @@ export default function AssetListPage() {
     setUserDistrict(sessionStorage.getItem("userDistrict") || localStorage.getItem("userDistrict") || "");
     setUserBlock(sessionStorage.getItem("userBlock") || localStorage.getItem("userBlock") || "");
     setUserEmail(sessionStorage.getItem("userEmail") || localStorage.getItem("userEmail") || "");
+    const r = sessionStorage.getItem("userRole") || localStorage.getItem("userRole");
+    if (r) setRole(r);
   }, []);
 
   useEffect(() => {
@@ -307,12 +310,14 @@ export default function AssetListPage() {
         subtitle="Manage and track all organizational assets"
         backHref="/admin/dashboard"
         actions={
-          <Link
-            href="/admin/add-asset"
-            className="flex items-center gap-2 rounded-lg bg-[#00133c] px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-[#102a63]"
-          >
-            <span>+ Add Asset</span>
-          </Link>
+          role !== "auditor" ? (
+            <Link
+              href="/admin/add-asset"
+              className="flex items-center gap-2 rounded-lg bg-[#00133c] px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-[#102a63]"
+            >
+              <span>+ Add Asset</span>
+            </Link>
+          ) : undefined
         }
       />
 
@@ -495,34 +500,40 @@ export default function AssetListPage() {
                         <button aria-label="View" onClick={() => setViewAsset(asset)}>
                           <Eye className="h-4 w-4" />
                         </button>
-                        <button aria-label="Edit" onClick={() => setEditAsset(asset)}>
-                          <Pencil className="h-4 w-4" />
-                        </button>
-                        <button
-                          aria-label="Delete"
-                          className="text-rose-600 hover:text-rose-700"
-                          onClick={() => deleteAsset(asset)}
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
+                        {role !== "auditor" && (
+                          <>
+                            <button aria-label="Edit" onClick={() => setEditAsset(asset)}>
+                              <Pencil className="h-4 w-4" />
+                            </button>
+                            <button
+                              aria-label="Delete"
+                              className="text-rose-600 hover:text-rose-700"
+                              onClick={() => deleteAsset(asset)}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </>
+                        )}
                         <Link
                           href={`/admin/movement-history?assetId=${encodeURIComponent(asset.id)}`}
                           className="rounded-md bg-[#00133c]/10 px-2 py-1 text-xs font-semibold text-[#00133c] hover:bg-[#00133c]/20"
                         >
                           History
                         </Link>
-                        <button
-                          aria-label="Forward"
-                          disabled={userLevel === "block"}
-                          onClick={() => startForward(asset)}
-                          className={`rounded-md px-2 py-1 text-xs font-semibold ${userLevel === "block"
+                        {role !== "auditor" && (
+                          <button
+                            aria-label="Forward"
+                            disabled={userLevel === "block"}
+                            onClick={() => startForward(asset)}
+                            className={`rounded-md px-2 py-1 text-xs font-semibold ${userLevel === "block"
                               ? "bg-slate-100 text-slate-400 cursor-not-allowed"
                               : "bg-[#00133c]/10 text-[#00133c] hover:bg-[#00133c]/20"
-                            }`}
-                          title={userLevel === "block" ? "Forwarding not allowed at block level" : "Forward asset"}
-                        >
-                          Forward to
-                        </button>
+                              }`}
+                            title={userLevel === "block" ? "Forwarding not allowed at block level" : "Forward asset"}
+                          >
+                            Forward to
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>

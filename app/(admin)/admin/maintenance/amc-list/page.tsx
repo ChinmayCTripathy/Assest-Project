@@ -228,15 +228,17 @@ export default function AmcListPage() {
               >
                 Filters
               </button>
-              <button
-                onClick={() => {
-                  setAddAmcError(null);
-                  setShowAddAmc(true);
-                }}
-                className="self-start rounded-lg bg-[#00133c] px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-[#102a63]"
-              >
-                + Add New AMC
-              </button>
+              {role !== "auditor" && (
+                <button
+                  onClick={() => {
+                    setAddAmcError(null);
+                    setShowAddAmc(true);
+                  }}
+                  className="self-start rounded-lg bg-[#00133c] px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-[#102a63]"
+                >
+                  + Add New AMC
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -294,7 +296,7 @@ export default function AmcListPage() {
                         }}
                         className="rounded-lg border border-slate-200 px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                       >
-                        {amc.status === "expired" ? "Renew" : "View Details"}
+                        {amc.status === "expired" && role !== "auditor" ? "Renew" : "View Details"}
                       </button>
                       {role === "admin" && (
                         <button
@@ -343,7 +345,7 @@ export default function AmcListPage() {
               <p><span className="font-semibold">Days Left:</span> {detailAsset.daysLeft}</p>
             </div>
 
-            {detailAsset.status?.includes("expired") && (
+            {detailAsset.status?.includes("expired") && role !== "auditor" && (
               <div className="mt-4 space-y-2 rounded-xl border border-slate-200 p-3">
                 <p className="text-sm font-semibold text-slate-800">Renew AMC</p>
                 <DateInput value={renewEnd} onChange={(e) => setRenewEnd(e.target.value)} />
@@ -537,9 +539,11 @@ export default function AmcListPage() {
       <Card className="p-4">
         <div className="flex items-center justify-between">
           <h3 className="text-lg font-semibold text-slate-900">Scheduled Services</h3>
-          <a className="text-sm font-semibold text-[#00133c]" href="/admin/maintenance/schedule-service">
-            + Schedule Service
-          </a>
+          {role !== "auditor" && (
+            <a className="text-sm font-semibold text-[#00133c]" href="/admin/maintenance/schedule-service">
+              + Schedule Service
+            </a>
+          )}
         </div>
         {error && <p className="mt-2 text-sm text-rose-600">{error}</p>}
         {loading ? (
