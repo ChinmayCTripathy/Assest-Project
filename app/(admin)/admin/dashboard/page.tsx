@@ -273,10 +273,130 @@ export default function AdminDashboardPage() {
 
   // Helper logic for multiSeriesPie removed (moved to AssetDistributionChart)
 
+  // Auditor specific states
+  const [reportModalOpen, setReportModalOpen] = useState(false);
+  const [reportDates, setReportDates] = useState({ from: "", to: "" });
+  const [auditorIncidents, setAuditorIncidents] = useState<{ id: string; assetName: string; issue: string; severity: string; date: string }[]>([]);
+  const [auditorReports, setAuditorReports] = useState<{ action: string; details: string; timestamp: string; user: string }[]>([]);
+
+  useEffect(() => {
+    if (role === "auditor") {
+      // Fetch recent incidents for Auditor Dashboard
+      const fetchIncidents = async () => {
+        const headers: Record<string, string> = { "ngrok-skip-browser-warning": "true" };
+        const level = sessionStorage.getItem("userLevel") || localStorage.getItem("userLevel");
+        const district = sessionStorage.getItem("userDistrict") || localStorage.getItem("userDistrict");
+        const block = sessionStorage.getItem("userBlock") || localStorage.getItem("userBlock");
+        if (level) headers["x-user-level"] = level;
+        if (district) headers["x-user-district"] = district;
+        if (block) headers["x-user-block"] = block;
+
+        try {
+          // Fix: Use correct endpoint /maintenance/logs
+          const res = await fetch(`${apiBase}/maintenance/logs`, { headers });
+          if (res.ok) {
+            const data = await res.json();
+            // Take top 5 recent
+            const sorted = (Array.isArray(data) ? data : []).sort((a: any, b: any) => new Date(b.date).getTime() - new Date(a.date).getTime()).slice(0, 5);
+            setAuditorIncidents(sorted.map((i: any) => {
+              let severity = "Low";
+              if (i.incidentType === "Breakdown") severity = "Critical"; // or Major
+              else if (i.incidentType === "Error") severity = "High";
+              else if (i.incidentType === "Warning") severity = "Medium";
+
+              return {
+                id: i.id,
+                assetName: i.assetName || "Unknown Asset",
+                issue: i.incidentType || "Issue",
+                severity,
+                date: i.date
+              };
+            }));
+          }
+        } catch (e) {
+          console.error("Failed to load incidents", e);
+        }
+      };
+
+      const fetchAuditLogs = async () => {
+        const headers: Record<string, string> = { "ngrok-skip-browser-warning": "true" };
+        try {
+          const res = await fetch(`${apiBase}/audit/log`, { headers });
+          if (res.ok) {
+            const data = await res.json();
+            // Take top 5 recent
+            setAuditorReports((Array.isArray(data) ? data : []).slice(0, 5));
+          }
+        } catch (e) {
+          console.error("Failed to load audit logs", e);
+        }
+      };
+
+      fetchIncidents();
+      fetchAuditLogs();
+    }
+  }, [role]);
+
+  const handleGenerateReport = async () => {
+    // Basic implementation: Export recent audit logs as CSV
+    // Real implementation would pass dates to backend.
+    // Here we will simulate by fetching audit logs and filtering.
+    const headers: Record<string, string> = { "ngrok-skip-browser-warning": "true" };
+    const level = sessionStorage.getItem("userLevel") || localStorage.getItem("userLevel");
+    const district = sessionStorage.getItem("userDistrict") || localStorage.getItem("userDistrict");
+    const block = sessionStorage.getItem("userBlock") || localStorage.getItem("userBlock");
+    if (level) headers["x-user-level"] = level;
+    if (district) headers["x-user-district"] = district;
+    if (block) headers["x-user-block"] = block;
+
+    try {
+      const res = await fetch(`${apiBase}/audit/log`, { headers });
+      if (!res.ok) {
+        alert("Failed to fetch data for report");
+        return;
+      }
+      const logs = await res.json();
+      // Filter by date if set
+      let filtered = logs;
+      if (reportDates.from) {
+        filtered = filtered.filter((l: any) => new Date(l.timestamp) >= new Date(reportDates.from));
+      }
+      if (reportDates.to) {
+        filtered = filtered.filter((l: any) => new Date(l.timestamp) <= new Date(reportDates.to));
+      }
+
+      // CSV Gen
+      // CSV Gen
+      const csvRows = [
+        ["Timestamp", "User", "Action", "Details"],
+        ...filtered.map((l: any) => [
+          `"${l.timestamp ? new Date(l.timestamp).toLocaleString("en-GB") : ""}"`,
+          `"${l.user || ""}"`,
+          `"${l.action || ""}"`,
+          `"${(l.details || "").replace(/"/g, '""')}"`
+        ])
+      ];
+      const csvContent = "\uFEFF" + csvRows.map(e => e.join(",")).join("\n");
+      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.setAttribute("download", `audit_report_${new Date().toISOString().split('T')[0]}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      setReportModalOpen(false);
+    } catch (e) {
+      console.error("Report gen failed", e);
+      alert("Error generating report");
+    }
+  };
+
   const warehouseTasks: { label: string; time: string; status: "high" | "medium" | "low"; done: boolean; icon: ReactNode }[] = [];
   const warehouseExpiring: { label: string; days: number; qty: number; date: string }[] = [];
-  const auditorReports: { id: string; area: string; compliance: string; status: string; date: string }[] = [];
-  const auditorAlerts: { title: string; detail: string; priority: string; status: string }[] = [];
+
+  // Use auditorIncidents state instead of dummy auditorAlerts
+  // const auditorAlerts: { title: string; detail: string; priority: string; status: string }[] = [];
   const auditorDiscrepancyFlags: { title: string; detail: string; time: string }[] = [];
 
   return (
@@ -293,12 +413,12 @@ export default function AdminDashboardPage() {
         actions={
           role === "auditor" ? (
             <div className="flex gap-2">
-              <a
-                href="/admin/audit-reports/generate-report"
+              <button
+                onClick={() => setReportModalOpen(true)}
                 className="rounded-lg bg-[#00133c] px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-[#102a63]"
               >
                 Generate Report
-              </a>
+              </button>
               <a
                 href="/admin/audit-reports/audit-log"
                 className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
@@ -310,7 +430,28 @@ export default function AdminDashboardPage() {
         }
       />
 
-      {role === "admin" ? (
+      {/* Report Modal */}
+      {reportModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+          <div className="w-full max-w-md bg-white rounded-xl shadow-2xl p-6 space-y-4">
+            <h3 className="text-lg font-bold text-slate-900">Generate Audit Report</h3>
+            <div className="space-y-2">
+              <label className="block text-sm font-medium text-slate-700">From Date</label>
+              <input type="date" className="w-full rounded-md border border-slate-300 px-3 py-2" value={reportDates.from} onChange={e => setReportDates({ ...reportDates, from: e.target.value })} />
+            </div>
+            <div className="space-y-2">
+              <label className="block text-sm font-medium text-slate-700">To Date</label>
+              <input type="date" className="w-full rounded-md border border-slate-300 px-3 py-2" value={reportDates.to} onChange={e => setReportDates({ ...reportDates, to: e.target.value })} />
+            </div>
+            <div className="flex justify-end gap-3 pt-4">
+              <button onClick={() => setReportModalOpen(false)} className="px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 rounded-lg">Cancel</button>
+              <button onClick={handleGenerateReport} className="px-4 py-2 text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-lg">Generate CSV</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {role === "admin" || role === "auditor" ? (
         <div className="space-y-4">
           <div className="grid gap-4 md:grid-cols-3">
             {adminRowOne.map((kpi) => (
@@ -331,33 +472,6 @@ export default function AdminDashboardPage() {
         </div>
       )}
 
-      {/* QUICK ACCESS TEMP DISABLED — uncomment to re-enable */}
-      {/* <Card className="p-4">
-        <h3 className="text-lg font-semibold text-slate-900">Quick Access</h3>
-        <div className={`mt-3 grid gap-3 ${role === "warehouse" || role === "auditor" ? "md:grid-cols-2" : "md:grid-cols-2 lg:grid-cols-3"}`}>
-          {quickAccess.map((item) => {
-            const Icon = item.icon;
-            const href = item.href || "/admin/dashboard";
-
-            return (
-              <Link
-                key={item.title}
-                href={href}
-                className="flex items-center gap-3 rounded-xl border border-slate-100 bg-slate-50 px-4 py-3 hover:border-slate-200"
-              >
-                <div className={`flex h-12 w-12 items-center justify-center rounded-xl ${item.tone}`}>
-                  <Icon className="h-5 w-5" />
-                </div>
-                <div>
-                  <p className="font-semibold text-slate-900">{item.title}</p>
-                  <p className="text-sm text-slate-600">{item.description}</p>
-                </div>
-              </Link>
-            );
-          })}
-        </div>
-      </Card> */}
-
       <div className="grid gap-4 lg:grid-cols-2">
         <Card className="p-5">
           <EnlargeableLineChart
@@ -370,7 +484,7 @@ export default function AdminDashboardPage() {
           <AssetDistributionChart assets={typeCategoryAssets} loading={typeCategoryLoading} error={typeCategoryError} />
         </Card>
       </div>
-      {role === "admin" && <StockDashboardCharts stockStatusTrend={inventoryTrend} inventoryItems={inventoryItems} />}
+      {(role === "admin" || role === "auditor") && <StockDashboardCharts stockStatusTrend={inventoryTrend} inventoryItems={inventoryItems} />}
       {role === "warehouse" && (
         <div className="grid gap-4 lg:grid-cols-2">
           <Card className="p-4">
@@ -395,74 +509,50 @@ export default function AdminDashboardPage() {
       {role === "warehouse" && <div />}
       {role === "auditor" && (
         <div className="grid gap-4 lg:grid-cols-2">
+          {/* Recent Incidents Widget */}
+          <Card className="p-4">
+            <h3 className="text-lg font-semibold text-slate-900">Recent Asset Incidents</h3>
+            <div className="mt-3 space-y-3">
+              {auditorIncidents.length === 0 ? (
+                <p className="text-sm text-slate-500 italic">No recent incidents found.</p>
+              ) : (
+                auditorIncidents.map((inc) => (
+                  <div key={inc.id} className="rounded-xl border border-rose-100 bg-rose-50/50 px-4 py-3 hover:bg-rose-100 transition">
+                    <div className="flex items-center justify-between">
+                      <p className="text-sm font-semibold text-slate-800">{inc.assetName}</p>
+                      <span className={`px-2 py-0.5 rounded text-xs font-semibold ${inc.severity === 'Critical' ? 'bg-red-100 text-red-700' :
+                        inc.severity === 'High' ? 'bg-orange-100 text-orange-700' :
+                          inc.severity === 'Medium' ? 'bg-amber-100 text-amber-700' :
+                            'bg-blue-100 text-blue-700'
+                        }`}>{inc.severity}</span>
+                    </div>
+                    <p className="text-xs text-rose-800 mt-1">{inc.issue}</p>
+                    <p className="text-xs text-slate-400 mt-1">{new Date(inc.date).toLocaleDateString()}</p>
+                  </div>
+                ))
+              )}
+              <Link href="/admin/maintenance/incident-logs" className="mt-2 text-sm text-blue-600 font-medium hover:underline block text-center">View All Incidents</Link>
+            </div>
+          </Card>
+
           <Card className="p-4">
             <h3 className="text-lg font-semibold text-slate-900">Recent Audit Reports</h3>
             <div className="mt-3 space-y-3">
-              {auditorReports.map((report) => (
-                <div key={report.id} className="rounded-xl border border-slate-100 bg-white px-4 py-3 shadow-inner">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-sm font-semibold text-slate-900">{report.id}</p>
-                      <p className="text-xs text-slate-600">{report.area}</p>
-                      <p className="text-xs text-slate-600">Compliance: {report.compliance}</p>
+              {auditorReports.length === 0 ? (
+                <p className="text-sm text-slate-500 italic">No recent activity.</p>
+              ) : (
+                auditorReports.map((report, idx) => (
+                  <div key={idx} className="rounded-xl border border-indigo-100 bg-indigo-50/50 px-4 py-3 hover:bg-indigo-100 transition">
+                    <div className="flex items-center justify-between">
+                      <p className="text-sm font-semibold text-slate-800">{report.action}</p>
+                      <span className="text-xs text-slate-500">{new Date(report.timestamp).toLocaleDateString()}</span>
                     </div>
-                    <div className="text-right">
-                      <p
-                        className={`inline-flex rounded-md px-2 py-1 text-xs font-semibold ${report.status === "completed"
-                          ? "bg-emerald-50 text-emerald-700"
-                          : report.status === "in-progress"
-                            ? "bg-blue-50 text-blue-700"
-                            : "bg-slate-100 text-slate-700"
-                          }`}
-                      >
-                        {report.status}
-                      </p>
-                      <p className="text-xs text-slate-500">{report.date}</p>
-                    </div>
+                    <p className="text-xs text-slate-600 mt-1 truncate" title={report.details}>{report.details}</p>
+                    <p className="text-[10px] text-slate-400 mt-1 italic">By: {report.user}</p>
                   </div>
-                </div>
-              ))}
-            </div>
-          </Card>
-          <Card className="p-4">
-            <h3 className="text-lg font-semibold text-slate-900">Recent Irregularities</h3>
-            <div className="mt-3 space-y-3">
-              {auditorAlerts.map((alert) => (
-                <div key={alert.title} className="rounded-xl border border-rose-100 bg-rose-50 px-4 py-3">
-                  <div className="flex items-center justify-between">
-                    <p className="text-sm font-semibold text-rose-700">{alert.title}</p>
-                    <span className="rounded-md bg-amber-50 px-2 py-1 text-xs font-semibold text-amber-700">{alert.priority}</span>
-                  </div>
-                  <p className="text-sm text-rose-900">{alert.detail}</p>
-                  <p className="text-xs font-semibold text-amber-700">{alert.status}</p>
-                </div>
-              ))}
-              <a href="/admin/ai-analytics/fraud-detection" className="mt-2 inline-flex items-center justify-center rounded-lg border border-rose-200 px-3 py-2 text-sm font-semibold text-rose-700 hover:bg-rose-50">
-                View All Alerts
-              </a>
-            </div>
-          </Card>
-        </div>
-      )}
-      {role === "auditor" && (
-        <div className="grid gap-4 lg:grid-cols-1">
-          <Card className="p-4">
-            <h3 className="text-lg font-semibold text-slate-900">Asset Discrepancy Flags</h3>
-            <div className="mt-3 divide-y divide-slate-100">
-              {auditorDiscrepancyFlags.map((flag) => (
-                <div key={flag.title} className="flex items-center justify-between py-3">
-                  <div>
-                    <p className="text-sm font-semibold text-slate-900">{flag.title}</p>
-                    <p className="text-xs text-slate-600">{flag.detail}</p>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-xs text-slate-500">{flag.time}</p>
-                    <a href="/admin/ai-analytics/fraud-detection" className="text-sm font-semibold text-orange-600 hover:underline">
-                      Investigate →
-                    </a>
-                  </div>
-                </div>
-              ))}
+                ))
+              )}
+              <Link href="/admin/audit-reports/audit-log" className="mt-2 text-sm text-blue-600 font-medium hover:underline block text-center">View Full Log</Link>
             </div>
           </Card>
         </div>

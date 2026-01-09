@@ -42,6 +42,7 @@ export default function WarehouseInventoryPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [batchInfoItem, setBatchInfoItem] = useState<WarehouseRow | null>(null);
+  const [role, setRole] = useState("admin"); // Default to admin, update in effect
   const base = process.env.NEXT_PUBLIC_BACKEND_URL || "";
   const formatValue = (val: any) => {
     const num = Number(val) || 0;
@@ -72,6 +73,8 @@ export default function WarehouseInventoryPage() {
       }
     };
     load();
+    const r = sessionStorage.getItem("userRole") || localStorage.getItem("userRole");
+    if (r) setRole(r);
   }, [base, search]);
 
   const categories = useMemo(() => Array.from(new Set(items.map((item) => item.category))).sort(), [items]);
@@ -154,14 +157,16 @@ export default function WarehouseInventoryPage() {
   return (
     <div className="space-y-4">
       <PageHeader title="Warehouse Inventory" subtitle="Complete inventory listing with details" backHref="/admin/inventory/stock-dashboard" />
-      <div className="flex flex-wrap gap-2">
-        <Link href="/admin/inventory/stock-in" className={`${badgeBase} bg-emerald-600 text-white cta-button`}>
-          <ArrowUpRight className="h-4 w-4" /> Stock In
-        </Link>
-        <Link href="/admin/inventory/stock-out" className={`${badgeBase} bg-blue-600 text-white cta-button`}>
-          <ArrowDownRight className="h-4 w-4" /> Stock Out
-        </Link>
-      </div>
+      {role !== "auditor" && (
+        <div className="flex flex-wrap gap-2">
+          <Link href="/admin/inventory/stock-in" className={`${badgeBase} bg-emerald-600 text-white cta-button`}>
+            <ArrowUpRight className="h-4 w-4" /> Stock In
+          </Link>
+          <Link href="/admin/inventory/stock-out" className={`${badgeBase} bg-blue-600 text-white cta-button`}>
+            <ArrowDownRight className="h-4 w-4" /> Stock Out
+          </Link>
+        </div>
+      )}
       <div className="grid gap-3 md:grid-cols-4">
         <Card className={`p-4 ${inventoryStatusStyles.overstock}`}>
           <p className="text-sm font-semibold">{inventoryStatusLabels.overstock}</p>
