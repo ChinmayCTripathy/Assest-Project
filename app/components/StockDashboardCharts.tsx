@@ -226,21 +226,7 @@ export default function StockDashboardCharts({ stockStatusTrend, inventoryItems 
             },
             plugins: {
                 legend: {
-                    position: "right" as const,
-                    labels: {
-                        generateLabels: (chart: any) => {
-                            const dataset = chart.data.datasets[1];
-                            const colors = Array.isArray(dataset?.backgroundColor) ? dataset.backgroundColor : [];
-                            return categories.map((label, idx) => ({
-                                text: label,
-                                fillStyle: colors[idx] || "#e2e8f0",
-                                strokeStyle: "#ffffff",
-                                lineWidth: 1,
-                                hidden: false,
-                                index: idx,
-                            }));
-                        },
-                    },
+                    display: false,
                 },
                 tooltip: {
                     mode: "nearest" as const,
@@ -293,29 +279,6 @@ export default function StockDashboardCharts({ stockStatusTrend, inventoryItems 
 
     const PieChartRender = ({ heightClass }: { heightClass: string }) => (
         <div className="relative w-full h-full flex flex-col">
-            <div className="absolute top-0 right-0 z-10 flex gap-2">
-                <button
-                    onClick={(e) => { e.stopPropagation(); setHighlighted(null); }}
-                    className="p-1.5 rounded-md hover:bg-slate-100 text-slate-500 hover:text-slate-700 transition bg-white/50 backdrop-blur"
-                    title="Restore Default Colors"
-                >
-                    <RotateCcw className="h-4 w-4" />
-                </button>
-                {!isPieModalOpen && <button
-                    onClick={(e) => { e.stopPropagation(); setIsPieModalOpen(true); }}
-                    className="p-1.5 rounded-md hover:bg-slate-100 text-slate-500 hover:text-slate-700 transition bg-white/50 backdrop-blur"
-                    title="Enlarge"
-                >
-                    <Maximize2 className="h-4 w-4" />
-                </button>}
-                {isPieModalOpen && <button
-                    onClick={(e) => { e.stopPropagation(); setIsPieModalOpen(false); }}
-                    className="p-1.5 rounded-md hover:bg-slate-100 text-slate-500 hover:text-slate-700 transition"
-                    title="Close"
-                >
-                    <X className="h-4 w-4" />
-                </button>}
-            </div>
             <div className={heightClass}>
                 <Pie data={pieConfig.data} options={pieConfig.options} />
             </div>
@@ -326,12 +289,73 @@ export default function StockDashboardCharts({ stockStatusTrend, inventoryItems 
         <>
             <div className="grid gap-4 lg:grid-cols-2">
                 <Card className="p-4">
-                    <EnlargeableLineChart data={lineData} title="Stock Status Trend" />
+                    <EnlargeableLineChart data={lineData} title="Stock Status Trend" heightClass="h-[300px]" />
                 </Card>
                 <Card className="p-4 relative">
                     <h3 className="text-sm font-semibold text-slate-700 mb-2">Stock Distribution by Category</h3>
-                    <div className="h-[420px] lg:h-[320px] xl:h-[320px] flex items-center justify-center">
-                        <PieChartRender heightClass="h-full w-full" />
+
+                    {/* Buttons (Fixed Position) */}
+                    <div className="absolute top-4 right-4 z-10 flex gap-2">
+                        <button
+                            onClick={(e) => { e.stopPropagation(); setHighlighted(null); }}
+                            className="p-1.5 rounded-md hover:bg-slate-100 text-slate-500 hover:text-slate-700 transition bg-white/50 backdrop-blur"
+                            title="Restore Default Colors"
+                        >
+                            <RotateCcw className="h-4 w-4" />
+                        </button>
+                        <button
+                            onClick={(e) => { e.stopPropagation(); setIsPieModalOpen(true); }}
+                            className="p-1.5 rounded-md hover:bg-slate-100 text-slate-500 hover:text-slate-700 transition bg-white/50 backdrop-blur"
+                            title="Enlarge"
+                        >
+                            <Maximize2 className="h-4 w-4" />
+                        </button>
+                    </div>
+
+                    {/* Main Layout Container */}
+                    <div className="flex flex-col h-[300px]">
+                        {/* Top Section: Chart + Category Legend */}
+                        <div className="flex-1 flex flex-row min-h-0">
+                            {/* Chart (Centered in remaining space of top row) */}
+                            <div className="flex-1 relative flex items-center justify-center pt-4">
+                                <PieChartRender heightClass="h-full w-full" />
+                            </div>
+
+                            {/* Right Column: Custom Category Legend */}
+                            <div className="flex flex-col gap-3 text-xs min-w-[140px] pl-4 py-2 justify-center">
+                                {pieConfig.data.labels?.map((label, idx) => {
+                                    const ds = pieConfig.data.datasets[1];
+                                    const bgColors = Array.isArray(ds?.backgroundColor) ? ds.backgroundColor : [];
+                                    const color = bgColors[idx] || "#e2e8f0";
+                                    return (
+                                        <div key={idx} className="flex items-center gap-2">
+                                            <span className="w-8 h-3 rounded-[2px] flex-shrink-0" style={{ backgroundColor: color as string }}></span>
+                                            <span className="text-slate-600 font-medium truncate" title={label as string}>{label as string}</span>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        </div>
+
+                        {/* Status Legend (Bottom Full Width) */}
+                        <div className="mt-2 flex flex-wrap items-center justify-center gap-6 text-xs h-8 shrink-0">
+                            <div className="flex items-center gap-1.5">
+                                <span className="h-3 w-8 rounded-sm" style={{ backgroundColor: inventoryStatusColors.in_stock }}></span>
+                                <span className="text-slate-600 font-medium">{inventoryStatusLabels.in_stock}</span>
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                                <span className="h-3 w-8 rounded-sm" style={{ backgroundColor: inventoryStatusColors.low }}></span>
+                                <span className="text-slate-600 font-medium">{inventoryStatusLabels.low}</span>
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                                <span className="h-3 w-8 rounded-sm" style={{ backgroundColor: inventoryStatusColors.overstock }}></span>
+                                <span className="text-slate-600 font-medium">{inventoryStatusLabels.overstock}</span>
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                                <span className="h-3 w-8 rounded-sm" style={{ backgroundColor: inventoryStatusColors.critical }}></span>
+                                <span className="text-slate-600 font-medium">{inventoryStatusLabels.critical}</span>
+                            </div>
+                        </div>
                     </div>
                 </Card>
             </div>

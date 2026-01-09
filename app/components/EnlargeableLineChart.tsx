@@ -38,9 +38,10 @@ interface EnlargeableLineChartProps {
     };
     extraTooltipData?: string[][];
     title: string;
+    heightClass?: string;
 }
 
-export default function EnlargeableLineChart({ data, title, extraTooltipData }: EnlargeableLineChartProps) {
+export default function EnlargeableLineChart({ data, title, extraTooltipData, heightClass = "h-[380px]" }: EnlargeableLineChartProps) {
     const [isModalOpen, setIsModalOpen] = useState(false);
 
     const toggleModal = (e: React.MouseEvent) => {
@@ -95,7 +96,7 @@ export default function EnlargeableLineChart({ data, title, extraTooltipData }: 
                 </div>
             </div>
 
-            <div className={`relative ${isModalOpen ? "flex-1 min-h-0" : "h-[380px]"}`}>
+            <div className={`relative ${isModalOpen ? "flex-1 min-h-0" : heightClass}`}>
                 <Line data={data} options={options} />
             </div>
         </div>

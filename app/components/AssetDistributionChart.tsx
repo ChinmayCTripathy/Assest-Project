@@ -138,18 +138,18 @@ export default function AssetDistributionChart({ assets, loading, error }: Asset
 
         // 2. Colors
         const basePalette = ["#fb8500", "#7ca2b1ff", "#598392", "#415a77", "#373434ff", "#7d5a50", "#6b4226", "#a2672d", "#582f0e", "#4b3b51",
-     "#7e5a83", "#bfa5c9", "#3e2c41", "#e76f51", "#723d46", "#f4a261", "#49bfeeff", "#2a9d8f", "#e9c46a", "#f4a261",
-     "#e76f52", "#f87e7eff", "#7c8da2ff", "#0077b6", "#0096c7", "#00b4d8", "#48cae4", "#9ed0f5", "#264653", "#ffc2d1", "#457b9d", "#a8dadc",
-     "#ff6f92", "#d8315b", "#ff9671", "#ffc75f", "#f9f871", "#845ec2", "#d65db1", "#ff6f91", "#ff9671", "#ffc75f", "#0081cf", "#ced4da", "#ffbf69",
-     "#38a3a5", "#57cc99", "#d6ccc2", "#ffccd5", "#ff8fa3", "#b5ead7", "#c7ecee", "#e0fbfc", "#f1f3f5", "#dfe7fd", "#c3bef0", "#a5a1f0", "#8e9bff",
-     "#ffcfd2", "#f1c0e8", "#cfbaf0", "#a3c4f3", "#90dbf4", "#8eecf5", "#b9fbc0", "#faffd1", "#ffffff", "#a3c4f3", "#90dbf4", "#8eecf5", "#b9fbc0", 
-     "#faffd1", "#90a955", "#f4f1de", "#9fc4f0", "#3d405b", "#81b29a", "#f2cc8f", "#f4f1de", "#e07a5f", "#593d3b", "#81b29a", "#f2cc8f", "#90a955",
-     "#b1a7a6", "#c9d6df", "#52616b", "#9d4edd", "#f73859", "#e0aaff", "#7b2cbf", "#e4c1f9", "#81b29a", "#f2cc8f", "#90a955","#ffafcc", "#cdb4db", 
-     "#9bf6ff", "#a0c4ff", "#bdb2ff", "#ffc6ff", "#fffffc", "#d0f4de", "#f9f7f7", "#fca311", "#a7c957", "#f08a5d", "#b83b5e", "#718355","#f08a5d", 
-     "#b83b5e", "#ffe169", "#538d22", "#5e548e", "#9a8c98", "#c9ada7", "#f2e9e4", "#aad576", "#4a4e69", "#9a8c98", "#c9ada7", "#f2e9e4", "#6d597a",
-     "#4a4e67", "#e5c1bd", "#c9ada7", "#355070", "#6c5b7b", "#c06c84", "#f67280", "#f8b195", "#355070", "#6c5b7b", "#c06c84", "#f67280", "#f8b195",
-     "#d8e2dc", "#ffe5d9", "#ffcad4", "#f4acb7", "#9d8189", "#b56576", "#fed0bb", "#81b29a", "#f2cc8f", "#90a9565","#ffcad4", "#f4acb7", "#9d8189", 
-     "#b56573", "#fed0bb", "#cb997e", "#dee8f4", "#9d8189", "#a5a58d", "#ffe8d6", "#6b705c", "#9f6f38", "#9b8dff"
+            "#7e5a83", "#bfa5c9", "#3e2c41", "#e76f51", "#723d46", "#f4a261", "#49bfeeff", "#2a9d8f", "#e9c46a", "#f4a261",
+            "#e76f52", "#f87e7eff", "#7c8da2ff", "#0077b6", "#0096c7", "#00b4d8", "#48cae4", "#9ed0f5", "#264653", "#ffc2d1", "#457b9d", "#a8dadc",
+            "#ff6f92", "#d8315b", "#ff9671", "#ffc75f", "#f9f871", "#845ec2", "#d65db1", "#ff6f91", "#ff9671", "#ffc75f", "#0081cf", "#ced4da", "#ffbf69",
+            "#38a3a5", "#57cc99", "#d6ccc2", "#ffccd5", "#ff8fa3", "#b5ead7", "#c7ecee", "#e0fbfc", "#f1f3f5", "#dfe7fd", "#c3bef0", "#a5a1f0", "#8e9bff",
+            "#ffcfd2", "#f1c0e8", "#cfbaf0", "#a3c4f3", "#90dbf4", "#8eecf5", "#b9fbc0", "#faffd1", "#ffffff", "#a3c4f3", "#90dbf4", "#8eecf5", "#b9fbc0",
+            "#faffd1", "#90a955", "#f4f1de", "#9fc4f0", "#3d405b", "#81b29a", "#f2cc8f", "#f4f1de", "#e07a5f", "#593d3b", "#81b29a", "#f2cc8f", "#90a955",
+            "#b1a7a6", "#c9d6df", "#52616b", "#9d4edd", "#f73859", "#e0aaff", "#7b2cbf", "#e4c1f9", "#81b29a", "#f2cc8f", "#90a955", "#ffafcc", "#cdb4db",
+            "#9bf6ff", "#a0c4ff", "#bdb2ff", "#ffc6ff", "#fffffc", "#d0f4de", "#f9f7f7", "#fca311", "#a7c957", "#f08a5d", "#b83b5e", "#718355", "#f08a5d",
+            "#b83b5e", "#ffe169", "#538d22", "#5e548e", "#9a8c98", "#c9ada7", "#f2e9e4", "#aad576", "#4a4e69", "#9a8c98", "#c9ada7", "#f2e9e4", "#6d597a",
+            "#4a4e67", "#e5c1bd", "#c9ada7", "#355070", "#6c5b7b", "#c06c84", "#f67280", "#f8b195", "#355070", "#6c5b7b", "#c06c84", "#f67280", "#f8b195",
+            "#d8e2dc", "#ffe5d9", "#ffcad4", "#f4acb7", "#9d8189", "#b56576", "#fed0bb", "#81b29a", "#f2cc8f", "#90a9565", "#ffcad4", "#f4acb7", "#9d8189",
+            "#b56573", "#fed0bb", "#cb997e", "#dee8f4", "#9d8189", "#a5a58d", "#ffe8d6", "#6b705c", "#9f6f38", "#9b8dff"
         ];
 
         // Assign base color to types
@@ -181,22 +181,22 @@ export default function AssetDistributionChart({ assets, loading, error }: Asset
                 const statusLower = s.status.toLowerCase();
                 let baseColor;
                 if (statusLower === "active") {
-  baseColor = "#15803d"; // Dark Green
-} else if (
-  statusLower.includes("maintenance") ||
-  statusLower === "under maintenance"
-) {
-  baseColor = "#f97316"; // Orange
-} else if (
-  statusLower.includes("in storage") ||
-  statusLower === "instorage" ||
-  statusLower === "in-store"
-) {
-  baseColor = "#2563eb"; // 🔵 Blue for In Storage
-} else {
-  // Inherit color from Category for others
-  baseColor = categoryColors[s.compositeCategory] || "#ccc";
-}
+                    baseColor = "#15803d"; // Dark Green
+                } else if (
+                    statusLower.includes("maintenance") ||
+                    statusLower === "under maintenance"
+                ) {
+                    baseColor = "#f97316"; // Orange
+                } else if (
+                    statusLower.includes("in storage") ||
+                    statusLower === "instorage" ||
+                    statusLower === "in-store"
+                ) {
+                    baseColor = "#2563eb"; // 🔵 Blue for In Storage
+                } else {
+                    // Inherit color from Category for others
+                    baseColor = categoryColors[s.compositeCategory] || "#ccc";
+                }
 
 
                 let active = true;
@@ -385,7 +385,7 @@ export default function AssetDistributionChart({ assets, loading, error }: Asset
                 </div>
             </div>
 
-            <div className={`relative ${isModalOpen ? "flex-1 min-h-0" : "h-[420px]"}`}>
+            <div className={`relative ${isModalOpen ? "flex-1 min-h-0" : "h-[350px]"}`}>
                 {loading ? (
                     <div className="flex h-full items-center justify-center text-slate-400">Loading chart...</div>
                 ) : error ? (
