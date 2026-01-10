@@ -191,7 +191,7 @@ export default function MovementHistoryPage() {
                   {latest && (
                     <div className="flex flex-col items-end text-xs text-slate-600">
                       <span className="font-semibold text-slate-800">Latest: {latest.reason || latest.status}</span>
-                      <span>{latest.date}</span>
+                      <span>{formatDateTime(latest.date)}</span>
                       <span>
                         {latest.from} → {latest.to}
                       </span>
