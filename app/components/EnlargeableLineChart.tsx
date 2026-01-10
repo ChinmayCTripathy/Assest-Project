@@ -50,6 +50,9 @@ export default function EnlargeableLineChart({ data, title, extraTooltipData, he
         setIsModalOpen(!isModalOpen);
     };
 
+    const maxValue = Math.max(...(data.datasets.flatMap(d => d.data).filter(n => typeof n === 'number')));
+    const suggestedMax = maxValue + 2;
+
     const options = {
         responsive: true,
         maintainAspectRatio: false,
@@ -82,7 +85,14 @@ export default function EnlargeableLineChart({ data, title, extraTooltipData, he
             }
         },
         scales: {
-            y: { beginAtZero: true },
+            y: {
+                beginAtZero: true,
+                suggestedMax: suggestedMax,
+                ticks: {
+                    stepSize: 1,
+                    precision: 0
+                }
+            },
         },
     };
 
