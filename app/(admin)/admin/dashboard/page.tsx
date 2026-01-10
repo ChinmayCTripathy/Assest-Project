@@ -201,16 +201,25 @@ export default function AdminDashboardPage() {
   const assetNamesPerMonth = useMemo(() => {
     if (!lineData.labels || !typeCategoryAssets.length) return [];
 
-    return lineData.labels.map((label: string) => {
-      // label is likely "Jan", "Feb", etc.
-      // Filter assets created in this month
-      // Note: This matches strictly by month name, ignoring year, which is acceptable for typical 6-month view
+    const now = new Date();
+    // Reconstruct the 6 months window precisely as backend does
+    const targetDates = Array.from({ length: 6 }).map((_, i) => {
+      // i=0 corresponds to 5 months ago (start of chart)
+      // i=5 corresponds to 0 months ago (now)
+      const monthsAgo = 5 - i;
+      const d = new Date(now.getFullYear(), now.getMonth() - monthsAgo, 1);
+      return { month: d.getMonth(), year: d.getFullYear() };
+    });
+
+    return lineData.labels.map((label: string, idx: number) => {
+      const target = targetDates[idx];
+      if (!target) return [];
+
       const assetsInMonth = typeCategoryAssets.filter((asset) => {
         const dateStr = asset.createdAt || (asset as any).purchase_date;
         if (!dateStr) return false;
         const date = new Date(dateStr);
-        const monthName = date.toLocaleString("default", { month: "short" });
-        return monthName === label;
+        return date.getMonth() === target.month && date.getFullYear() === target.year;
       });
       return assetsInMonth.map((a) => a.name || "Unknown Asset");
     });
