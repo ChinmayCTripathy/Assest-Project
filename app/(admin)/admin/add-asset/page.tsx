@@ -412,7 +412,7 @@ export default function AddAssetPage() {
                   onChange={handleCategoryChange}
                   disabled={!form.type}
                 >
-                  <option value="">Select Category</option>
+                  <option value="">{form.type ? "Select Category" : "Select Type first"}</option>
                   {form.type &&
                     metadata?.types[form.type]?.map((c) => (
                       <option key={c} value={c}>
