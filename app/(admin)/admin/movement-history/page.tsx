@@ -8,6 +8,7 @@ import { Badge } from "@/app/components/Badge";
 import Link from "next/link";
 import { ChevronDown, ChevronRight, Filter } from "lucide-react";
 import { DateInput } from "@/app/components/DateInput";
+import { formatINR, formatDateTime } from "@/app/lib/formatters";
 
 type MovementItem = {
   title?: string;
@@ -52,6 +53,7 @@ export default function MovementHistoryPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(assetIdParam || null);
+  const [historyModalAsset, setHistoryModalAsset] = useState<AssetMovementBundle | null>(null);
   const [showFilters, setShowFilters] = useState(false);
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
@@ -107,18 +109,18 @@ export default function MovementHistoryPage() {
       const inSearch = !q
         ? true
         : [bundle.assetName, bundle.assetId, bundle.level, bundle.district, bundle.block, bundle.location]
+          .filter(Boolean)
+          .some((f) => String(f).toLowerCase().includes(q)) ||
+        bundle.log?.some((row) =>
+          [row.date, row.from, row.to, row.by, row.reason, row.status, row.state, row.district, row.block]
             .filter(Boolean)
-            .some((f) => String(f).toLowerCase().includes(q)) ||
-          bundle.log?.some((row) =>
-            [row.date, row.from, row.to, row.by, row.reason, row.status, row.state, row.district, row.block]
-              .filter(Boolean)
-              .some((field) => String(field).toLowerCase().includes(q))
-          ) ||
-          bundle.timeline?.some((item) =>
-            [item.title, item.description, item.by, item.status, item.state, item.district, item.block, item.time]
-              .filter(Boolean)
-              .some((field) => String(field).toLowerCase().includes(q))
-          );
+            .some((field) => String(field).toLowerCase().includes(q))
+        ) ||
+        bundle.timeline?.some((item) =>
+          [item.title, item.description, item.by, item.status, item.state, item.district, item.block, item.time]
+            .filter(Boolean)
+            .some((field) => String(field).toLowerCase().includes(q))
+        );
 
       const inDateRange = bundle.log?.some((row) => {
         const ts = new Date(row.date).getTime();
@@ -207,7 +209,7 @@ export default function MovementHistoryPage() {
                             <span className="absolute -left-6 top-5 h-3 w-3 rounded-full bg-blue-600 border-4 border-white shadow" />
                             <div className="flex items-center justify-between text-sm font-semibold text-slate-900">
                               <span>{item.title}</span>
-                              <span className="text-slate-500">{item.time}</span>
+                              <span className="text-slate-500">{formatDateTime(item.time)}</span>
                             </div>
                             <p className="text-sm text-slate-600">{item.description}</p>
                             <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
@@ -221,61 +223,94 @@ export default function MovementHistoryPage() {
                       </div>
                     </div>
 
-                    <div className="overflow-x-auto">
-                      <table className="min-w-full text-sm">
-                        <thead>
-                          <tr className="text-left text-slate-500">
-                            <th className="px-2 py-2">Date & Time</th>
-                            <th className="px-2 py-2">Asset</th>
-                            <th className="px-2 py-2">From</th>
-                            <th className="px-2 py-2">To</th>
-                            <th className="px-2 py-2">Moved By</th>
-                            {/* <th className="px-2 py-2">Reason</th> */}
-                            <th className="px-2 py-2">Status</th>
-                            <th className="px-2 py-2">Level</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100">
-                          {bundle.log.length === 0 && (
-                            <tr>
-                              <td colSpan={8} className="px-2 py-4 text-center text-slate-500">
-                                No movements recorded.
-                              </td>
-                            </tr>
-                          )}
-                          {bundle.log.map((row, idx) => (
-                            <tr key={idx} className="text-slate-800">
-                              <td className="px-2 py-2 whitespace-nowrap">{row.date}</td>
-                              <td className="px-2 py-2">
-                                <div className="flex flex-col text-xs">
-                                  <span className="font-semibold text-slate-900">{bundle.assetName}</span>
-                                  <span className="text-slate-500">{bundle.assetId}</span>
-                                </div>
-                              </td>
-                              <td className="px-2 py-2">{row.from}</td>
-                              <td className="px-2 py-2">{row.to}</td>
-                              <td className="px-2 py-2">{row.by}</td>
-                              <td className="px-2 py-2">{row.reason}</td>
-                              <td className="px-2 py-2">
-                                <Badge label={row.status} tone="low" />
-                              </td>
-                              <td className="px-2 py-2 text-xs text-slate-600">
-                                <div className="flex flex-col">
-                                  {row.state && <span>State: {row.state}</span>}
-                                  {row.district && <span>District: {row.district}</span>}
-                                  {row.block && <span>Block: {row.block}</span>}
-                                </div>
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
+                    <div className="pt-2">
+                      <button
+                        onClick={() => setHistoryModalAsset(bundle)}
+                        className="w-full rounded-lg border border-slate-200 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
+                      >
+                        View Full History Table
+                      </button>
                     </div>
                   </div>
                 )}
               </Card>
             );
           })}
+        </div>
+      )}
+
+      {historyModalAsset && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
+          <div className="flex h-full max-h-[85vh] w-full max-w-7xl flex-col rounded-2xl bg-white shadow-2xl">
+            <div className="flex items-center justify-between border-b border-slate-100 p-5">
+              <div>
+                <h3 className="text-lg font-bold text-slate-900">{historyModalAsset.assetName}</h3>
+                <p className="text-sm text-slate-500">History Log • {historyModalAsset.assetId}</p>
+              </div>
+              <button
+                onClick={() => setHistoryModalAsset(null)}
+                className="rounded-full bg-slate-100 p-2 text-slate-500 hover:bg-slate-200"
+              >
+                <span className="sr-only">Close</span>
+                <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
+              </button>
+            </div>
+            <div className="flex-1 overflow-auto p-5">
+              <div className="overflow-hidden rounded-xl border border-slate-200">
+                <table className="min-w-full text-sm">
+                  <thead className="bg-slate-50">
+                    <tr className="text-left text-slate-500">
+                      <th className="px-4 py-3 font-semibold">Date & Time</th>
+                      <th className="px-4 py-3 font-semibold">Asset</th>
+                      <th className="px-4 py-3 font-semibold">From</th>
+                      <th className="px-4 py-3 font-semibold">To</th>
+                      <th className="px-4 py-3 font-semibold">Moved By</th>
+                      <th className="px-4 py-3 font-semibold">Reason</th>
+                      {/* <th className="px-4 py-3 font-semibold">Status</th> */}
+                      <th className="px-4 py-3 font-semibold">Level Details</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 bg-white">
+                    {historyModalAsset.log.length === 0 && (
+                      <tr>
+                        <td colSpan={8} className="px-4 py-8 text-center text-slate-500">
+                          No movements recorded.
+                        </td>
+                      </tr>
+                    )}
+                    {historyModalAsset.log.map((row, idx) => (
+                      <tr key={idx} className="hover:bg-slate-50 text-slate-700">
+                        <td className="px-4 py-3 whitespace-nowrap">{formatDateTime(row.date)}</td>
+                        <td className="px-4 py-3">
+                          <div className="flex flex-col text-xs">
+                            <span className="font-semibold text-slate-900">{historyModalAsset.assetName}</span>
+                            <span className="text-slate-500">{historyModalAsset.assetId}</span>
+                          </div>
+                        </td>
+                        <td className="px-4 py-3">{row.from}</td>
+                        <td className="px-4 py-3">{row.to}</td>
+                        <td className="px-4 py-3">{row.by}</td>
+                        <td className="px-4 py-3">{row.reason}</td>
+                        {/* <td className="px-4 py-3">
+                          <Badge label={row.status} tone="low" />
+                        </td> */}
+                        <td className="px-4 py-3 text-xs text-slate-500">
+                          <div className="space-y-0.5">
+                            {row.state && <div className="flex items-center gap-1"><span className="w-16 font-medium text-slate-400">State:</span> {row.state}</div>}
+                            {row.district && <div className="flex items-center gap-1"><span className="w-16 font-medium text-slate-400">District:</span> {row.district}</div>}
+                            {row.block && <div className="flex items-center gap-1"><span className="w-16 font-medium text-slate-400">Block:</span> {row.block}</div>}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            <div className="border-t border-slate-100 p-4 bg-slate-50 flex justify-end">
+              <button onClick={() => setHistoryModalAsset(null)} className="px-4 py-2 bg-white border border-slate-300 rounded-lg text-sm font-semibold text-slate-700 hover:bg-slate-50">Close</button>
+            </div>
+          </div>
         </div>
       )}
       <div className="text-xs text-slate-500">

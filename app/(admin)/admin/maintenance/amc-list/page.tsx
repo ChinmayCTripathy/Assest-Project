@@ -343,6 +343,27 @@ export default function AmcListPage() {
               <p><span className="font-semibold">Annual Cost:</span> {formatINR(detailAsset.cost)}</p>
               <p><span className="font-semibold">Status:</span> {detailAsset.status}</p>
               <p><span className="font-semibold">Days Left:</span> {detailAsset.daysLeft}</p>
+              {(() => {
+                const asset = allAssets.find(a => (detailAsset.assetId && a.id === detailAsset.assetId) || a.name === detailAsset.asset);
+                if (asset) {
+                  const val = asset.unit_cost_inr || asset.value;
+                  const qty = asset.quantity || 1;
+                  const total = val * qty;
+
+                  return (
+                    <>
+                      <p><span className="font-semibold">Asset Value (per unit):</span> {formatINR(val)}</p>
+                      {qty > 1 && (
+                        <>
+                          <p><span className="font-semibold">Quantity:</span> {qty}</p>
+                          <p><span className="font-semibold">Total Asset Value:</span> {formatINR(total)}</p>
+                        </>
+                      )}
+                    </>
+                  );
+                }
+                return null;
+              })()}
             </div>
 
             {detailAsset.status?.includes("expired") && role !== "auditor" && (
