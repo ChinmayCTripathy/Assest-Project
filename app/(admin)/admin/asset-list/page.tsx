@@ -42,6 +42,8 @@ export default function AssetListPage() {
   const [statusFilter, setStatusFilter] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
 
   // Forwarding & Modals
   const [forwardingId, setForwardingId] = useState<string | null>(null);
@@ -86,6 +88,11 @@ export default function AssetListPage() {
     setUserEmail(sessionStorage.getItem("userEmail") || localStorage.getItem("userEmail") || "");
     const r = sessionStorage.getItem("userRole") || localStorage.getItem("userRole");
     if (r) setRole(r);
+
+    // Read URL params
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("fromDate")) setFromDate(params.get("fromDate")!);
+    if (params.get("toDate")) setToDate(params.get("toDate")!);
   }, []);
 
   useEffect(() => {
@@ -99,6 +106,8 @@ export default function AssetListPage() {
         if (statusFilter) url.searchParams.set("status", statusFilter);
         if (typeFilter) url.searchParams.set("type", typeFilter);
         if (categoryFilter) url.searchParams.set("category", categoryFilter);
+        if (fromDate) url.searchParams.set("fromDate", fromDate);
+        if (toDate) url.searchParams.set("toDate", toDate);
 
         const res = await fetch(url.toString(), {
           headers: {
@@ -119,7 +128,7 @@ export default function AssetListPage() {
       }
     };
     load();
-  }, [backendBase, search, levelFilter, statusFilter, typeFilter, categoryFilter, refreshKey, userEmail, userLevel, userDistrict, userBlock]);
+  }, [backendBase, search, levelFilter, statusFilter, typeFilter, categoryFilter, refreshKey, userEmail, userLevel, userDistrict, userBlock, fromDate, toDate]);
 
   const filteredAssets = assets.filter((asset) => {
     const matchesCategory = categoryFilter ? asset.category === categoryFilter : true;

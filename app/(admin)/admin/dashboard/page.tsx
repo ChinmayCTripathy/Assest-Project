@@ -399,6 +399,57 @@ export default function AdminDashboardPage() {
   // const auditorAlerts: { title: string; detail: string; priority: string; status: string }[] = [];
   const auditorDiscrepancyFlags: { title: string; detail: string; time: string }[] = [];
 
+  // Dashboard Trend Click Handler
+  const handleTrendClick = (index: number, label: string) => {
+    // Label is typically short month name like "Nov" or "Dec"
+    // We need to infer the full date range.
+    // Assumption: The chart shows the *last 6 months* ending today or recently.
+    // However, to be safe and simple, let's assume the label corresponds to a month in the current or previous year relative to "now".
+
+    // Better strategy: Find the month index from the label ("Jan"=0, "Feb"=1...)
+    // If the month is in the future relative to now, it must be last year.
+    // If it's in the past, it's this year.
+    // OR: Since the trend data is chronologically sorted, and typically spans 6 months,
+    // we can iterate backwards from today to find the matching month.
+
+    const now = new Date();
+    const monthsMap: { [key: string]: number } = {
+      "Jan": 0, "Feb": 1, "Mar": 2, "Apr": 3, "May": 4, "Jun": 5,
+      "Jul": 6, "Aug": 7, "Sep": 8, "Oct": 9, "Nov": 10, "Dec": 11
+    };
+
+    if (!(label in monthsMap)) return; // Not a recognized month label
+
+    const targetMonth = monthsMap[label];
+    let targetYear = now.getFullYear();
+
+    // If target month is greater than current month, it must be last year.
+    // (e.g. Current is Jan (0), target is Dec (11) -> Dec of last year)
+    if (targetMonth > now.getMonth()) {
+      targetYear -= 1;
+    }
+
+    // To handle edge cases where we might show data from > 1 year ago (unlikely in 6-month view), this simple logic works for < 12 months history.
+
+    // Construct From/To dates
+    // From: 1st of that month
+    // To: Last day of that month
+
+    const fromDate = new Date(targetYear, targetMonth, 1);
+    const toDate = new Date(targetYear, targetMonth + 1, 0); // Last day of targetMonth
+
+    // Format as YYYY-MM-DD using local time to avoid timezone shifts
+    const fmt = (d: Date) => {
+      const year = d.getFullYear();
+      const month = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${year}-${month}-${day}`;
+    };
+
+    const url = `/admin/asset-list?fromDate=${fmt(fromDate)}&toDate=${fmt(toDate)}`;
+    window.location.href = url;
+  };
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -478,6 +529,7 @@ export default function AdminDashboardPage() {
             data={lineData}
             title="Asset Trend"
             extraTooltipData={assetNamesPerMonth}
+            onPointClick={handleTrendClick}
           />
         </Card>
         <Card className="p-5">

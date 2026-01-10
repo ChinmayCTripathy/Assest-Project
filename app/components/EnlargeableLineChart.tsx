@@ -36,12 +36,13 @@ interface EnlargeableLineChartProps {
             pointRadius: number;
         }[];
     };
+    onPointClick?: (index: number, label: string) => void;
     extraTooltipData?: string[][];
     title: string;
     heightClass?: string;
 }
 
-export default function EnlargeableLineChart({ data, title, extraTooltipData, heightClass = "h-[380px]" }: EnlargeableLineChartProps) {
+export default function EnlargeableLineChart({ data, title, extraTooltipData, heightClass = "h-[380px]", onPointClick }: EnlargeableLineChartProps) {
     const [isModalOpen, setIsModalOpen] = useState(false);
 
     const toggleModal = (e: React.MouseEvent) => {
@@ -52,6 +53,12 @@ export default function EnlargeableLineChart({ data, title, extraTooltipData, he
     const options = {
         responsive: true,
         maintainAspectRatio: false,
+        onClick: (event: any, elements: any[]) => {
+            if (!onPointClick || elements.length === 0) return;
+            const index = elements[0].index;
+            const label = data.labels[index];
+            onPointClick(index, label);
+        },
         plugins: {
             legend: { position: "bottom" as const },
             tooltip: {
@@ -65,7 +72,7 @@ export default function EnlargeableLineChart({ data, title, extraTooltipData, he
                         const displayNames = names.slice(0, limit);
                         const remainder = names.length - limit;
 
-                        const lines = displayNames.map(name => `• ${name}`);
+                        const lines = displayNames.map((name: string) => `• ${name}`);
                         if (remainder > 0) {
                             lines.push(`...and ${remainder} more`);
                         }
