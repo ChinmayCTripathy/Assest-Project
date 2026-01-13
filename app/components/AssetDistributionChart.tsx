@@ -29,23 +29,43 @@ interface AssetDistributionChartProps {
     assets: SimpleAsset[];
     loading?: boolean;
     error?: string | null;
+    isDrillDown?: boolean;
 }
 
-export default function AssetDistributionChart({ assets, loading, error }: AssetDistributionChartProps) {
+export default function AssetDistributionChart({ assets, loading, error, isDrillDown }: AssetDistributionChartProps) {
+    const isDrill = !!isDrillDown; 
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [highlighted, setHighlighted] = useState<{ key: string; level: "type" | "category" | "status"; related: Set<string> } | null>(null);
     const chartRef = useRef<any>(null);
+    const [drillType, setDrillType] = useState<string | null>(null);
+    const lastClickRef = useRef<number>(0);
+    const [drillCategory, setDrillCategory] = useState<string | null>(null);
+const [drillAsset, setDrillAsset] = useState<string | null>(null);
+
+
 
     const normalize = (str: any, fallback = "") => String(str || "").trim() || fallback;
     const normalizeQty = (val: any) => { const n = Number(val); return n > 0 ? n : 1; };
+    
+    const getDrilldownChart = () => {
+  if (!drillType) return null;
+  const filtered = assets.filter(a => normalize(a.type) === drillType);
+  return <AssetDistributionChart assets={filtered} />;
+};
+
+    
+
 
     const { data, options, logic } = useMemo(() => {
+  
+     
+
         // 1. Process Data Hierarchy
         // Key format: `${type}:::${category}`
         const categoryMap: Record<string, string> = {}; // composite key -> type
         const categoryNameMap: Record<string, string> = {}; // composite key -> original category name
         const statusMap: Record<string, string> = {}; // statusId -> composite category
-
+        
         // Helpers for tooltips
         const typeCategoryTotals: Record<string, Record<string, number>> = {}; // Type -> CategoryName -> Count
         const categoryItems: Record<string, Record<string, number>> = {}; // composite key -> ItemName -> Count
@@ -59,6 +79,7 @@ export default function AssetDistributionChart({ assets, loading, error }: Asset
         // Aggregation
         const typeOrder: string[] = [];
         const categoryOrder: string[] = []; // Contains composite keys
+        
 
         assets.forEach((a) => {
             const type = normalize(a.type, "Other").toLowerCase() === "it assets" ? "IT Asset" : normalize(a.type, "Other");
@@ -135,6 +156,8 @@ export default function AssetDistributionChart({ assets, loading, error }: Asset
             return a.status.localeCompare(b.status);
         });
 
+        
+
 
         // 2. Colors
         const basePalette = ["#fb8500", "#7ca2b1ff", "#598392", "#415a77", "#373434ff", "#7d5a50", "#6b4226", "#a2672d", "#582f0e", "#4b3b51",
@@ -152,14 +175,20 @@ export default function AssetDistributionChart({ assets, loading, error }: Asset
             "#b56573", "#fed0bb", "#cb997e", "#dee8f4", "#9d8189", "#a5a58d", "#ffe8d6", "#6b705c", "#9f6f38", "#9b8dff"
         ];
 
-        // Assign base color to types
-        const typeColors: Record<string, string> = {};
+        // Assign stable deterministic colors (won't change in drilldown)
+const stableColor = (key: string) => {
+  let hash = 0;
+  for (let i = 0; i < key.length; i++) {
+    hash = key.charCodeAt(i) + ((hash << 5) - hash);
+  }
+  return basePalette[Math.abs(hash) % basePalette.length];
+};
 
-        typeOrder.forEach((t, i) => typeColors[t] = basePalette[i % basePalette.length]);
+const typeColors: Record<string, string> = {};
+typeOrder.forEach(t => typeColors[t] = stableColor(t));
 
-        // Assign base color to categories (independently for distinction)
-        const categoryColors: Record<string, string> = {};
-        categoryOrder.forEach((c, i) => categoryColors[c] = basePalette[i % basePalette.length]);
+const categoryColors: Record<string, string> = {};
+categoryOrder.forEach(c => categoryColors[c] = stableColor(c));
 
         const withAlpha = (hex: string, alpha: number) => {
             const r = parseInt(hex.slice(1, 3), 16);
@@ -192,7 +221,7 @@ export default function AssetDistributionChart({ assets, loading, error }: Asset
                     statusLower === "instorage" ||
                     statusLower === "in-store"
                 ) {
-                    baseColor = "#2563eb"; // 🔵 Blue for In Storage
+                    baseColor = "#2563eb"; //  Blue for In Storage
                 } else {
                     // Inherit color from Category for others
                     baseColor = categoryColors[s.compositeCategory] || "#ccc";
@@ -251,109 +280,106 @@ export default function AssetDistributionChart({ assets, loading, error }: Asset
 
         const MAX_TOOLTIP_ITEMS = 8;
         const truncateLabel = (value: string, max = 28) => (value.length > max ? `${value.slice(0, max - 3)}...` : value);
+        const datasets = isDrillDown
+  ? [dsStatus, dsCategory]          // Drilldown → 2 rings
+  : [dsStatus, dsCategory, dsType]; // Normal → 3 rings
 
         return {
             // Note: labels here are for default tooltips, but we override them. 
             // We pass category names, not composite keys, as labels if needed.
             data: {
-                labels: categoryOrder.map(c => categoryNameMap[c]),
-                datasets: [dsStatus, dsCategory, dsType]
-            },
+  labels: categoryOrder.map(c => categoryNameMap[c]),
+  datasets
+},
+
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
                 onClick: (evt: ChartEvent, elements: ActiveElement[]) => {
-                    if (!elements || elements.length === 0) {
-                        // Clicked whitespace -> Restore
-                        setHighlighted(null);
-                        return;
-                    }
-                    const el = elements[0];
-                    const dsIndex = el.datasetIndex;
-                    const index = el.index;
+                    
+  if (!elements.length) return;
 
-                    // Determine what was clicked
-                    let key = "";
-                    let level: "type" | "category" | "status" = "type";
-                    let related = new Set<string>();
+  const now = Date.now();
+  const isDouble = now - lastClickRef.current < 300;
+  lastClickRef.current = now;
 
-                    if (dsIndex === 2) { // Type (Inner)
-                        key = typeOrder[index];
-                        level = "type";
-                    } else if (dsIndex === 1) { // Category (Middle)
-                        key = categoryOrder[index]; // composite key
-                        level = "category";
-                    } else if (dsIndex === 0) { // Status (Outer)
-                        const slice = statusSlices[index];
-                        key = slice.compositeCategory;
-                        level = "category";
-                    }
+  const el = elements[0];
 
-                    setHighlighted({ key, level, related });
-                },
+  if (el.datasetIndex === 2) {        // TYPE RING
+    const type = logic.typeOrder[el.index];
+
+    if (isDouble) {
+      setDrillType(type);             // 👈 OPEN DRILLDOWN
+      return;
+    }
+
+    setHighlighted({ key: type, level: "type", related: new Set() });
+    return;
+  }
+  if (el.datasetIndex === 1) {
+    const category = logic.categoryOrder[el.index];
+
+    if (isDouble) {
+      setDrillCategory(category);   // 👈 ASSET LEVEL
+      return;
+    }
+
+    setHighlighted({ key: category, level: "category", related: new Set() });
+    return;
+  }
+
+  setHighlighted(null);
+},
+
+
+
                 plugins: {
                     legend: { display: false },
-                    tooltip: {
-                        mode: "nearest" as const,
-                        intersect: true,
-                        callbacks: {
-                            title: (items: any[]) => {
-                                if (!items.length) return "";
-                                const ctx = items[0];
-                                if (ctx.datasetIndex === 2) return typeOrder[ctx.dataIndex]; // Type
-                                if (ctx.datasetIndex === 1) return categoryNameMap[categoryOrder[ctx.dataIndex]]; // Category
-                                if (ctx.datasetIndex === 0) {
-                                    const s = statusSlices[ctx.dataIndex];
-                                    return `${categoryNameMap[s.compositeCategory]} - ${s.status}`;
-                                }
-                                return "";
-                            },
-                            label: (ctx: any) => {
-                                if (ctx.datasetIndex === 2) { // Type
-                                    const type = typeOrder[ctx.dataIndex];
-                                    const catTotals = typeCategoryTotals[type] || {};
-                                    const entries = Object.entries(catTotals).sort((a, b) => b[1] - a[1]);
-                                    if (!entries.length) return [`${type}: ${ctx.raw}`];
+tooltip: {
+  mode: "nearest" as const,
+  intersect: true,
+  displayColors: true,
 
-                                    const lines = entries.map(([cat, count]) => `${truncateLabel(cat, 20)}: ${count}`);
-                                    if (lines.length > MAX_TOOLTIP_ITEMS) {
-                                        const trimmed = lines.slice(0, MAX_TOOLTIP_ITEMS);
-                                        trimmed.push(`+${lines.length - MAX_TOOLTIP_ITEMS} more`);
-                                        return trimmed;
-                                    }
-                                    return lines;
-                                }
-                                if (ctx.datasetIndex === 1) { // Category
-                                    const compositeKey = categoryOrder[ctx.dataIndex];
-                                    const catName = categoryNameMap[compositeKey];
-                                    const items = Object.entries(categoryItems[compositeKey] || {}).sort((a, b) => b[1] - a[1]);
-                                    if (!items.length) return [`${catName}: ${ctx.raw}`];
+  // ❌ Disable tooltip on grey slices
+  filter: (ctx: any) => {
+    return ctx.dataset.backgroundColor?.[ctx.dataIndex] !== "#e2e8f0";
+  },
 
-                                    const lines = items.map(([name, count]) => `${truncateLabel(name, 25)}: ${count}`);
-                                    if (lines.length > MAX_TOOLTIP_ITEMS) {
-                                        const trimmed = lines.slice(0, MAX_TOOLTIP_ITEMS);
-                                        trimmed.push(`+${lines.length - MAX_TOOLTIP_ITEMS} more`);
-                                        return trimmed;
-                                    }
-                                    return lines;
-                                }
-                                if (ctx.datasetIndex === 0) { // Status
-                                    const s = statusSlices[ctx.dataIndex];
-                                    const items = Object.entries(statusSliceItems[s.id] || {}).sort((a, b) => b[1] - a[1]);
-                                    if (!items.length) return [`Count: ${ctx.raw}`];
+  callbacks: {
 
-                                    const lines = items.map(([name, count]) => `${truncateLabel(name, 25)}: ${count}`);
-                                    if (lines.length > MAX_TOOLTIP_ITEMS) {
-                                        const trimmed = lines.slice(0, MAX_TOOLTIP_ITEMS);
-                                        trimmed.push(`+${lines.length - MAX_TOOLTIP_ITEMS} more`);
-                                        return trimmed;
-                                    }
-                                    return lines;
-                                }
-                                return "";
-                            }
-                        }
-                    }
+    title: () => "",
+
+    labelColor: (ctx: any) => ({
+      borderColor: ctx.dataset.backgroundColor[ctx.dataIndex],
+      backgroundColor: ctx.dataset.backgroundColor[ctx.dataIndex]
+    }),
+
+    label: (ctx: any) => {
+
+      if (ctx.datasetIndex === 2) {
+        const type = logic.typeOrder[ctx.dataIndex];
+        const cats = typeCategoryTotals[type] || {};
+        return [type, ...Object.entries(cats).map(([c, v]) => `   ${c}: ${v}`)];
+      }
+
+      if (ctx.datasetIndex === 1) {
+        const cat = categoryNameMap[logic.categoryOrder[ctx.dataIndex]];
+        const items = categoryItems[logic.categoryOrder[ctx.dataIndex]] || {};
+        return [cat, ...Object.entries(items).map(([n, v]) => `   ${n}: ${v}`)];
+      }
+
+      if (ctx.datasetIndex === 0) {
+        const status = logic.statusSlices[ctx.dataIndex].status;
+        const items = statusSliceItems[logic.statusSlices[ctx.dataIndex].id] || {};
+        return [status, ...Object.entries(items).map(([n, v]) => `   ${n}: ${v}`)];
+      }
+
+      return "";
+    }
+  }
+}
+
+
                 }
             },
             logic: { typeOrder, categoryOrder, statusSlices }
@@ -363,10 +389,56 @@ export default function AssetDistributionChart({ assets, loading, error }: Asset
     const content = (
         <div className="relative h-full w-full flex flex-col">
             <div className="flex items-center justify-between mb-2">
-                <div>
-                    {!isModalOpen && <h3 className="text-lg font-semibold text-slate-900">Asset Type → Category → Status</h3>}
-                    {!isModalOpen && <p className="text-sm text-slate-500">Inner: Types | Middle: Categories | Outer: Status</p>}
-                </div>
+                <div className="flex gap-5">
+
+      {/* INNER */}
+      {/* INNER – hide during drilldown */}
+{!isDrillDown && (
+  <div className="w-20 h-10 rounded-lg overflow-hidden border border-slate-300 shadow-sm">
+    <div className="h-full bg-gradient-to-t from-[#2563EB] to-white relative">
+      <span className="absolute top-0 w-full text-center text-[12px] font-bold text-slate-800 pt-0.5">
+        Inner
+      </span>
+      <span className="absolute bottom-0 w-full text-center text-[12px] font-bold text-white drop-shadow pb-0.5">
+        Type
+      </span>
+    </div>
+  </div>
+)}
+
+
+      {/* MIDDLE */}
+      <div className="w-20 h-10 rounded-lg overflow-hidden border border-slate-300 shadow-sm">
+        <div className="h-full bg-gradient-to-t from-[#2563EB] to-white relative">
+
+          <span className="absolute top-0 w-full text-center text-[12px] font-bold text-slate-800 pt-0.5">
+  {isDrillDown ? "Inner" : "Middle"}
+</span>
+
+
+          <span className="absolute bottom-0 w-full text-center text-[12px] font-bold text-white drop-shadow pb-0.5">
+            Category
+          </span>
+
+        </div>
+      </div>
+
+      {/* OUTER */}
+      <div className="w-20 h-10 rounded-lg overflow-hidden border border-slate-300 shadow-sm">
+        <div className="h-full bg-gradient-to-t from-[#2563EB] to-white (#FFFFFF) relative">
+
+          <span className="absolute top-0 w-full text-center text-[12px] font-bold text-slate-800 pt-0.5">
+            Outer
+          </span>
+
+          <span className="absolute bottom-0 w-full text-center text-[12px] font-bold text-white drop-shadow pb-0.5">
+            Status
+          </span>
+
+        </div>
+      </div>
+
+    </div>
                 <div className="flex gap-2 z-10">
                     <button
                         onClick={(e) => { e.stopPropagation(); setHighlighted(null); }}
@@ -400,15 +472,56 @@ export default function AssetDistributionChart({ assets, loading, error }: Asset
     );
 
     if (isModalOpen) {
-        return (
-            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-6">
-                <div className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl h-[80vh] p-6 flex flex-col">
-                    <h2 className="text-xl font-bold text-slate-900 mb-4">Asset Distribution Detail</h2>
-                    {content}
-                </div>
-            </div>
-        );
-    }
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-6">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl h-[80vh] p-6 flex flex-col">
+
+        {/* HEADER */}
+        <div className="flex items-center justify-between mb-3">
+          <div className="flex flex-col gap-1">
+            <h2 className="text-xl font-bold text-slate-900">
+              {drillType ? drillType : "Asset Distribution Detail"}
+            </h2>
+            <p className="text-sm text-slate-500">
+              {drillType ? "Category & Status Distribution" : "Overall Asset Distribution"}
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {/* Back button only in drilldown */}
+            {drillType && (
+  <button
+    onClick={() => setDrillType(null)}
+    className="text-2xl font-bold text-slate-700 hover:text-slate-900 p-0"
+    title="Back"
+  >
+    &lt; {/* Back arrow */}
+  </button>
+)}
+
+          </div>
+        </div>
+
+        {/* CONTENT */}
+        <div className="flex-1 overflow-auto">
+          {drillType
+            ? (
+              // Drilldown chart without Type ring
+              <AssetDistributionChart
+                assets={assets.filter(a => normalize(a.type) === drillType)}
+                isDrillDown={true}
+              />
+            )
+            : content
+          }
+        </div>
+
+      </div>
+    </div>
+  );
+}
+
+
 
     return <div className="h-full">{content}</div>;
 }
