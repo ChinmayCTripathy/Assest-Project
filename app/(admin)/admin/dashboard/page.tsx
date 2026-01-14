@@ -253,14 +253,7 @@ export default function AdminDashboardPage() {
           tension: 0.3,
           pointRadius: 4,
         },
-        {
-          label: inventoryStatusLabels.critical,
-          data: inventoryTrend.length ? inventoryTrend.map((s) => s.critical ?? 0) : [0, 0, 0, 0, 0, 0],
-          borderColor: inventoryStatusColors.critical,
-          backgroundColor: inventoryStatusColors.critical,
-          tension: 0.3,
-          pointRadius: 4,
-        },
+
       ],
     }),
     [inventoryTrend]
