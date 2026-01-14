@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useRef } from "react";
+import { useMemo, useState, useRef, useEffect } from "react";
 import { Pie } from "react-chartjs-2";
 import {
     Chart as ChartJS,
@@ -38,14 +38,29 @@ export default function AssetDistributionChart({ assets, loading, error, isDrill
     const [highlighted, setHighlighted] = useState<{ key: string; level: "type" | "category" | "status"; related: Set<string> } | null>(null);
     const chartRef = useRef<any>(null);
     const [drillType, setDrillType] = useState<string | null>(null);
+    // Auto open modal when drillType is set via double-click
+useEffect(() => {
+    if (drillType) {
+        setIsModalOpen(true);
+    }
+}, [drillType]);
     const lastClickRef = useRef<number>(0);
     const [drillCategory, setDrillCategory] = useState<string | null>(null);
 const [drillAsset, setDrillAsset] = useState<string | null>(null);
 
-
-
     const normalize = (str: any, fallback = "") => String(str || "").trim() || fallback;
     const normalizeQty = (val: any) => { const n = Number(val); return n > 0 ? n : 1; };
+    const statusSliceItems: Record<string, Record<string, number>> = {};
+    // ASSET RING BUCKETS
+const assetSlices: {
+  id: string;
+  compositeCategory: string;
+  name: string;
+  count: number;
+}[] = [];
+
+const assetSliceItems: Record<string, Record<string, number>> = {};
+
     
     const getDrilldownChart = () => {
   if (!drillType) return null;
@@ -277,6 +292,7 @@ categoryOrder.forEach(c => categoryColors[c] = stableColor(c));
             borderWidth: 1,
             borderColor: "#fff"
         };
+        
 
         const MAX_TOOLTIP_ITEMS = 8;
         const truncateLabel = (value: string, max = 28) => (value.length > max ? `${value.slice(0, max - 3)}...` : value);
@@ -295,40 +311,46 @@ categoryOrder.forEach(c => categoryColors[c] = stableColor(c));
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
-                onClick: (evt: ChartEvent, elements: ActiveElement[]) => {
-                    
-  if (!elements.length) return;
+onClick: (evt: ChartEvent, elements: ActiveElement[]) => {
+    const now = Date.now();
 
-  const now = Date.now();
-  const isDouble = now - lastClickRef.current < 300;
-  lastClickRef.current = now;
-
-  const el = elements[0];
-
-  if (el.datasetIndex === 2) {        // TYPE RING
-    const type = logic.typeOrder[el.index];
-
-    if (isDouble) {
-      setDrillType(type);             // 👈 OPEN DRILLDOWN
-      return;
+    if (!elements.length) {
+        // Clicked on empty space → clear highlight + reset double-click timer
+        setHighlighted(null);
+        lastClickRef.current = 0;     // reset so next click isn't seen as double
+        return;
     }
 
-    setHighlighted({ key: type, level: "type", related: new Set() });
-    return;
-  }
-  if (el.datasetIndex === 1) {
-    const category = logic.categoryOrder[el.index];
+    const isDouble = now - lastClickRef.current < 300;
+    lastClickRef.current = now;
 
-    if (isDouble) {
-      setDrillCategory(category);   // 👈 ASSET LEVEL
-      return;
+    const el = elements[0];
+
+    if (el.datasetIndex === 2) {
+        const type = logic.typeOrder[el.index];
+
+        if (isDouble) {
+            setDrillType(type);
+            return;
+        }
+
+        setHighlighted({ key: type, level: "type", related: new Set() });
+        return;
     }
 
-    setHighlighted({ key: category, level: "category", related: new Set() });
-    return;
-  }
+    if (el.datasetIndex === 1) {
+        const category = logic.categoryOrder[el.index];
 
-  setHighlighted(null);
+        if (isDouble) {
+            setDrillCategory(category);
+            return;
+        }
+
+        setHighlighted({ key: category, level: "category", related: new Set() });
+        return;
+    }
+
+    setHighlighted(null);
 },
 
 
