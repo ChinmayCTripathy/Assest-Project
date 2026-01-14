@@ -69,14 +69,7 @@ export default function StockDashboardCharts({ stockStatusTrend, inventoryItems 
                     tension: 0.3,
                     pointRadius: 4,
                 },
-                {
-                    label: inventoryStatusLabels.critical,
-                    data: stockStatusTrend.length ? stockStatusTrend.map((s) => s.critical ?? 0) : empty,
-                    borderColor: inventoryStatusColors.critical,
-                    backgroundColor: inventoryStatusColors.critical,
-                    tension: 0.3,
-                    pointRadius: 4,
-                },
+
             ],
         };
     }, [stockStatusTrend]);
@@ -136,6 +129,7 @@ export default function StockDashboardCharts({ stockStatusTrend, inventoryItems 
         const outerSlices: { category: string; statusKey: InventoryStatusKey; total: number }[] = [];
         categories.forEach((category) => {
             inventoryStatusOrder.forEach((statusKey) => {
+                if (statusKey === 'critical') return; // Skip critical
                 const total = categoryStatusTotals[category]?.[statusKey] || 0;
                 if (total > 0) outerSlices.push({ category, statusKey, total });
             });
@@ -338,7 +332,7 @@ export default function StockDashboardCharts({ stockStatusTrend, inventoryItems 
                         </div>
 
                         {/* Status Legend (Bottom Full Width) */}
-                        <div className="mt-2 flex flex-wrap items-center justify-center gap-6 text-xs h-8 shrink-0">
+                        <div className="mt-2 flex flex-wrap items-center justify-left gap-6 text-xs h-8 shrink-0 pl-10">
                             <div className="flex items-center gap-1.5">
                                 <span className="h-3 w-8 rounded-sm" style={{ backgroundColor: inventoryStatusColors.in_stock }}></span>
                                 <span className="text-slate-600 font-medium">{inventoryStatusLabels.in_stock}</span>
@@ -351,10 +345,7 @@ export default function StockDashboardCharts({ stockStatusTrend, inventoryItems 
                                 <span className="h-3 w-8 rounded-sm" style={{ backgroundColor: inventoryStatusColors.overstock }}></span>
                                 <span className="text-slate-600 font-medium">{inventoryStatusLabels.overstock}</span>
                             </div>
-                            <div className="flex items-center gap-1.5">
-                                <span className="h-3 w-8 rounded-sm" style={{ backgroundColor: inventoryStatusColors.critical }}></span>
-                                <span className="text-slate-600 font-medium">{inventoryStatusLabels.critical}</span>
-                            </div>
+
                         </div>
                     </div>
                 </Card>

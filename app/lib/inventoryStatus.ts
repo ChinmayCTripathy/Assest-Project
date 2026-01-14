@@ -55,7 +55,7 @@ export const inventoryStatusColors: Record<InventoryStatusKey, string> = Object.
 
 export const normalizeInventoryStatus = (value: unknown): InventoryStatusKey => {
   const raw = String(value || "").trim().toLowerCase();
-  if (raw === "critical") return "critical";
+  if (raw === "critical") return "low";
   if (raw === "low" || raw === "low stock" || raw === "low_stock") return "low";
   if (raw === "overstock" || raw === "over stock") return "overstock";
   if (raw === "in stock" || raw === "in_stock" || raw === "instock" || raw === "active") return "in_stock";
@@ -78,7 +78,7 @@ export const deriveInventoryStatus = (input: InventoryStatusInput): InventorySta
   const minRequired = Number(input.minRequired) || 0;
   const reorderPoint = Number(input.reorderPoint) || 0;
   const maxLimit = Number(input.maxLimit ?? input.maxRecommended ?? input.maxRecommendedQty) || 0;
-  if (total < minRequired) return "critical";
+  if (total < minRequired) return "low";
   if (total < reorderPoint) return "low";
   if (maxLimit > 0 && total > maxLimit) return "overstock";
   return "in_stock";

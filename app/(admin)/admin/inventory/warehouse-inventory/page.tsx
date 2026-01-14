@@ -167,7 +167,7 @@ export default function WarehouseInventoryPage() {
           </Link>
         </div>
       )}
-      <div className="grid gap-3 md:grid-cols-4">
+      <div className="grid gap-3 md:grid-cols-3">
         <Card className={`p-4 ${inventoryStatusStyles.overstock}`}>
           <p className="text-sm font-semibold">{inventoryStatusLabels.overstock}</p>
           <p className="mt-2 text-2xl font-semibold">{statusCounts.overstock}</p>
@@ -176,12 +176,7 @@ export default function WarehouseInventoryPage() {
         <Card className={`p-4 ${inventoryStatusStyles.low}`}>
           <p className="text-sm font-semibold">{inventoryStatusLabels.low}</p>
           <p className="mt-2 text-2xl font-semibold">{statusCounts.low}</p>
-          <p className="mt-1 text-sm font-semibold">Minimum &le; Qty &lt; Reorder</p>
-        </Card>
-        <Card className={`p-4 ${inventoryStatusStyles.critical}`}>
-          <p className="text-sm font-semibold">{inventoryStatusLabels.critical}</p>
-          <p className="mt-2 text-2xl font-semibold">{statusCounts.critical}</p>
-          <p className="mt-1 text-sm font-semibold">Qty &lt; Minimum Required</p>
+          <p className="mt-1 text-sm font-semibold">Qty &lt; Reorder Point</p>
         </Card>
         <Card className={`p-4 ${inventoryStatusStyles.in_stock}`}>
           <p className="text-sm font-semibold">{inventoryStatusLabels.in_stock}</p>
