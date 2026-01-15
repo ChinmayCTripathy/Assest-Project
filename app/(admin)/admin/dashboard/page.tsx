@@ -508,12 +508,12 @@ export default function AdminDashboardPage() {
         <div className="space-y-4">
           <div className="grid gap-4 md:grid-cols-3">
             {adminRowOne.map((kpi) => (
-              <KpiStat key={kpi.label} label={kpi.label} value={kpi.value} href={kpi.href} />
+              <KpiStat key={kpi.label} label={kpi.label} value={kpi.value} href={kpi.href} variant="dark" />
             ))}
           </div>
           <div className="grid gap-4 md:grid-cols-5">
             {adminRowTwo.map((kpi) => (
-              <KpiStat key={kpi.label} label={kpi.label} value={kpi.value} href={kpi.href} />
+              <KpiStat key={kpi.label} label={kpi.label} value={kpi.value} href={kpi.href} variant="orange" />
             ))}
           </div>
         </div>

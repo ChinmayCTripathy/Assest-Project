@@ -99,7 +99,7 @@ export default function EnlargeableLineChart({ data, title, extraTooltipData, he
     const content = (
         <div className="relative h-full w-full flex flex-col">
             <div className="flex items-center justify-between mb-2">
-                <div>
+                <div className="flex-1 text-center">
                     {!isModalOpen && <h3 className="text-lg font-semibold text-slate-900">{title}</h3>}
                 </div>
                 <div className="flex gap-2 z-10">
