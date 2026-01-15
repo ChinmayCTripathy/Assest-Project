@@ -2,7 +2,7 @@
 
 import { useMemo, useState, useRef, useEffect, forwardRef, useImperativeHandle } from "react";
 import ReactECharts from "echarts-for-react";
-import { Maximize2, RotateCcw, X } from "lucide-react";
+import { Maximize2, RotateCcw, X, ChevronLeft } from "lucide-react";
 
 type SimpleAsset = {
   name?: string;
@@ -108,6 +108,30 @@ const AssetDistributionChart = forwardRef<AssetDistributionChartHandle, AssetDis
         statusSlices.push(slice);
       }
       slice.count += qty;
+    });
+
+    // Tooltip Helpers: Build lookups for specific asset names
+    const typeAssetList: Record<string, { name: string, qty: number }[]> = {};
+    const categoryAssetList: Record<string, { name: string, qty: number }[]> = {};
+    const statusAssetList: Record<string, { name: string, qty: number }[]> = {};
+
+    assets.forEach((a) => {
+      const type = normalize(a.type, "Other").toLowerCase() === "it assets" ? "IT Asset" : normalize(a.type, "Other");
+      const categoryName = normalize(a.category, "Uncategorized");
+      const compositeCategory = `${type}:::${categoryName}`;
+      const name = a.name || "Unnamed Asset";
+      const qty = normalizeQty(a.quantity);
+      const status = normalize(a.status, "Active");
+      const statusKey = `${compositeCategory}_${status}`;
+
+      if (!typeAssetList[type]) typeAssetList[type] = [];
+      typeAssetList[type].push({ name, qty });
+
+      if (!categoryAssetList[compositeCategory]) categoryAssetList[compositeCategory] = [];
+      categoryAssetList[compositeCategory].push({ name, qty });
+
+      if (!statusAssetList[statusKey]) statusAssetList[statusKey] = [];
+      statusAssetList[statusKey].push({ name, qty });
     });
 
     typeOrder.sort((a, b) => (typeCounts[b] - typeCounts[a]) || a.localeCompare(b));
@@ -248,7 +272,81 @@ const AssetDistributionChart = forwardRef<AssetDistributionChartHandle, AssetDis
     return {
       tooltip: {
         trigger: 'item',
-        formatter: '{a} <br/>{b}: {c} ({d}%)'
+        formatter: (params: any) => {
+          const data = params.data;
+
+          if (params.seriesName === 'Type') {
+            const typeName = data.name;
+            // Show categories under this type
+            // We need to re-scan categoryMap or filter categoryOrder
+            const associatedCats = categoryOrder.filter(c => categoryMap[c] === typeName);
+            const list = associatedCats.map(c => ({ name: categoryNameMap[c], qty: categoryCounts[c] }));
+            list.sort((a, b) => b.qty - a.qty);
+
+            const top = list.slice(0, 5);
+            const rem = list.length - 5;
+
+            let html = `<div style="font-weight:bold;margin-bottom:4px;">${typeName}</div>`;
+            html += `Total assets: <b>${data.value}</b><br/><br/>`;
+            html += `<div style="font-size:11px;opacity:0.9;">`;
+            top.forEach(x => html += `${x.name}: ${x.qty}<br/>`);
+            if (rem > 0) html += `<i>...and ${rem} more</i>`;
+            html += `</div>`;
+            return html;
+          }
+
+          if (params.seriesName === 'Category') {
+            const compKey = data.compositeKey;
+            const assetsInCat = categoryAssetList[compKey] || [];
+            // assetsInCat is not aggregated by name yet, it is list of all asset items.
+            // If many assets act have same name, we might want to aggregate them?
+            // Assuming individual assets are unique enough or we just list them.
+            // Wait, assets array is flat list. If have 50 "Laptop" entries, we should aggregate?
+            // Let's aggregate by name just in case.
+            const agg: Record<string, number> = {};
+            assetsInCat.forEach(x => {
+              agg[x.name] = (agg[x.name] || 0) + x.qty;
+            });
+            const sorted = Object.entries(agg).map(([n, q]) => ({ name: n, qty: q })).sort((a, b) => b.qty - a.qty);
+
+            const top = sorted.slice(0, 5);
+            const rem = sorted.length - 5;
+
+            let html = `<div style="font-weight:bold;margin-bottom:4px;">${data.name}</div>`;
+            html += `Total: <b>${data.value}</b><br/><br/>`;
+            html += `<div style="font-size:11px;opacity:0.9;">`;
+            top.forEach(x => html += `${x.name}: ${x.qty}<br/>`);
+            if (rem > 0) html += `<i>...and ${rem} more</i>`;
+            html += `</div>`;
+            return html;
+          }
+
+          if (params.seriesName === 'Status') {
+            const compKey = data.compositeCategory;
+            const statusKey = `${compKey}_${data.name}`; // data.name is Status Name
+            const assetsInStatus = statusAssetList[statusKey] || [];
+
+            const agg: Record<string, number> = {};
+            assetsInStatus.forEach(x => {
+              agg[x.name] = (agg[x.name] || 0) + x.qty;
+            });
+            const sorted = Object.entries(agg).map(([n, q]) => ({ name: n, qty: q })).sort((a, b) => b.qty - a.qty);
+
+            const top = sorted.slice(0, 5);
+            const rem = sorted.length - 5;
+
+            let html = `<div style="font-weight:bold;margin-bottom:4px;">${data.name}</div>`;
+            html += `<span style="font-size:11px;color:#ccc">${categoryNameMap[compKey]}</span><br/>`;
+            html += `Count: <b>${data.value}</b><br/><br/>`;
+            html += `<div style="font-size:11px;opacity:0.9;">`;
+            top.forEach(x => html += `${x.name}: ${x.qty}<br/>`);
+            if (rem > 0) html += `<i>...and ${rem} more</i>`;
+            html += `</div>`;
+            return html;
+          }
+
+          return `${data.name}<br/>Count: ${data.value}`;
+        }
       },
       series
     };
@@ -301,48 +399,48 @@ const AssetDistributionChart = forwardRef<AssetDistributionChartHandle, AssetDis
       {!isDrillDown && !isModalOpen && (
         <div className="text-center font-bold text-slate-700 mb-4 text-sm">Asset Distribution Chart</div>
       )}
-      <div className="flex items-center justify-between mb-2">
-        <div className="flex gap-5">
-          {!isDrillDown && (
+      {!isDrillDown && (
+        <div className="flex items-center justify-between mb-2">
+          <div className="flex gap-5">
             <div className="w-20 h-10 rounded-lg overflow-hidden border border-slate-300 shadow-sm">
               <div className="h-full bg-gradient-to-t from-[#2563EB] to-white relative">
                 <span className="absolute top-0 w-full text-center text-[12px] font-bold text-slate-800 pt-0.5">Inner</span>
                 <span className="absolute bottom-0 w-full text-center text-[12px] font-bold text-white drop-shadow pb-0.5">Type</span>
               </div>
             </div>
+            <div className="w-20 h-10 rounded-lg overflow-hidden border border-slate-300 shadow-sm">
+              <div className="h-full bg-gradient-to-t from-[#2563EB] to-white relative">
+                <span className="absolute top-0 w-full text-center text-[12px] font-bold text-slate-800 pt-0.5">Middle</span>
+                <span className="absolute bottom-0 w-full text-center text-[12px] font-bold text-white drop-shadow pb-0.5">Category</span>
+              </div>
+            </div>
+            <div className="w-20 h-10 rounded-lg overflow-hidden border border-slate-300 shadow-sm">
+              <div className="h-full bg-gradient-to-t from-[#2563EB] to-white relative">
+                <span className="absolute top-0 w-full text-center text-[12px] font-bold text-slate-800 pt-0.5">Outer</span>
+                <span className="absolute bottom-0 w-full text-center text-[12px] font-bold text-white drop-shadow pb-0.5">Status</span>
+              </div>
+            </div>
+          </div>
+          {!isModalOpen && (
+            <div className="flex gap-2 z-10">
+              <button
+                onClick={(e) => { e.stopPropagation(); setHighlighted(null); }}
+                className="p-1.5 rounded-md hover:bg-slate-100 text-slate-500 hover:text-slate-700 transition"
+                title="Restore Default Colors"
+              >
+                <RotateCcw className="h-4 w-4" />
+              </button>
+              <button
+                onClick={(e) => { e.stopPropagation(); setIsModalOpen(!isModalOpen); }}
+                className="p-1.5 rounded-md hover:bg-slate-100 text-slate-500 hover:text-slate-700 transition"
+                title={isModalOpen ? "Close" : "Enlarge"}
+              >
+                {isModalOpen ? <X className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+              </button>
+            </div>
           )}
-          <div className="w-20 h-10 rounded-lg overflow-hidden border border-slate-300 shadow-sm">
-            <div className="h-full bg-gradient-to-t from-[#2563EB] to-white relative">
-              <span className="absolute top-0 w-full text-center text-[12px] font-bold text-slate-800 pt-0.5">{isDrillDown ? "Inner" : "Middle"}</span>
-              <span className="absolute bottom-0 w-full text-center text-[12px] font-bold text-white drop-shadow pb-0.5">Category</span>
-            </div>
-          </div>
-          <div className="w-20 h-10 rounded-lg overflow-hidden border border-slate-300 shadow-sm">
-            <div className="h-full bg-gradient-to-t from-[#2563EB] to-white relative">
-              <span className="absolute top-0 w-full text-center text-[12px] font-bold text-slate-800 pt-0.5">Outer</span>
-              <span className="absolute bottom-0 w-full text-center text-[12px] font-bold text-white drop-shadow pb-0.5">Status</span>
-            </div>
-          </div>
         </div>
-        {!isDrillDown && !isModalOpen && (
-          <div className="flex gap-2 z-10">
-            <button
-              onClick={(e) => { e.stopPropagation(); setHighlighted(null); }}
-              className="p-1.5 rounded-md hover:bg-slate-100 text-slate-500 hover:text-slate-700 transition"
-              title="Restore Default Colors"
-            >
-              <RotateCcw className="h-4 w-4" />
-            </button>
-            <button
-              onClick={(e) => { e.stopPropagation(); setIsModalOpen(!isModalOpen); }}
-              className="p-1.5 rounded-md hover:bg-slate-100 text-slate-500 hover:text-slate-700 transition"
-              title={isModalOpen ? "Close" : "Enlarge"}
-            >
-              {isModalOpen ? <X className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
-            </button>
-          </div>
-        )}
-      </div>
+      )}
 
       <div
         className={`relative ${isModalOpen ? "flex-1 min-h-0" : "h-[350px]"} drop-shadow-xl`}
@@ -375,39 +473,49 @@ const AssetDistributionChart = forwardRef<AssetDistributionChartHandle, AssetDis
     return (
       <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-6">
         <div className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl h-[80vh] p-6 flex flex-col">
-          <div className="flex items-center justify-between mb-3">
-            <div className="flex flex-col gap-1">
-              <h2 className="text-xl font-bold text-slate-900">
-                {drillType ? drillType : "Asset Distribution Detail"}
-              </h2>
-              <p className="text-sm text-slate-500">
-                {drillType ? "Category & Status Distribution" : "Overall Asset Distribution"}
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => childChartRef.current?.resetSelection()}
-                className="p-1.5 rounded-md hover:bg-slate-100 text-slate-500 hover:text-slate-700 transition"
-                title="Restore Default Colors"
-              >
-                <RotateCcw className="h-4 w-4" />
-              </button>
-              <button
-                onClick={() => setIsModalOpen(false)}
-                className="p-1.5 rounded-md hover:bg-slate-100 text-slate-500 hover:text-slate-700 transition"
-                title="Close"
-              >
-                <X className="h-4 w-4" />
-              </button>
+          <div className="flex items-center justify-between mb-5">
+            <div className="flex items-center gap-4">
               {drillType && (
                 <button
                   onClick={() => setDrillType(null)}
-                  className="p-1.5 rounded-md hover:bg-slate-100 text-slate-500 hover:text-slate-700 transition ml-2"
+                  className="p-2 hover:bg-slate-100 rounded-lg transition-colors"
                   title="Back"
                 >
-                  <span className="text-xl font-bold">&lt;</span>
+                  <ChevronLeft size={24} />
                 </button>
               )}
+
+              <div className="flex flex-col gap-0.5">
+                <h2 className="text-xl font-bold text-slate-900">
+                  {drillType ? `${drillType} Details` : "Asset Distribution Detail"}
+                </h2>
+                {!drillType && (
+                  <p className="text-sm text-slate-500">Overall Asset Distribution</p>
+                )}
+              </div>
+            </div>
+
+            <div className="flex gap-3">
+              <button
+                onClick={() => {
+                  if (childChartRef.current) {
+                    childChartRef.current.resetSelection();
+                  } else {
+                    setHighlighted(null);
+                  }
+                }}
+                className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 rounded-lg"
+                title="Reset Selection"
+              >
+                <RotateCcw size={16} /> Restore
+              </button>
+              <button
+                onClick={() => setIsModalOpen(false)}
+                className="p-2 hover:bg-slate-100 rounded-lg transition-colors"
+                title="Close"
+              >
+                <X size={20} />
+              </button>
             </div>
           </div>
           <div className="flex-1 overflow-auto">
