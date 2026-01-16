@@ -339,175 +339,114 @@ export default function StockDashboardCharts({ stockStatusTrend, inventoryItems 
       return { title: { text: "No Data", left: "center", top: "center" } };
     }
 
-    const statusTotals = multiSeries.categoryStatusTotals[category];
     const items = multiSeries.categoryItems[category] || {};
+    // Need granular status data per item
+    const itemStatusMap = multiSeries.categoryStatusItems[category] || {};
+    // Structure: { critical: {itemA: 10}, low: {itemA: 5} ... }
 
-    // Inner ring: Individual inventory items
-    const itemList = Object.entries(items)
-      .map(([name, value]) => ({
-        name: name.length > 16 ? name.substring(0, 13) + "..." : name,
-        fullName: name,
-        value,
-        status: multiSeries.categoryItemStatus?.[category]?.[name] || "in_stock",
-      }))
-      .sort((a, b) => b.value - a.value);
+    // Reconstruct Item Objects with Status Breakdown
+    const itemList = Object.entries(items).map(([name, total]) => {
+      const stats: Record<string, number> = {};
+      inventoryStatusOrder.forEach(k => {
+        const qty = itemStatusMap[k]?.[name] || 0;
+        if (qty > 0) stats[k] = qty;
+      });
+      return { name, total, stats };
+    }).sort((a, b) => b.total - a.total);
 
     const baseColors = [
       "#3b82f6", "#06b6d4", "#ec4899", "#6366f1", "#64748b",
       "#8b5cf6", "#eab308", "#14b8a6", "#d946ef", "#0ea5e9",
     ];
 
+    // Inner Ring: Items
     const itemData = itemList.map((it, i) => ({
-      name: it.name,
-      value: it.value,
-      fullName: it.fullName,
-      status: it.status,
+      name: it.name.length > 16 ? it.name.substring(0, 13) + "..." : it.name,
+      fullName: it.name,
+      value: it.total,
+      stats: it.stats, // Pass for simple access
       itemStyle: {
         color: baseColors[i % baseColors.length],
         shadowBlur: 0,
-        shadowOffsetX: 0,
-        shadowOffsetY: 0,
+        borderColor: 'transparent',
+        borderWidth: 0
       },
     }));
 
-    // Outer ring: Status summary
-    const statusData = inventoryStatusOrder
-      .filter((k: InventoryStatusKey) => (statusTotals[k] ?? 0) > 0)
-      .map((k: InventoryStatusKey) => ({
-        name: inventoryStatusLabels[k],
-        value: statusTotals[k],
-        itemStyle: {
-          color: {
-            type: 'linear', x: 0, y: 0, x2: 0, y2: 1,
-            colorStops: [
-              { offset: 0, color: inventoryStatusColors[k] }, // lighter/base
-              { offset: 1, color: '#000000' } // darken logic needed or manual mapping
-            ]
-          },
-          // Better approach: Use the helper to generate specific gradients
-        },
-      }));
+    // Outer Ring: Statuses (Sorted by Item Order)
+    const statusData: any[] = [];
 
-    // Helper for 3D Gradient
-    const get3DGradient = (baseColor: string) => {
-      // Simple darken function/logic or just hardcoded opacity overly
-      return {
-        type: 'linear', x: 0, y: 0, x2: 1, y2: 1,
-        colorStops: [
-          { offset: 0, color: baseColor },
-          { offset: 1, color: withAlpha(baseColor, 0.6) } // pseudo-darken
-        ]
-      };
-    };
-    // Actually, let's use a robust darken helper if possible, or just use the withAlpha logic to blend with black?
-    // Let's implement a 'darken' helper quickly inside getCategoryDetailOption or use a fixed gradient map.
+    itemList.forEach(it => {
+      // Sort statuses by qty desc
+      const sEntries = Object.entries(it.stats).sort((a, b) => b[1] - a[1]);
 
-    // Better: simply apply shadow to simulate depth and keeping colors flat but popping?
-    // User asked for "3D one".
-    // Let's try to add proper shadows.
-
+      sEntries.forEach(([statusKey, qty]) => {
+        statusData.push({
+          value: qty,
+          name: inventoryStatusLabels[statusKey as InventoryStatusKey],
+          itemName: it.name, // Link to parent
+          statusKey: statusKey,
+          itemStyle: {
+            color: inventoryStatusColors[statusKey as InventoryStatusKey],
+            borderColor: 'transparent',
+            borderWidth: 0
+          }
+        });
+      });
+    });
 
     return {
       backgroundColor: "transparent",
-
       tooltip: {
         trigger: "item",
         backgroundColor: "rgba(20,25,35,0.95)",
         borderColor: "transparent",
         textStyle: { color: "#fff", fontSize: 13 },
         formatter: (params: any) => {
-          if (params.seriesIndex === 0) {
-            return `${params.data.fullName}<br/>Qty: ${params.value}<br/>Status: ${inventoryStatusLabels[params.data.status as InventoryStatusKey]}`;
+          const data = params.data;
+
+          if (params.seriesName === "Items") {
+            const stats = data.stats || {};
+            const breakdown = Object.entries(stats)
+              .map(([k, v]) => `${inventoryStatusLabels[k as InventoryStatusKey]}: ${v}`)
+              .join('<br/>');
+
+            return `<div style="font-weight:bold">${data.fullName}</div>
+                     Total: ${data.value}<br/>
+                     <hr style="margin:4px 0;opacity:0.2"/>
+                     <div style="font-size:11px">${breakdown}</div>`;
           }
-          return `${params.name}<br/>Total: ${params.value}`;
+
+          // Outer Ring
+          return `<div style="font-weight:bold">${data.name}</div>
+                  <div style="font-size:11px;color:#ccc">${data.itemName}</div>
+                  Count: ${data.value}`;
         },
       },
 
       series: [
-        // Inner Ring: Inventory Items (starts from center)
+        // Inner Ring: Items
         {
           name: "Items",
           type: "pie",
           selectedMode: false,
-          radius: ["0%", "58%"],
+          radius: ["0%", "55%"],
           center: ["50%", "50%"],
-          data: itemData.map(d => ({
-            ...d,
-            itemStyle: {
-              color: {
-                type: 'linear', x: 0, y: 0, x2: 0, y2: 1,
-                colorStops: [
-                  { offset: 0, color: d.itemStyle.color },
-                  { offset: 1, color: withAlpha(d.itemStyle.color, 0.7) } // Darker bottom
-                ]
-              },
-              shadowBlur: 10,
-              shadowOffsetX: 4,
-              shadowOffsetY: 4,
-              shadowColor: 'rgba(0,0,0,0.3)',
-              borderWidth: 1,
-              borderColor: 'rgba(255,255,255,0.3)'
-            }
-          })),
-          label: {
-            show: false,
-            position: "inside",
-            formatter: "{b}",
-            fontSize: 10,
-            color: "#fff",
-            textShadow: "1px 1px 2px rgba(0,0,0,0.7)",
-          },
-          labelLine: { show: false },
-          emphasis: {
-            scale: true,
-            scaleSize: 10,
-            itemStyle: { shadowBlur: 20, shadowOffsetX: 0, shadowOffsetY: 0 },
-          },
+          data: itemData,
+          label: { show: false },
+          itemStyle: { borderColor: 'transparent', borderWidth: 0 }
         },
 
-        // Outer Ring: Status (tightly attached)
+        // Outer Ring: Status
         {
           name: "Status",
           type: "pie",
           selectedMode: false,
-          radius: ["58%", "92%"],
+          radius: ["55%", "90%"],
           center: ["50%", "50%"],
-          data: statusData.map(d => ({
-            ...d,
-            itemStyle: {
-              color: {
-                type: 'linear', x: 0, y: 0, x2: 0, y2: 1,
-                colorStops: [
-                  { offset: 0, color: inventoryStatusColors[d.name === 'In Stock' ? 'in_stock' : d.name === 'Low Stock' ? 'low' : d.name === 'Overstock' ? 'overstock' : 'in_stock'] },
-                  { offset: 1, color: withAlpha(inventoryStatusColors[d.name === 'In Stock' ? 'in_stock' : d.name === 'Low Stock' ? 'low' : d.name === 'Overstock' ? 'overstock' : 'in_stock'], 0.7) }
-                ]
-              },
-              shadowBlur: 10,
-              shadowOffsetX: 4,
-              shadowOffsetY: 4,
-              shadowColor: 'rgba(0,0,0,0.3)',
-              borderWidth: 1,
-              borderColor: 'rgba(255,255,255,0.3)'
-            }
-          })),
-          label: {
-            show: false,
-            position: "outside",
-            formatter: "{b}\n{d}%",
-            fontSize: 11,
-            color: "#222",
-            textShadow: "0 1px 2px rgba(255,255,255,0.9)",
-          },
-          labelLine: {
-            length: 15,
-            length2: 10,
-            lineStyle: { color: "#666" },
-          },
-          emphasis: {
-            scale: true,
-            scaleSize: 10,
-            itemStyle: { shadowBlur: 20 },
-          },
+          data: statusData,
+          label: { show: false },
+          itemStyle: { borderColor: 'transparent', borderWidth: 0 }
         },
       ],
     };
