@@ -28,17 +28,22 @@ const AssetDistributionChart = forwardRef<AssetDistributionChartHandle, AssetDis
   const [highlighted, setHighlighted] = useState<{ key: string; level: "type" | "category" | "status"; related: Set<string> } | null>(null);
   const chartRef = useRef<any>(null);
   const [drillType, setDrillType] = useState<string | null>(null);
+  const [drillCategory, setDrillCategory] = useState<string | null>(null);
 
   useImperativeHandle(ref, () => ({
-    resetSelection: () => setHighlighted(null)
+    resetSelection: () => {
+      setHighlighted(null);
+      setDrillCategory(null);
+      setDrillType(null);
+    }
   }));
 
-  // Auto open modal when drillType is set via double-click
+  // Auto open modal when multiple drill types are set
   useEffect(() => {
-    if (drillType) {
+    if (drillType || drillCategory) {
       setIsModalOpen(true);
     }
-  }, [drillType]);
+  }, [drillType, drillCategory]);
 
   const lastClickRef = useRef<number>(0);
   const childChartRef = useRef<AssetDistributionChartHandle>(null);
@@ -46,7 +51,19 @@ const AssetDistributionChart = forwardRef<AssetDistributionChartHandle, AssetDis
   const normalize = (str: any, fallback = "") => String(str || "").trim() || fallback;
   const normalizeQty = (val: any) => { const n = Number(val); return n > 0 ? n : 1; };
 
-  // 1. COLORS & PALETTE
+  // ... (Lines 49-71 same as original: Palette & stableColor)
+  // Re-inserting stableColor/basePalette logic if needed or assuming they persist if outside this block. 
+  // Wait, I am replacing the block including them if I start from line 27? 
+  // The user instruction says "Add getAssetDetailOption...". 
+  // Let me replace the specific state and effect hooks first, then add the helper method separately or inside the component body.
+  // Ideally I should replace the component body parts.
+
+
+
+  // ... (Lines 392-472: onEvents, content render)
+  // We need to inject the drillCategory check in the Modal render
+
+
   const basePalette = ["#fb8500", "#7ca2b1ff", "#598392", "#415a77", "#373434ff", "#7d5a50", "#6b4226", "#a2672d", "#582f0e", "#4b3b51",
     "#7e5a83", "#bfa5c9", "#3e2c41", "#e76f51", "#723d46", "#f4a261", "#49bfeeff", "#2a9d8f", "#e9c46a", "#f4a261",
     "#e76f52", "#f87e7eff", "#7c8da2ff", "#0077b6", "#0096c7", "#00b4d8", "#48cae4", "#9ed0f5", "#264653", "#ffc2d1", "#457b9d", "#a8dadc",
@@ -353,6 +370,137 @@ const AssetDistributionChart = forwardRef<AssetDistributionChartHandle, AssetDis
 
   }, [assets, highlighted, isDrillDown]);
 
+  // Let's implement getAssetDetailOption memoized 
+  // Let's implement getAssetDetailOption memoized 
+  const getAssetDetailOption = (categoryKey: string) => {
+    const parts = categoryKey.split(":::");
+    const targetType = parts[0];
+    const targetCatName = parts[1];
+
+    const categoryAssets = assets.filter(a => {
+      const type = normalize(a.type, "Other").toLowerCase() === "it assets" ? "IT Asset" : normalize(a.type, "Other");
+      const cat = normalize(a.category, "Uncategorized");
+      return type === targetType && cat === targetCatName;
+    });
+
+    if (categoryAssets.length === 0) return { title: { text: "No Data", left: 'center', top: 'center' } };
+
+    // 1. DATA PROCESSING
+    // Aggregate by Item Name -> Statuses
+    type ItemStats = { name: string; totalQty: number; statusCounts: Record<string, number> };
+    const itemsMap: Record<string, ItemStats> = {};
+
+    categoryAssets.forEach(a => {
+      const name = a.name || "Unnamed";
+      const qty = normalizeQty(a.quantity);
+      const status = normalize(a.status, "Active");
+
+      if (!itemsMap[name]) {
+        itemsMap[name] = { name, totalQty: 0, statusCounts: {} };
+      }
+
+      itemsMap[name].totalQty += qty;
+
+      if (!itemsMap[name].statusCounts[status]) {
+        itemsMap[name].statusCounts[status] = 0;
+      }
+      itemsMap[name].statusCounts[status] += qty;
+    });
+
+    // 2. SORTING (Inner Ring)
+    // Sort items by Total Quantity Descending
+    const sortedItems = Object.values(itemsMap).sort((a, b) => b.totalQty - a.totalQty);
+
+    // 3. GENERATE SERIES DATA
+    const baseColors = ["#3b82f6", "#06b6d4", "#ec4899", "#6366f1", "#64748b", "#8b5cf6", "#eab308", "#14b8a6"];
+
+    // Inner Ring: Items
+    const itemData = sortedItems.map((item, i) => ({
+      value: item.totalQty,
+      name: item.name,
+      // Pass stats for tooltip
+      stats: item.statusCounts,
+      itemStyle: {
+        color: baseColors[i % baseColors.length],
+        shadowBlur: 0
+      }
+    }));
+
+    // Outer Ring: Statuses (Flattened but Ordered by Item)
+    // To ensure alignment, we iterate through the SORTED items and add their status slices in order.
+    const statusData: any[] = [];
+
+    sortedItems.forEach((item) => {
+      // Sort statuses for this item (optional, but good for consistency)
+      const itemStatuses = Object.entries(item.statusCounts).sort((a, b) => b[1] - a[1]);
+
+      itemStatuses.forEach(([status, count]) => {
+        const statusLower = status.toLowerCase();
+        let color = '#ccc';
+        if (statusLower === "active") color = "#15803d";
+        else if (statusLower.includes("maintenance")) color = "#f97316";
+        else if (statusLower.includes("storage")) color = "#2563eb";
+        else if (statusLower.includes("overstock")) color = "#b91c1c"; // Added Overstock specific color
+        else if (statusLower.includes("low stock")) color = "#ef4444"; // Added Low Stock specific color
+        else color = "#94a3b8"; // Default
+
+        statusData.push({
+          value: count,
+          name: status,
+          itemName: item.name, // Link to parent
+          itemStyle: { color, shadowBlur: 0, borderColor: '#fff', borderWidth: 1 }
+        });
+      });
+    });
+
+    return {
+      tooltip: {
+        trigger: 'item',
+        formatter: (p: any) => {
+          const data = p.data;
+          // Inner Ring Tooltip
+          if (p.seriesName === 'Items') {
+            const stats = data.stats || {};
+            const breakdown = Object.entries(stats).map(([s, c]) => `${s}: ${c}`).join('<br/>');
+            return `<div style="font-weight:bold">${data.name}</div>
+                     Total: ${data.value}<br/>
+                     <hr style="margin:4px 0;opacity:0.2"/>
+                     <div style="font-size:11px">${breakdown}</div>`;
+          }
+          // Outer Ring Tooltip
+          return `<div style="font-weight:bold">${data.name}</div>
+                  <div style="font-size:11px;color:#ccc">${data.itemName}</div>
+                  Count: ${data.value}`;
+        }
+      },
+      series: [
+        {
+          name: 'Items',
+          type: 'pie',
+          radius: ['0%', '55%'],
+          center: ['50%', '50%'],
+          data: itemData,
+          itemStyle: { borderColor: '#fff', borderWidth: 1 },
+          label: { show: false }
+        },
+        {
+          name: 'Status',
+          type: 'pie',
+          radius: ['55%', '90%'],
+          center: ['50%', '50%'],
+          data: statusData,
+          itemStyle: { borderColor: '#fff', borderWidth: 1 },
+          label: { show: false }
+        }
+      ]
+    };
+  };
+
+  const currentOption = useMemo(() => {
+    if (drillCategory) return getAssetDetailOption(drillCategory);
+    return getOption;
+  }, [drillCategory, getOption]);
+
   // Handle Clicks
   const onChartClick = (params: any) => {
     lastClickRef.current = Date.now();
@@ -381,11 +529,12 @@ const AssetDistributionChart = forwardRef<AssetDistributionChartHandle, AssetDis
   };
 
   const onChartDblClick = (params: any) => {
-    if (!isDrillDown && params.seriesName === 'Type') {
+    if (!isDrillDown && !drillCategory && params.seriesName === 'Type') {
       setDrillType(params.name);
-    } else if (isDrillDown && params.seriesName === 'Category') {
-      const categoryKey = params.data.compositeKey;
-      setHighlighted({ key: categoryKey, level: 'category', related: new Set() });
+    } else if (params.seriesName === 'Category') {
+      // Allow drilling into Category from Top Level OR from Type Level
+      const categoryKey = params.data.compositeKey; // has "Type:::Category"
+      setDrillCategory(categoryKey);
     }
   };
 
@@ -470,14 +619,21 @@ const AssetDistributionChart = forwardRef<AssetDistributionChartHandle, AssetDis
   );
 
   if (isModalOpen) {
+    const isCategoryLevel = !!drillCategory;
+    const title = isCategoryLevel ? `${drillCategory?.split(':::')[1]} Details`
+      : (drillType ? `${drillType} Details` : "Asset Distribution Detail");
+
     return (
       <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-6">
         <div className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl h-[80vh] p-6 flex flex-col">
           <div className="flex items-center justify-between mb-5">
             <div className="flex items-center gap-4">
-              {drillType && (
+              {(drillType || drillCategory) && (
                 <button
-                  onClick={() => setDrillType(null)}
+                  onClick={() => {
+                    if (drillCategory) setDrillCategory(null);
+                    else setDrillType(null);
+                  }}
                   className="p-2 hover:bg-slate-100 rounded-lg transition-colors"
                   title="Back"
                 >
@@ -487,9 +643,9 @@ const AssetDistributionChart = forwardRef<AssetDistributionChartHandle, AssetDis
 
               <div className="flex flex-col gap-0.5">
                 <h2 className="text-xl font-bold text-slate-900">
-                  {drillType ? `${drillType} Details` : "Asset Distribution Detail"}
+                  {title}
                 </h2>
-                {!drillType && (
+                {(!drillType && !drillCategory) && (
                   <p className="text-sm text-slate-500">Overall Asset Distribution</p>
                 )}
               </div>
@@ -510,7 +666,11 @@ const AssetDistributionChart = forwardRef<AssetDistributionChartHandle, AssetDis
                 <RotateCcw size={16} /> Restore
               </button>
               <button
-                onClick={() => setIsModalOpen(false)}
+                onClick={() => {
+                  setIsModalOpen(false);
+                  setDrillType(null);
+                  setDrillCategory(null);
+                }}
                 className="p-2 hover:bg-slate-100 rounded-lg transition-colors"
                 title="Close"
               >
@@ -519,10 +679,13 @@ const AssetDistributionChart = forwardRef<AssetDistributionChartHandle, AssetDis
             </div>
           </div>
           <div className="flex-1 overflow-auto">
-            {drillType
-              ? <AssetDistributionChart ref={childChartRef} assets={assets.filter(a => normalize(a.type) === drillType)} isDrillDown={true} />
-              : content
-            }
+            {drillCategory ? (
+              <ReactECharts option={currentOption} style={{ height: '100%', width: '100%' }} />
+            ) : (
+              drillType
+                ? <AssetDistributionChart ref={childChartRef} assets={assets.filter(a => normalize(a.type) === drillType)} isDrillDown={true} />
+                : content
+            )}
           </div>
         </div>
       </div>
