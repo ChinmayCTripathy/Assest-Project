@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useRef } from "react";
+import { useMemo, useState, useRef, useEffect } from "react";
 import { Card } from "@/app/components/Card";
 import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, ArcElement, Tooltip, Legend } from "chart.js";
 import { Line, Pie } from "react-chartjs-2";
@@ -35,14 +35,23 @@ type InventoryItem = {
 type Props = {
   stockStatusTrend: StockStatusPoint[];
   inventoryItems: InventoryItem[];
+  onTrendClick?: (index: number, label: string, statusKey?: InventoryStatusKey) => void;
 };
 
-export default function StockDashboardCharts({ stockStatusTrend, inventoryItems }: Props) {
+export default function StockDashboardCharts({ stockStatusTrend, inventoryItems, onTrendClick }: Props) {
   const [isPieModalOpen, setIsPieModalOpen] = useState(false);
   const [highlighted, setHighlighted] = useState<{ key: string; level: "category"; related: Set<string> } | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
 
   const pieRef = useRef<any>(null);
+
+  // Wrapper to map dataset index to status key
+  const handleTrendClickWrapper = (index: number, label: string, datasetIndex?: number) => {
+    if (!onTrendClick) return;
+    const statusMap: Record<number, InventoryStatusKey> = { 0: "in_stock", 1: "low", 2: "overstock" };
+    const statusKey = datasetIndex !== undefined ? statusMap[datasetIndex] : undefined;
+    onTrendClick(index, label, statusKey);
+  };
 
   const lineData = useMemo(() => {
     const fallbackLabels = ["Jan", "Feb", "Mar", "Apr", "May", "Jun"];
@@ -99,7 +108,7 @@ export default function StockDashboardCharts({ stockStatusTrend, inventoryItems 
         categoryItems: { "No Data": {} },
         categoryStatusItems: {},
         categoryItemStatus: {},
-        categoryStatusTotals: { "No Data": { critical: 0, low: 0, overstock: 0, in_stock: 0 } },
+        categoryStatusTotals: { "No Data": { low: 0, overstock: 0, in_stock: 0 } },
         outerSlices: [],
       };
     }
@@ -120,8 +129,8 @@ export default function StockDashboardCharts({ stockStatusTrend, inventoryItems 
       if (!categoryTotals[category]) {
         categoryTotals[category] = 0;
         categoryItems[category] = {};
-        categoryStatusTotals[category] = { critical: 0, low: 0, overstock: 0, in_stock: 0 };
-        categoryStatusItems[category] = { critical: {}, low: {}, overstock: {}, in_stock: {} };
+        categoryStatusTotals[category] = { low: 0, overstock: 0, in_stock: 0 };
+        categoryStatusItems[category] = { low: {}, overstock: {}, in_stock: {} };
         categoryItemStatus[category] = {};
         categoryOrder.push(category);
       }
@@ -138,7 +147,7 @@ export default function StockDashboardCharts({ stockStatusTrend, inventoryItems 
     const outerSlices: { category: string; statusKey: InventoryStatusKey; total: number }[] = [];
     categories.forEach((category) => {
       inventoryStatusOrder.forEach((statusKey) => {
-        if (statusKey === "critical") return;
+        // if (statusKey === "critical") return; // Key no longer exists
         const total = categoryStatusTotals[category]?.[statusKey] || 0;
         if (total > 0) outerSlices.push({ category, statusKey, total });
       });
@@ -315,6 +324,13 @@ export default function StockDashboardCharts({ stockStatusTrend, inventoryItems 
     }
   };
 
+  // Auto open modal when category is selected (Drill-down from small chart)
+  useEffect(() => {
+    if (selectedCategory) {
+      setIsPieModalOpen(true);
+    }
+  }, [selectedCategory]);
+
   const onChartDblClick = (params: any) => {
     let category = "";
     if (params.seriesName === 'Category') category = params.name;
@@ -456,7 +472,12 @@ export default function StockDashboardCharts({ stockStatusTrend, inventoryItems 
     <>
       <div className="grid gap-4 lg:grid-cols-2">
         <Card className="p-4">
-          <EnlargeableLineChart data={lineData} title="Inventory Status Trend" heightClass="h-[300px]" />
+          <EnlargeableLineChart
+            data={lineData}
+            title="Inventory Status Trend"
+            heightClass="h-[300px]"
+            onPointClick={handleTrendClickWrapper}
+          />
         </Card>
 
         <Card className="p-4 relative">
@@ -509,34 +530,7 @@ export default function StockDashboardCharts({ stockStatusTrend, inventoryItems 
                   onEvents={onEvents}
                 />
               </div>
-
-              {/* 
-                  <div className="flex flex-col gap-2.5 text-xs min-w-[140px] pl-4 py-3 justify-center">
-                  {multiSeries.categories.map((label, i) => {
-                    if (label === "No Data") return null;
-                    return (
-                      <div key={i} className="flex items-center gap-2">
-                        <div className="w-8 h-3 rounded-sm" style={{ backgroundColor: getLegendColor(i) || "#e2e8f0" }} />
-                        <span className="text-slate-700 font-medium truncate" title={label}>
-                          {label}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div> 
-                */}
             </div>
-
-            {/* 
-              <div className="mt-3 flex flex-wrap gap-6 text-xs pl-8">
-              {["in_stock", "low", "overstock"].map((key) => (
-                <div key={key} className="flex items-center gap-1.5">
-                  <div className="w-8 h-3 rounded-sm" style={{ backgroundColor: inventoryStatusColors[key as InventoryStatusKey] }} />
-                  <span className="text-slate-600 font-medium">{inventoryStatusLabels[key as InventoryStatusKey]}</span>
-                </div>
-              ))}
-            </div> 
-            */}
           </div>
         </Card>
       </div>
@@ -598,7 +592,10 @@ export default function StockDashboardCharts({ stockStatusTrend, inventoryItems 
                   <RotateCcw size={16} /> Restore
                 </button>
                 <button
-                  onClick={() => setSelectedCategory(null)}
+                  onClick={() => {
+                    setSelectedCategory(null);
+                    setIsPieModalOpen(false);
+                  }}
                   className="p-2 hover:bg-slate-100 rounded-lg transition-colors"
                 >
                   <X size={20} />

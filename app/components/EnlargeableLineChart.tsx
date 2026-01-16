@@ -36,7 +36,7 @@ interface EnlargeableLineChartProps {
             pointRadius: number;
         }[];
     };
-    onPointClick?: (index: number, label: string) => void;
+    onPointClick?: (index: number, label: string, datasetIndex?: number) => void;
     extraTooltipData?: string[][];
     title: string;
     heightClass?: string;
@@ -56,12 +56,13 @@ export default function EnlargeableLineChart({ data, title, extraTooltipData, he
     const options = {
         responsive: true,
         maintainAspectRatio: false,
-        onClick: (event: any, elements: any[]) => {
-            if (!onPointClick || elements.length === 0) return;
+        onClick: onPointClick ? (event: any, elements: any[]) => {
+            if (elements.length === 0) return;
             const index = elements[0].index;
+            const datasetIndex = elements[0].datasetIndex;
             const label = data.labels[index];
-            onPointClick(index, label);
-        },
+            onPointClick(index, label, datasetIndex);
+        } : undefined,
         plugins: {
             legend: { position: "bottom" as const },
             tooltip: {

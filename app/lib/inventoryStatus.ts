@@ -1,4 +1,4 @@
-export type InventoryStatusKey = "critical" | "low" | "overstock" | "in_stock";
+export type InventoryStatusKey = "low" | "overstock" | "in_stock";
 export type InventoryBatchLike = { quantity?: number | string };
 export type InventoryStatusInput = {
   quantity?: number | string;
@@ -17,11 +17,6 @@ type InventoryStatusTheme = {
 };
 
 const inventoryStatusTheme: Record<InventoryStatusKey, InventoryStatusTheme> = {
-  critical: {
-    label: "Critical",
-    className: "bg-rose-100 border border-rose-200 text-rose-800",
-    color: "#ef4444",
-  },
   low: {
     label: "Low Stock",
     className: "bg-orange-50 border border-orange-200 text-orange-700",
@@ -39,7 +34,7 @@ const inventoryStatusTheme: Record<InventoryStatusKey, InventoryStatusTheme> = {
   },
 };
 
-export const inventoryStatusOrder: InventoryStatusKey[] = ["critical", "low", "overstock", "in_stock"];
+export const inventoryStatusOrder: InventoryStatusKey[] = ["low", "overstock", "in_stock"];
 
 export const inventoryStatusLabels: Record<InventoryStatusKey, string> = Object.fromEntries(
   Object.entries(inventoryStatusTheme).map(([key, value]) => [key, value.label])
@@ -79,7 +74,7 @@ export const deriveInventoryStatus = (input: InventoryStatusInput): InventorySta
   const reorderPoint = Number(input.reorderPoint) || 0;
   const maxLimit = Number(input.maxLimit ?? input.maxRecommended ?? input.maxRecommendedQty) || 0;
   if (total < minRequired) return "low";
-  if (total < reorderPoint) return "low";
+  // if (total < reorderPoint) return "low"; // Removed as per user request
   if (maxLimit > 0 && total > maxLimit) return "overstock";
   return "in_stock";
 };
