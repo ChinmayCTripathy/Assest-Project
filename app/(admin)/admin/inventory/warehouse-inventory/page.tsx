@@ -106,18 +106,17 @@ export default function WarehouseInventoryPage() {
       const matchesCategory = category ? row.category === category : true;
       const matchesStatus = status ? deriveInventoryStatus(row) === status : true;
 
-      // Date Range Filtering (if mapped from URL)
-      const fromDate = searchParams.get("fromDate");
+      // Date Range Filtering (Trend Chart Match)
+      // The Trend Chart is cumulative (Show state of all items existing at that time).
+      // So we filter by createdAt <= toDate. We ignore fromDate for the lower bound to include older items.
       const toDate = searchParams.get("toDate");
       let matchesDate = true;
-      if (fromDate && toDate) {
-        // Use last_updated or updatedAt
-        const dateStr = (row as any).updatedAt || (row as any).last_updated || (row as any).createdAt;
+      if (toDate) {
+        const dateStr = (row as any).createdAt || (row as any).created_at;
         if (dateStr) {
           const d = new Date(dateStr).getTime();
-          const start = new Date(fromDate).getTime();
           const end = new Date(toDate).setHours(23, 59, 59, 999);
-          matchesDate = d >= start && d <= end;
+          matchesDate = d <= end;
         }
       }
 

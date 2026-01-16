@@ -40,12 +40,13 @@ type Props = {
 
 export default function StockDashboardCharts({ stockStatusTrend, inventoryItems, onTrendClick }: Props) {
   const [isPieModalOpen, setIsPieModalOpen] = useState(false);
-  const [highlighted, setHighlighted] = useState<{ key: string; level: "category"; related: Set<string> } | null>(null);
+  // Support "item" level for detail view
+  const [highlighted, setHighlighted] = useState<{ key: string; level: "category" | "item"; related: Set<string> } | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
 
   const pieRef = useRef<any>(null);
 
-  // Wrapper to map dataset index to status key
+  // ... (Lines 49-54: Wrapper - No Change)
   const handleTrendClickWrapper = (index: number, label: string, datasetIndex?: number) => {
     if (!onTrendClick) return;
     const statusMap: Record<number, InventoryStatusKey> = { 0: "in_stock", 1: "low", 2: "overstock" };
@@ -53,6 +54,7 @@ export default function StockDashboardCharts({ stockStatusTrend, inventoryItems,
     onTrendClick(index, label, statusKey);
   };
 
+  // ... (Lines 56-157: lineData, Helpers, multiSeries - No Change)
   const lineData = useMemo(() => {
     const fallbackLabels = ["Jan", "Feb", "Mar", "Apr", "May", "Jun"];
     const labels = stockStatusTrend.length ? stockStatusTrend.map((s) => s.month) : fallbackLabels;
@@ -156,13 +158,8 @@ export default function StockDashboardCharts({ stockStatusTrend, inventoryItems,
     return { categories, categoryTotals, categoryItems, categoryStatusItems, categoryItemStatus, categoryStatusTotals, outerSlices };
   }, [inventoryItems]);
 
-  /* 
-     REFACTORING TO ECHARTS 
-     ----------------------
-     Replaced ChartJS Pie with Apache ECharts for better visual control (nested pies, contiguous rings).
-  */
-
   const getPieOption = useMemo(() => {
+    // ... (Lines 166-312: getPieOption implementation remains largely same but updated highlighted check)
     if (multiSeries.categories[0] === "No Data") {
       return {
         title: { text: "No Data", left: "center", top: "center" },
@@ -187,13 +184,13 @@ export default function StockDashboardCharts({ stockStatusTrend, inventoryItems,
     const GREY = "#e2e8f0";
 
     const getCategoryColor = (idx: number, cat: string) => {
-      if (highlighted && highlighted.key !== cat) return withAlpha(GREY, 0.7);
+      // Check level to ensure we don't dim categories when an item is selected (though item selection implies Detail View usually)
+      if (highlighted && highlighted.level === 'category' && highlighted.key !== cat) return withAlpha(GREY, 0.7);
       return baseColors[idx % baseColors.length];
     };
 
     const getStatusColor = (key: InventoryStatusKey, cat: string) => {
-      // If highlighted, normal rules apply unless category mismatch
-      if (highlighted && highlighted.key !== cat) return withAlpha(GREY, 0.7);
+      if (highlighted && highlighted.level === 'category' && highlighted.key !== cat) return withAlpha(GREY, 0.7);
       return inventoryStatusColors[key];
     };
 
@@ -221,69 +218,63 @@ export default function StockDashboardCharts({ stockStatusTrend, inventoryItems,
     };
 
     return {
-      title: { show: false }, // Ensure no "No Data" title persists
+      title: { show: false },
       tooltip: {
         trigger: 'item',
         formatter: (params: any) => {
-          const data = params.data;
+          // Suppress tooltip if dimmed
+          if (highlighted) {
+            const key = params.name;
+            const level = params.seriesName.toLowerCase();
+            let isActive = false;
+            if (highlighted.level === 'category') {
+              if (level === 'category') isActive = highlighted.key === key;
+              else if (level === 'status') isActive = highlighted.key === params.data.category; // Ensure Status relates to Highlighted Category
+            }
+            if (!isActive) return '';
+          }
 
-          // Hovering Inner Ring (Category) -> Show items info
+          const data = params.data;
           if (params.seriesName === 'Category') {
             const categoryName = data.name;
             const items = multiSeries.categoryItems[categoryName] || {};
             const entries = Object.entries(items).sort((a, b) => b[1] - a[1]);
             const topEntries = entries.slice(0, 5);
             const remaining = entries.length - 5;
-
             let html = `<div style="font-weight:bold;margin-bottom:4px;">${categoryName}</div>`;
             html += `Total Qty: <b>${data.value}</b><br/><br/>`;
             html += `<div style="font-size:11px;opacity:0.9;">`;
-            topEntries.forEach(([name, qty]) => {
-              html += `${name}: ${qty}<br/>`;
-            });
+            topEntries.forEach(([name, qty]) => html += `${name}: ${qty}<br/>`);
             if (remaining > 0) html += `<i>...and ${remaining} more</i>`;
             html += `</div>`;
             return html;
           }
-
-          // Hovering Outer Ring (Status) -> Show items with this status
           if (params.seriesName === 'Status') {
             const categoryName = data.category;
             const statusKey = data.statusKey;
             const statusLabel = data.name;
-
-            // Find items in this category that have this specific status
             const relevantItems: Record<string, number> = {};
             const catItems = multiSeries.categoryItemStatus[categoryName] || {};
             const catQtys = multiSeries.categoryItems[categoryName] || {};
-
             Object.keys(catItems).forEach(itemName => {
-              if (catItems[itemName] === statusKey) {
-                relevantItems[itemName] = catQtys[itemName];
-              }
+              if (catItems[itemName] === statusKey) relevantItems[itemName] = catQtys[itemName];
             });
-
             const entries = Object.entries(relevantItems).sort((a, b) => b[1] - a[1]);
             const topEntries = entries.slice(0, 5);
             const remaining = entries.length - 5;
-
             let html = `<div style="font-weight:bold;margin-bottom:4px;">${statusLabel}</div>`;
             html += `<span style="font-size:11px;color:#ccc">${categoryName}</span><br/>`
             html += `Count: <b>${data.value}</b><br/><br/>`;
             html += `<div style="font-size:11px;opacity:0.9;">`;
-            topEntries.forEach(([name, qty]) => {
-              html += `${name}: ${qty}<br/>`;
-            });
+            topEntries.forEach(([name, qty]) => html += `${name}: ${qty}<br/>`);
             if (remaining > 0) html += `<i>...and ${remaining} more</i>`;
             html += `</div>`;
             return html;
           }
-
           return `${data.name}<br/>Count: ${data.value}`;
         }
       },
       series: [
-        // Inner Ring: Categories
         {
           ...commonPieConfig,
           name: 'Category',
@@ -294,7 +285,6 @@ export default function StockDashboardCharts({ stockStatusTrend, inventoryItems,
             itemStyle: { color: getCategoryColor(i, c) }
           }))
         },
-        // Outer Ring: Status
         {
           ...commonPieConfig,
           name: 'Status',
@@ -311,8 +301,35 @@ export default function StockDashboardCharts({ stockStatusTrend, inventoryItems,
     };
   }, [multiSeries, highlighted]);
 
+  // Ref for click timestamp to handle background click conflict
+  const lastClickRef = useRef<number>(0);
+
   // ECharts Events
   const onChartClick = (params: any) => {
+    lastClickRef.current = Date.now();
+
+    // Handling Detail View (Item Level)
+    if (selectedCategory) {
+      if (params.seriesName === 'Items') {
+        const itemName = params.data.fullName || params.name;
+
+        if (highlighted?.key === itemName && highlighted?.level === 'item') {
+          setHighlighted(null);
+        } else {
+          setHighlighted({ key: itemName, level: 'item', related: new Set() });
+        }
+      } else if (params.seriesName === 'Status') {
+        const itemName = params.data.itemName;
+        if (highlighted?.key === itemName && highlighted?.level === 'item') {
+          setHighlighted(null);
+        } else {
+          setHighlighted({ key: itemName, level: 'item', related: new Set() });
+        }
+      }
+      return;
+    }
+
+    // Handling Main View (Category Level)
     if (params.seriesName === 'Category') {
       const category = params.name;
       if (highlighted?.key === category) setHighlighted(null);
@@ -324,10 +341,16 @@ export default function StockDashboardCharts({ stockStatusTrend, inventoryItems,
     }
   };
 
+  // ... (Double click remains same)
+
+  // ... (onEvents remains same)
+
   // Auto open modal when category is selected (Drill-down from small chart)
   useEffect(() => {
     if (selectedCategory) {
       setIsPieModalOpen(true);
+      // Reset highlight when entering detail
+      setHighlighted(null);
     }
   }, [selectedCategory]);
 
@@ -336,18 +359,14 @@ export default function StockDashboardCharts({ stockStatusTrend, inventoryItems,
     if (params.seriesName === 'Category') category = params.name;
     else if (params.seriesName === 'Status') category = params.data.category;
 
-    if (category) setSelectedCategory(category);
+    if (category) {
+      setSelectedCategory(category);
+    }
   };
 
   const onEvents = {
     'click': onChartClick,
     'dblclick': onChartDblClick
-  };
-
-  // Helper for Legend rendering to ensure consistent colors
-  const getLegendColor = (i: number) => {
-    const baseColors = ["#3b82f6", "#06b6d4", "#ec4899", "#6366f1", "#64748b", "#8b5cf6", "#eab308", "#14b8a6"];
-    return baseColors[i % baseColors.length];
   };
 
   const getCategoryDetailOption = (category: string) => {
@@ -356,11 +375,8 @@ export default function StockDashboardCharts({ stockStatusTrend, inventoryItems,
     }
 
     const items = multiSeries.categoryItems[category] || {};
-    // Need granular status data per item
     const itemStatusMap = multiSeries.categoryStatusItems[category] || {};
-    // Structure: { critical: {itemA: 10}, low: {itemA: 5} ... }
 
-    // Reconstruct Item Objects with Status Breakdown
     const itemList = Object.entries(items).map(([name, total]) => {
       const stats: Record<string, number> = {};
       inventoryStatusOrder.forEach(k => {
@@ -370,43 +386,67 @@ export default function StockDashboardCharts({ stockStatusTrend, inventoryItems,
       return { name, total, stats };
     }).sort((a, b) => b.total - a.total);
 
+    // 3D-like Style Helper
+    const get3DStyle = (color: string) => ({
+      color: {
+        type: 'linear',
+        x: 0, y: 0, x2: 1, y2: 1,
+        colorStops: [
+          { offset: 0, color: color }, // Base color
+          { offset: 1, color: withAlpha(color, 0.6) }  // Darker shade
+        ]
+      },
+      shadowBlur: 10,
+      shadowOffsetX: 5,
+      shadowOffsetY: 5,
+      shadowColor: 'rgba(0,0,0,0.3)',
+      borderColor: '#fff',
+      borderWidth: 1,
+      opacity: 1
+    });
+
+    // Highlight Aware Color Helper
+    const getActiveColor = (color: string, name: string, relatedMap?: string) => {
+      if (!highlighted) return color;
+      if (highlighted.level === 'item') {
+        const match = highlighted.key === name || (relatedMap && relatedMap === highlighted.key);
+        return match ? color : '#e2e8f0'; // Dim if not matching
+      }
+      return color;
+    };
+
     const baseColors = [
       "#3b82f6", "#06b6d4", "#ec4899", "#6366f1", "#64748b",
       "#8b5cf6", "#eab308", "#14b8a6", "#d946ef", "#0ea5e9",
     ];
 
     // Inner Ring: Items
-    const itemData = itemList.map((it, i) => ({
-      name: it.name.length > 16 ? it.name.substring(0, 13) + "..." : it.name,
-      fullName: it.name,
-      value: it.total,
-      stats: it.stats, // Pass for simple access
-      itemStyle: {
-        color: baseColors[i % baseColors.length],
-        shadowBlur: 0,
-        borderColor: 'transparent',
-        borderWidth: 0
-      },
-    }));
+    const itemData = itemList.map((it, i) => {
+      const baseColor = baseColors[i % baseColors.length];
+      const finalColor = getActiveColor(baseColor, it.name);
+      return {
+        name: it.name.length > 16 ? it.name.substring(0, 13) + "..." : it.name,
+        fullName: it.name,
+        value: it.total,
+        stats: it.stats,
+        itemStyle: get3DStyle(finalColor),
+      };
+    });
 
     // Outer Ring: Statuses (Sorted by Item Order)
     const statusData: any[] = [];
 
     itemList.forEach(it => {
-      // Sort statuses by qty desc
       const sEntries = Object.entries(it.stats).sort((a, b) => b[1] - a[1]);
-
       sEntries.forEach(([statusKey, qty]) => {
+        const baseColor = inventoryStatusColors[statusKey as InventoryStatusKey];
+        const finalColor = getActiveColor(baseColor, it.name); // Outer relates to Inner Item Name
         statusData.push({
           value: qty,
           name: inventoryStatusLabels[statusKey as InventoryStatusKey],
           itemName: it.name, // Link to parent
           statusKey: statusKey,
-          itemStyle: {
-            color: inventoryStatusColors[statusKey as InventoryStatusKey],
-            borderColor: 'transparent',
-            borderWidth: 0
-          }
+          itemStyle: get3DStyle(finalColor)
         });
       });
     });
@@ -419,29 +459,33 @@ export default function StockDashboardCharts({ stockStatusTrend, inventoryItems,
         borderColor: "transparent",
         textStyle: { color: "#fff", fontSize: 13 },
         formatter: (params: any) => {
+          // Suppress tooltip if dimmed
           const data = params.data;
+
+          if (highlighted && highlighted.level === 'item') {
+            if (params.seriesName === 'Items' && highlighted.key !== data.fullName) return '';
+            if (params.seriesName === 'Status' && highlighted.key !== data.itemName) return '';
+          }
 
           if (params.seriesName === "Items") {
             const stats = data.stats || {};
             const breakdown = Object.entries(stats)
               .map(([k, v]) => `${inventoryStatusLabels[k as InventoryStatusKey]}: ${v}`)
-              .join('<br/>');
+              .join('<br />');
 
             return `<div style="font-weight:bold">${data.fullName}</div>
-                     Total: ${data.value}<br/>
-                     <hr style="margin:4px 0;opacity:0.2"/>
-                     <div style="font-size:11px">${breakdown}</div>`;
+      Total: ${data.value}<br />
+      <hr style="margin:4px 0;opacity:0.2" />
+      <div style="font-size:11px">${breakdown}</div>`;
           }
 
           // Outer Ring
           return `<div style="font-weight:bold">${data.name}</div>
-                  <div style="font-size:11px;color:#ccc">${data.itemName}</div>
-                  Count: ${data.value}`;
+      <div style="font-size:11px;color:#ccc">${data.itemName}</div>
+      Count: ${data.value}`;
         },
       },
-
       series: [
-        // Inner Ring: Items
         {
           name: "Items",
           type: "pie",
@@ -452,8 +496,6 @@ export default function StockDashboardCharts({ stockStatusTrend, inventoryItems,
           label: { show: false },
           itemStyle: { borderColor: 'transparent', borderWidth: 0 }
         },
-
-        // Outer Ring: Status
         {
           name: "Status",
           type: "pie",
@@ -603,12 +645,19 @@ export default function StockDashboardCharts({ stockStatusTrend, inventoryItems,
               </div>
             </div>
 
-            <div className="flex-1 bg-slate-50/40 rounded-xl overflow-hidden">
+            <div className="flex-1 bg-slate-50/40 rounded-xl overflow-hidden"
+              onClick={() => {
+                const now = Date.now();
+                // Only reset if click was NOT on the chart (timestamp diff > 200ms)
+                if (now - lastClickRef.current > 200) {
+                  setHighlighted(null);
+                }
+              }}
+            >
               <ReactECharts
                 option={getCategoryDetailOption(selectedCategory)}
                 style={{ height: "100%", width: "100%" }}
-                notMerge={true}
-                lazyUpdate={true}
+                onEvents={onEvents}
               />
             </div>
           </div>

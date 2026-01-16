@@ -17,15 +17,16 @@ export default function KpiStat({ label, value, helper, icon, href, onClick, var
   let valueColor = "text-slate-900";
 
   if (variant === "dark") {
-    // Glossy Dark Blue (Lighter): Top #2563eb (Blue 600) -> Bottom #1e3a8a (Blue 900)
-    colorClasses = "bg-gradient-to-b from-[#2563eb] to-[#1e3a8a] text-white border-t border-white/20 shadow-lg shadow-blue-900/20";
-    labelColor = "text-blue-50";
-    valueColor = "text-white drop-shadow-sm";
+    // "Dark" (Blue) Variant - Outline Style
+    // Border matches the primary blue, Text is darker for contrast
+    colorClasses = "bg-white border-2 border-blue-600 text-blue-900 shadow-sm hover:bg-blue-50 transition-colors";
+    labelColor = "text-blue-700 font-semibold";
+    valueColor = "text-blue-900";
   } else if (variant === "orange") {
-    // Glossy Orange (Lighter): Top #fdba74 (Orange 300) -> Bottom #f97316 (Orange 500)
-    colorClasses = "bg-gradient-to-b from-[#fdba74] to-[#f97316] text-white border-t border-white/30 shadow-lg shadow-orange-900/20";
-    labelColor = "text-orange-50";
-    valueColor = "text-white drop-shadow-sm";
+    // "Orange" Variant - Outline Style
+    colorClasses = "bg-white border-2 border-orange-500 text-orange-900 shadow-sm hover:bg-orange-50 transition-colors";
+    labelColor = "text-orange-700 font-semibold";
+    valueColor = "text-orange-900";
   }
 
   const content = (
@@ -33,14 +34,12 @@ export default function KpiStat({ label, value, helper, icon, href, onClick, var
       className={`${baseClasses} ${colorClasses} ${href || onClick ? "cursor-pointer" : ""} relative overflow-hidden`}
       onClick={onClick}
     >
-      {/* Gloss shine effect */}
-      <div className="absolute top-0 left-0 w-full h-[1px] bg-white/40"></div>
       <div className="flex items-center justify-between">
-        <p className={`text-sm font-medium ${labelColor}`}>{label}</p>
-        {icon && <span className={variant === 'default' ? "text-slate-400" : "text-white/70"}>{icon}</span>}
+        <p className={`text-sm ${labelColor}`}>{label}</p>
+        {icon && <span className={variant === 'default' ? "text-slate-400" : "text-current opacity-70"}>{icon}</span>}
       </div>
-      <p className={`mt-1 text-2xl font-semibold ${valueColor}`}>{value}</p>
-      {helper && <p className={`text-xs ${variant === 'default' ? "text-emerald-600" : "text-emerald-200"}`}>{helper}</p>}
+      <p className={`mt-1 text-2xl font-bold ${valueColor}`}>{value}</p>
+      {helper && <p className={`text-xs ${variant === 'default' ? "text-emerald-600" : "text-emerald-700"}`}>{helper}</p>}
     </div>
   );
 
