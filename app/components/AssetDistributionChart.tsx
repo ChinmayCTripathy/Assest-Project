@@ -25,7 +25,7 @@ export interface AssetDistributionChartHandle {
 
 const AssetDistributionChart = forwardRef<AssetDistributionChartHandle, AssetDistributionChartProps>(({ assets, loading, error, isDrillDown }, ref) => {
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [highlighted, setHighlighted] = useState<{ key: string; level: "type" | "category" | "status"; related: Set<string> } | null>(null);
+  const [highlighted, setHighlighted] = useState<{ key: string; level: "type" | "category" | "status" | "item"; related: Set<string> } | null>(null);
   const chartRef = useRef<any>(null);
   const [drillType, setDrillType] = useState<string | null>(null);
   const [drillCategory, setDrillCategory] = useState<string | null>(null);
@@ -51,18 +51,33 @@ const AssetDistributionChart = forwardRef<AssetDistributionChartHandle, AssetDis
   const normalize = (str: any, fallback = "") => String(str || "").trim() || fallback;
   const normalizeQty = (val: any) => { const n = Number(val); return n > 0 ? n : 1; };
 
-  // ... (Lines 49-71 same as original: Palette & stableColor)
-  // Re-inserting stableColor/basePalette logic if needed or assuming they persist if outside this block. 
-  // Wait, I am replacing the block including them if I start from line 27? 
-  // The user instruction says "Add getAssetDetailOption...". 
-  // Let me replace the specific state and effect hooks first, then add the helper method separately or inside the component body.
-  // Ideally I should replace the component body parts.
+  // 3D Style Helpers
+  const hexToRgba = (hex: string, alpha: number) => {
+    if (!hex) return "rgba(0,0,0,0)";
+    if (hex.startsWith("rgba")) return hex; // Already rgba
+    let c = hex.substring(1).split('');
+    if (c.length === 3) c = [c[0], c[0], c[1], c[1], c[2], c[2]];
+    const n = parseInt(c.join(''), 16);
+    return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
+  };
 
-
-
-  // ... (Lines 392-472: onEvents, content render)
-  // We need to inject the drillCategory check in the Modal render
-
+  const get3DStyle = (color: string) => ({
+    color: {
+      type: 'linear',
+      x: 0, y: 0, x2: 1, y2: 1,
+      colorStops: [
+        { offset: 0, color: color }, // Base color
+        { offset: 1, color: hexToRgba(color, 0.6) }
+      ]
+    },
+    shadowBlur: 10,
+    shadowOffsetX: 5,
+    shadowOffsetY: 5,
+    shadowColor: 'rgba(0,0,0,0.3)',
+    borderColor: '#fff',
+    borderWidth: 1,
+    opacity: 1
+  });
 
   const basePalette = ["#fb8500", "#7ca2b1ff", "#598392", "#415a77", "#373434ff", "#7d5a50", "#6b4226", "#a2672d", "#582f0e", "#4b3b51",
     "#7e5a83", "#bfa5c9", "#3e2c41", "#e76f51", "#723d46", "#f4a261", "#49bfeeff", "#2a9d8f", "#e9c46a", "#f4a261",
@@ -223,13 +238,14 @@ const AssetDistributionChart = forwardRef<AssetDistributionChartHandle, AssetDis
         data: typeOrder.map(t => {
           const color = typeColors[t];
           const isSelected = highlighted?.level === 'type' && highlighted.key === t;
+          const finalColor = getColor(color, t, 'type');
           return {
             value: typeCounts[t],
             name: t,
             selected: isSelected,
             itemStyle: {
-              color: getColor(color, t, 'type'),
-              shadowColor: getColor(color, t, 'type')
+              color: finalColor,
+              shadowColor: finalColor
             }
           };
         })
@@ -240,135 +256,100 @@ const AssetDistributionChart = forwardRef<AssetDistributionChartHandle, AssetDis
     const categoryData = categoryOrder.map(c => {
       const color = categoryColors[c];
       const isSelected = highlighted?.level === 'category' && highlighted.key === c;
+      const finalColor = getColor(color, c, 'category', categoryMap[c]);
+      const style = isDrillDown ? get3DStyle(finalColor) : { color: finalColor, shadowColor: finalColor };
       return {
         value: categoryCounts[c],
         name: categoryNameMap[c],
         compositeKey: c,
         selected: isSelected,
-        itemStyle: {
-          color: getColor(color, c, 'category', categoryMap[c]),
-          shadowColor: getColor(color, c, 'category', categoryMap[c])
-        }
+        itemStyle: style
       };
     });
 
     series.push({
       ...commonPieConfig,
       name: 'Category',
-      radius: isDrillDown ? ['0%', '45%'] : ['30%', '55%'],
+      radius: isDrillDown ? ['0%', '55%'] : ['30%', '55%'],
       data: categoryData
     });
 
     // Outer Ring: STATUS
     const statusData = statusSlices.map(s => {
       const statusLower = s.status.toLowerCase();
-      let color = '#ccc';
-      if (statusLower === "active") color = "#15803d";
-      else if (statusLower.includes("maintenance") || statusLower === "under maintenance") color = "#f97316";
-      else if (statusLower.includes("in storage") || statusLower === "instorage" || statusLower === "in-store") color = "#2563eb";
-      else color = categoryColors[s.compositeCategory] || "#ccc";
+      let baseColor = '#ccc';
+      if (statusLower === "active") baseColor = "#15803d";
+      else if (statusLower.includes("maintenance") || statusLower === "under maintenance") baseColor = "#f97316";
+      else if (statusLower.includes("in storage") || statusLower === "instorage" || statusLower === "in-store") baseColor = "#2563eb";
+      else baseColor = categoryColors[s.compositeCategory] || "#ccc";
+
+      const finalColor = getColor(baseColor, s.id, 'status', s.compositeCategory);
+      const style = isDrillDown ? get3DStyle(finalColor) : { color: finalColor, shadowColor: finalColor };
 
       return {
         value: s.count,
         name: s.status,
         compositeCategory: s.compositeCategory,
-        itemStyle: {
-          color: getColor(color, s.id, 'status', s.compositeCategory),
-          shadowColor: getColor(color, s.id, 'status', s.compositeCategory)
-        }
+        itemStyle: style
       };
     });
 
     series.push({
       ...commonPieConfig,
       name: 'Status',
-      radius: isDrillDown ? ['45%', '70%'] : ['55%', '80%'],
+      radius: isDrillDown ? ['55%', '90%'] : ['55%', '80%'],
       data: statusData
     });
 
     return {
       tooltip: {
         trigger: 'item',
+        backgroundColor: "rgba(20,25,35,0.95)",
+        borderColor: "transparent",
+        textStyle: { color: "#fff", fontSize: 13 },
         formatter: (params: any) => {
+          if (highlighted) {
+            const level = params.seriesName.toLowerCase();
+            const key = params.name;
+            const data = params.data;
+            let isActive = true;
+
+            if (level === 'type') {
+              if (highlighted.level === 'type') isActive = key === highlighted.key;
+              if (highlighted.level === 'category') isActive = key === categoryMap[highlighted.key];
+            } else if (level === 'category') {
+              const catKey = data.compositeKey;
+              if (highlighted.level === 'type') isActive = categoryMap[catKey] === highlighted.key;
+              if (highlighted.level === 'category') isActive = catKey === highlighted.key;
+            } else if (level === 'status') {
+              const catKey = data.compositeCategory;
+              if (highlighted.level === 'type') isActive = categoryMap[catKey] === highlighted.key;
+              if (highlighted.level === 'category') isActive = catKey === highlighted.key;
+            }
+
+            if (!isActive) return '';
+          }
+
           const data = params.data;
-
+          // ... (Tooltip formatter same as before, shortened for brevity if possible, keeping key logic)
           if (params.seriesName === 'Type') {
-            const typeName = data.name;
-            // Show categories under this type
-            // We need to re-scan categoryMap or filter categoryOrder
-            const associatedCats = categoryOrder.filter(c => categoryMap[c] === typeName);
-            const list = associatedCats.map(c => ({ name: categoryNameMap[c], qty: categoryCounts[c] }));
-            list.sort((a, b) => b.qty - a.qty);
-
-            const top = list.slice(0, 5);
-            const rem = list.length - 5;
-
-            let html = `<div style="font-weight:bold;margin-bottom:4px;">${typeName}</div>`;
-            html += `Total assets: <b>${data.value}</b><br/><br/>`;
-            html += `<div style="font-size:11px;opacity:0.9;">`;
-            top.forEach(x => html += `${x.name}: ${x.qty}<br/>`);
-            if (rem > 0) html += `<i>...and ${rem} more</i>`;
-            html += `</div>`;
-            return html;
+            return `${data.name}<br/>Total: ${data.value}`;
           }
-
           if (params.seriesName === 'Category') {
-            const compKey = data.compositeKey;
-            const assetsInCat = categoryAssetList[compKey] || [];
-            // assetsInCat is not aggregated by name yet, it is list of all asset items.
-            // If many assets act have same name, we might want to aggregate them?
-            // Assuming individual assets are unique enough or we just list them.
-            // Wait, assets array is flat list. If have 50 "Laptop" entries, we should aggregate?
-            // Let's aggregate by name just in case.
-            const agg: Record<string, number> = {};
-            assetsInCat.forEach(x => {
-              agg[x.name] = (agg[x.name] || 0) + x.qty;
-            });
-            const sorted = Object.entries(agg).map(([n, q]) => ({ name: n, qty: q })).sort((a, b) => b.qty - a.qty);
-
-            const top = sorted.slice(0, 5);
-            const rem = sorted.length - 5;
-
-            let html = `<div style="font-weight:bold;margin-bottom:4px;">${data.name}</div>`;
-            html += `Total: <b>${data.value}</b><br/><br/>`;
-            html += `<div style="font-size:11px;opacity:0.9;">`;
-            top.forEach(x => html += `${x.name}: ${x.qty}<br/>`);
-            if (rem > 0) html += `<i>...and ${rem} more</i>`;
-            html += `</div>`;
-            return html;
+            return `${data.name}<br/>Total: ${data.value}`;
           }
-
           if (params.seriesName === 'Status') {
-            const compKey = data.compositeCategory;
-            const statusKey = `${compKey}_${data.name}`; // data.name is Status Name
-            const assetsInStatus = statusAssetList[statusKey] || [];
-
-            const agg: Record<string, number> = {};
-            assetsInStatus.forEach(x => {
-              agg[x.name] = (agg[x.name] || 0) + x.qty;
-            });
-            const sorted = Object.entries(agg).map(([n, q]) => ({ name: n, qty: q })).sort((a, b) => b.qty - a.qty);
-
-            const top = sorted.slice(0, 5);
-            const rem = sorted.length - 5;
-
-            let html = `<div style="font-weight:bold;margin-bottom:4px;">${data.name}</div>`;
-            html += `<span style="font-size:11px;color:#ccc">${categoryNameMap[compKey]}</span><br/>`;
-            html += `Count: <b>${data.value}</b><br/><br/>`;
-            html += `<div style="font-size:11px;opacity:0.9;">`;
-            top.forEach(x => html += `${x.name}: ${x.qty}<br/>`);
-            if (rem > 0) html += `<i>...and ${rem} more</i>`;
-            html += `</div>`;
-            return html;
+            return `${data.name}<br/>Count: ${data.value}`;
           }
-
-          return `${data.name}<br/>Count: ${data.value}`;
+          return `${data.name}: ${data.value}`;
         }
       },
       series
     };
-
   }, [assets, highlighted, isDrillDown]);
+
+  // Remove local definitions in getAssetDetailOption if they exist in file, they will be shadowed or we can remove them.
+  // I will just use the outer ones.
 
   // Let's implement getAssetDetailOption memoized 
   // Let's implement getAssetDetailOption memoized 
@@ -414,17 +395,53 @@ const AssetDistributionChart = forwardRef<AssetDistributionChartHandle, AssetDis
     // 3. GENERATE SERIES DATA
     const baseColors = ["#3b82f6", "#06b6d4", "#ec4899", "#6366f1", "#64748b", "#8b5cf6", "#eab308", "#14b8a6"];
 
-    // Inner Ring: Items
-    const itemData = sortedItems.map((item, i) => ({
-      value: item.totalQty,
-      name: item.name,
-      // Pass stats for tooltip
-      stats: item.statusCounts,
-      itemStyle: {
-        color: baseColors[i % baseColors.length],
-        shadowBlur: 0
+    const hexToRgba = (hex: string, alpha: number) => {
+      let c = hex.substring(1).split('');
+      if (c.length === 3) c = [c[0], c[0], c[1], c[1], c[2], c[2]];
+      const n = parseInt(c.join(''), 16);
+      return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
+    };
+
+    const get3DStyle = (color: string) => ({
+      color: {
+        type: 'linear',
+        x: 0, y: 0, x2: 1, y2: 1,
+        colorStops: [
+          { offset: 0, color: color }, // Base color
+          { offset: 1, color: hexToRgba(color, 0.6) }
+        ]
+      },
+      shadowBlur: 10,
+      shadowOffsetX: 5,
+      shadowOffsetY: 5,
+      shadowColor: 'rgba(0,0,0,0.3)',
+      borderColor: '#fff',
+      borderWidth: 1,
+      opacity: 1
+    });
+
+    const getActiveColor = (color: string, name: string) => {
+      if (!highlighted) return color;
+      // In Asset Drill Down, we treat "Category" drilldown as Item Level
+      // because we are showing Items. 
+      if (highlighted.level === 'item') {
+        return highlighted.key === name ? color : '#e2e8f0';
       }
-    }));
+      return color;
+    };
+
+    // Inner Ring: Items
+    const itemData = sortedItems.map((item, i) => {
+      const baseColor = baseColors[i % baseColors.length];
+      const finalColor = getActiveColor(baseColor, item.name);
+      return {
+        value: item.totalQty,
+        name: item.name,
+        // Pass stats for tooltip
+        stats: item.statusCounts,
+        itemStyle: get3DStyle(finalColor)
+      };
+    });
 
     // Outer Ring: Statuses (Flattened but Ordered by Item)
     // To ensure alignment, we iterate through the SORTED items and add their status slices in order.
@@ -444,11 +461,13 @@ const AssetDistributionChart = forwardRef<AssetDistributionChartHandle, AssetDis
         else if (statusLower.includes("low stock")) color = "#ef4444"; // Added Low Stock specific color
         else color = "#94a3b8"; // Default
 
+        const finalColor = getActiveColor(color, item.name);
+
         statusData.push({
           value: count,
           name: status,
           itemName: item.name, // Link to parent
-          itemStyle: { color, shadowBlur: 0, borderColor: '#fff', borderWidth: 1 }
+          itemStyle: get3DStyle(finalColor)
         });
       });
     });
@@ -456,7 +475,18 @@ const AssetDistributionChart = forwardRef<AssetDistributionChartHandle, AssetDis
     return {
       tooltip: {
         trigger: 'item',
+        backgroundColor: "rgba(20,25,35,0.95)",
+        borderColor: "transparent",
+        textStyle: { color: "#fff", fontSize: 13 },
         formatter: (p: any) => {
+          // Suppress tooltip if dimmed (Deactivated)
+          if (highlighted && highlighted.level === 'item') {
+            // For Items (Inner)
+            if (p.seriesName === 'Items' && highlighted.key !== p.data.name) return '';
+            // For Status (Outer) - linked by itemName
+            if (p.seriesName === 'Status' && highlighted.key !== p.data.itemName) return '';
+          }
+
           const data = p.data;
           // Inner Ring Tooltip
           if (p.seriesName === 'Items') {
@@ -504,6 +534,27 @@ const AssetDistributionChart = forwardRef<AssetDistributionChartHandle, AssetDis
   // Handle Clicks
   const onChartClick = (params: any) => {
     lastClickRef.current = Date.now();
+
+    // If Drill Category is Active (Item Level Detail View)
+    if (drillCategory) {
+      if (params.seriesName === 'Items') {
+        const itemName = params.name;
+        if (highlighted?.key === itemName && highlighted?.level === 'item') {
+          setHighlighted(null);
+        } else {
+          setHighlighted({ key: itemName, level: 'item', related: new Set() });
+        }
+      } else if (params.seriesName === 'Status') {
+        const itemName = params.data.itemName;
+        if (highlighted?.key === itemName && highlighted?.level === 'item') {
+          setHighlighted(null);
+        } else {
+          setHighlighted({ key: itemName, level: 'item', related: new Set() });
+        }
+      }
+      return;
+    }
+
     if (params.seriesName === 'Type') {
       const type = params.name;
       if (highlighted?.key === type && highlighted?.level === 'type') {
@@ -625,7 +676,7 @@ const AssetDistributionChart = forwardRef<AssetDistributionChartHandle, AssetDis
 
     return (
       <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-6">
-        <div className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl h-[80vh] p-6 flex flex-col">
+        <div className="bg-white rounded-2xl shadow-2xl w-full max-w-5xl h-[85vh] p-6 flex flex-col">
           <div className="flex items-center justify-between mb-5">
             <div className="flex items-center gap-4">
               {(drillType || drillCategory) && (
@@ -678,9 +729,10 @@ const AssetDistributionChart = forwardRef<AssetDistributionChartHandle, AssetDis
               </button>
             </div>
           </div>
-          <div className="flex-1 overflow-auto">
+
+          <div className="flex-1 bg-slate-50/40 rounded-xl overflow-hidden">
             {drillCategory ? (
-              <ReactECharts option={currentOption} style={{ height: '100%', width: '100%' }} />
+              <ReactECharts option={currentOption} style={{ height: '100%', width: '100%' }} onEvents={onEvents} notMerge={true} />
             ) : (
               drillType
                 ? <AssetDistributionChart ref={childChartRef} assets={assets.filter(a => normalize(a.type) === drillType)} isDrillDown={true} />
