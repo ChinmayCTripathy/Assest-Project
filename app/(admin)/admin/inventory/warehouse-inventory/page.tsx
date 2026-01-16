@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Card } from "@/app/components/Card";
 import {
@@ -35,10 +36,11 @@ const badgeBase = "inline-flex items-center gap-2 rounded-full px-3 py-2 text-sm
 const statusPillBase = "inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold";
 
 export default function WarehouseInventoryPage() {
+  const searchParams = useSearchParams();
   const [items, setItems] = useState<WarehouseRow[]>([]);
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("");
-  const [status, setStatus] = useState<InventoryStatusKey | "">("");
+  const [status, setStatus] = useState<InventoryStatusKey | "">((searchParams.get("status") as InventoryStatusKey) || "");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [batchInfoItem, setBatchInfoItem] = useState<WarehouseRow | null>(null);
@@ -80,7 +82,6 @@ export default function WarehouseInventoryPage() {
   const categories = useMemo(() => Array.from(new Set(items.map((item) => item.category))).sort(), [items]);
   const statusCounts = useMemo(() => {
     const counts: Record<InventoryStatusKey, number> = {
-      critical: 0,
       low: 0,
       overstock: 0,
       in_stock: 0,
@@ -104,9 +105,25 @@ export default function WarehouseInventoryPage() {
         : true;
       const matchesCategory = category ? row.category === category : true;
       const matchesStatus = status ? deriveInventoryStatus(row) === status : true;
-      return matchesSearch && matchesCategory && matchesStatus;
+
+      // Date Range Filtering (if mapped from URL)
+      const fromDate = searchParams.get("fromDate");
+      const toDate = searchParams.get("toDate");
+      let matchesDate = true;
+      if (fromDate && toDate) {
+        // Use last_updated or updatedAt
+        const dateStr = (row as any).updatedAt || (row as any).last_updated || (row as any).createdAt;
+        if (dateStr) {
+          const d = new Date(dateStr).getTime();
+          const start = new Date(fromDate).getTime();
+          const end = new Date(toDate).setHours(23, 59, 59, 999);
+          matchesDate = d >= start && d <= end;
+        }
+      }
+
+      return matchesSearch && matchesCategory && matchesStatus && matchesDate;
     });
-  }, [search, category, status, items]);
+  }, [search, category, status, items, searchParams]);
 
   const exportCsv = () => {
     const headers = ["Item Name", "Category", "Quantity", "Unit", "Location", "Value", "Status"];
@@ -176,7 +193,7 @@ export default function WarehouseInventoryPage() {
         <Card className={`p-4 ${inventoryStatusStyles.low}`}>
           <p className="text-sm font-semibold">{inventoryStatusLabels.low}</p>
           <p className="mt-2 text-2xl font-semibold">{statusCounts.low}</p>
-          <p className="mt-1 text-sm font-semibold">Qty &lt; Reorder Point</p>
+          <p className="mt-1 text-sm font-semibold">Qty &lt; Min Required</p>
         </Card>
         <Card className={`p-4 ${inventoryStatusStyles.in_stock}`}>
           <p className="text-sm font-semibold">{inventoryStatusLabels.in_stock}</p>

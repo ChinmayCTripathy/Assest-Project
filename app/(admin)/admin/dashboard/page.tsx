@@ -452,6 +452,44 @@ export default function AdminDashboardPage() {
     window.location.href = url;
   };
 
+  const handleInventoryTrendClick = (index: number, label: string, statusKey?: string) => {
+    // Reusing same date logic key
+    const now = new Date();
+    const monthsMap: { [key: string]: number } = {
+      "Jan": 0, "Feb": 1, "Mar": 2, "Apr": 3, "May": 4, "Jun": 5,
+      "Jul": 6, "Aug": 7, "Sep": 8, "Oct": 9, "Nov": 10, "Dec": 11
+    };
+
+    if (!(label in monthsMap)) return;
+
+    const targetMonth = monthsMap[label];
+    let targetYear = now.getFullYear();
+
+    if (targetMonth > now.getMonth()) {
+      targetYear -= 1;
+    }
+
+    const fromDate = new Date(targetYear, targetMonth, 1);
+    const toDate = new Date(targetYear, targetMonth + 1, 0);
+
+    const fmt = (d: Date) => {
+      const year = d.getFullYear();
+      const month = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${year}-${month}-${day}`;
+    };
+
+    // Navigate to Inventory List
+    const url = new URL(window.location.origin + '/admin/inventory/warehouse-inventory');
+    url.searchParams.set('fromDate', fmt(fromDate));
+    url.searchParams.set('toDate', fmt(toDate));
+    if (statusKey) {
+      url.searchParams.set('status', statusKey);
+    }
+
+    window.location.href = url.pathname + url.search;
+  };
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -538,7 +576,7 @@ export default function AdminDashboardPage() {
           <AssetDistributionChart assets={typeCategoryAssets} loading={typeCategoryLoading} error={typeCategoryError} />
         </Card>
       </div>
-      {(role === "admin" || role === "auditor") && <StockDashboardCharts stockStatusTrend={inventoryTrend} inventoryItems={inventoryItems} />}
+      {(role === "admin" || role === "auditor") && <StockDashboardCharts stockStatusTrend={inventoryTrend} inventoryItems={inventoryItems} onTrendClick={handleInventoryTrendClick} />}
       {role === "warehouse" && (
         <div className="grid gap-4 lg:grid-cols-2">
           <Card className="p-4">
