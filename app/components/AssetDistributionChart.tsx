@@ -227,6 +227,20 @@ const AssetDistributionChart = forwardRef<AssetDistributionChartHandle, AssetDis
       }
     };
 
+    // Aggregate by Type -> Categories
+    const typeCategoryList: Record<string, { name: string; qty: number }[]> = {};
+    categoryOrder.forEach(c => {
+      const type = categoryMap[c];
+      const count = categoryCounts[c];
+      if (!typeCategoryList[type]) typeCategoryList[type] = [];
+      typeCategoryList[type].push({ name: categoryNameMap[c], qty: count });
+    });
+    // Sort breakdowns
+    Object.values(typeCategoryList).forEach(list => list.sort((a, b) => b.qty - a.qty));
+
+    // Sort existing Category->Asset list
+    Object.values(categoryAssetList).forEach(list => list.sort((a, b) => b.qty - a.qty));
+
     const series = [];
 
     // Inner Ring: TYPE
@@ -242,6 +256,7 @@ const AssetDistributionChart = forwardRef<AssetDistributionChartHandle, AssetDis
           return {
             value: typeCounts[t],
             name: t,
+            breakdown: typeCategoryList[t] || [],
             selected: isSelected,
             itemStyle: {
               color: finalColor,
@@ -262,6 +277,7 @@ const AssetDistributionChart = forwardRef<AssetDistributionChartHandle, AssetDis
         value: categoryCounts[c],
         name: categoryNameMap[c],
         compositeKey: c,
+        breakdown: categoryAssetList[c] || [],
         selected: isSelected,
         itemStyle: style
       };
@@ -304,9 +320,10 @@ const AssetDistributionChart = forwardRef<AssetDistributionChartHandle, AssetDis
     return {
       tooltip: {
         trigger: 'item',
-        backgroundColor: "rgba(20,25,35,0.95)",
-        borderColor: "transparent",
-        textStyle: { color: "#fff", fontSize: 13 },
+        backgroundColor: "#fff",
+        borderColor: "#ddd", // Will be overridden by formatter logic if needed, or we rely on default box-shadow
+        extraCssText: 'box-shadow: 0 4px 12px rgba(0,0,0,0.15); border-radius: 8px; border: 1px solid #eee;',
+        textStyle: { color: "#333", fontSize: 13 },
         formatter: (params: any) => {
           if (highlighted) {
             const level = params.seriesName.toLowerCase();
@@ -326,22 +343,33 @@ const AssetDistributionChart = forwardRef<AssetDistributionChartHandle, AssetDis
               if (highlighted.level === 'type') isActive = categoryMap[catKey] === highlighted.key;
               if (highlighted.level === 'category') isActive = catKey === highlighted.key;
             }
-
             if (!isActive) return '';
           }
 
           const data = params.data;
-          // ... (Tooltip formatter same as before, shortened for brevity if possible, keeping key logic)
-          if (params.seriesName === 'Type') {
-            return `${data.name}<br/>Total: ${data.value}`;
+          const color = params.color; // The slice color
+          const borderColorStyle = `border-top: 3px solid ${color};`;
+
+          let html = `<div style="${borderColorStyle} padding-top: 4px;">`;
+          html += `<div style="font-weight:bold; font-size:14px; margin-bottom:4px; color: #1e293b;">${data.name}</div>`;
+          html += `Total: <b>${data.value}</b><br/><br/>`;
+
+          if (data.breakdown && data.breakdown.length > 0) {
+            html += `<div style="font-size:11px; color: #64748b; line-height: 1.4;">`;
+            const top = data.breakdown.slice(0, 6);
+            const remaining = data.breakdown.length - 6;
+
+            top.forEach((item: any) => {
+              html += `<div style="display:flex; justify-content:space-between;"><span>${item.name}</span> <span style="font-weight:600">${item.qty}</span></div>`;
+            });
+
+            if (remaining > 0) {
+              html += `<div style="margin-top:2px; font-style:italic;">...and ${remaining} more</div>`;
+            }
+            html += `</div>`;
           }
-          if (params.seriesName === 'Category') {
-            return `${data.name}<br/>Total: ${data.value}`;
-          }
-          if (params.seriesName === 'Status') {
-            return `${data.name}<br/>Count: ${data.value}`;
-          }
-          return `${data.name}: ${data.value}`;
+          html += `</div>`;
+          return html;
         }
       },
       series
