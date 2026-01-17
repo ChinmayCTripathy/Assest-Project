@@ -2,32 +2,47 @@
 
 import { useEffect, useState, useRef } from "react";
 import { createPortal } from "react-dom";
-import { Bell, Menu, X } from "lucide-react";
+import { Bell, Menu, X, ChevronDown, LogOut, Settings } from "lucide-react";
 import Image from "next/image";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import assetLogo from "./asset_logo.jpeg";
 
-export default function TopbarAdmin({ navOpen, onToggleNav, isMobile = false }: { navOpen: boolean; onToggleNav: () => void; isMobile?: boolean }) {
+export default function TopbarAdmin({
+  navOpen,
+  onToggleNav,
+  isMobile = false,
+  onLogout
+}: {
+  navOpen: boolean;
+  onToggleNav: () => void;
+  isMobile?: boolean;
+  onLogout: () => void;
+}) {
   const pathname = usePathname();
-  const [userLabel, setUserLabel] = useState("Admin User");
+  const [userName, setUserName] = useState("Admin User");
+  const [userRoleLabel, setUserRoleLabel] = useState("Admin");
   const [userEmail, setUserEmail] = useState("user@osmcl.com");
   const [showNotifications, setShowNotifications] = useState(false);
+  const [showUserMenu, setShowUserMenu] = useState(false);
   const [notifications, setNotifications] = useState<{ timestamp: string; action: string; details: string }[]>([]);
   const [selectedNotification, setSelectedNotification] = useState<{ timestamp: string; action: string; details: string } | null>(null);
   const [mounted, setMounted] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const userMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const role = sessionStorage.getItem("userRole") || localStorage.getItem("userRole");
     const email = sessionStorage.getItem("userEmail") || localStorage.getItem("userEmail");
-    if (role === "warehouse") setUserLabel("Warehouse User");
-    else if (role === "auditor") setUserLabel("Auditor User");
-    else setUserLabel("Admin User");
+    const name = sessionStorage.getItem("userName") || localStorage.getItem("userName");
+    const roleLabel = sessionStorage.getItem("userDisplayName") || localStorage.getItem("userDisplayName") || "Admin User";
+
+    if (name) setUserName(name);
+    if (roleLabel) setUserRoleLabel(roleLabel);
     if (email) setUserEmail(email);
   }, []);
 
-  const initials = userLabel
+  const initials = userName
     .split(" ")
     .map((p) => p[0])
     .join("")
@@ -55,23 +70,22 @@ export default function TopbarAdmin({ navOpen, onToggleNav, isMobile = false }: 
   }, []);
 
   useEffect(() => {
-    // Only add listener if dropdown is open
-    if (!showNotifications) return;
+    if (!showNotifications && !showUserMenu) return;
 
     const handleClickOutside = (event: MouseEvent) => {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
         setShowNotifications(false);
       }
+      if (userMenuRef.current && !userMenuRef.current.contains(event.target as Node)) {
+        setShowUserMenu(false);
+      }
     };
 
-    // Add listener
     document.addEventListener('mousedown', handleClickOutside);
-
-    // Cleanup listener on unmount or when dropdown closes
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
     };
-  }, [showNotifications]);
+  }, [showNotifications, showUserMenu]);
 
   return (
     <header className="fixed top-0 left-0 right-0 z-40 flex min-h-[72px] flex-col items-start gap-2 border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur md:flex-row md:items-center md:justify-between md:gap-3 md:px-6">
@@ -97,7 +111,7 @@ export default function TopbarAdmin({ navOpen, onToggleNav, isMobile = false }: 
               <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-rose-500"></span>
             </button>
             {showNotifications && (
-              <div className="absolute right-0 mt-2 w-72 rounded-2xl border border-slate-200 bg-white p-3 shadow-xl">
+              <div ref={dropdownRef} className="absolute right-0 mt-2 w-72 rounded-2xl border border-slate-200 bg-white p-3 shadow-xl z-50">
                 <div className="mb-2 flex items-center justify-between">
                   <p className="text-sm font-semibold text-slate-800">Notifications</p>
                   <button onClick={() => setShowNotifications(false)} className="text-xs font-semibold text-slate-500 hover:text-slate-700">
@@ -171,13 +185,45 @@ export default function TopbarAdmin({ navOpen, onToggleNav, isMobile = false }: 
             </div>
           )}
         </div>
-        <div className="flex min-w-0 w-full items-center gap-3 rounded-full border border-slate-200 bg-white px-3 py-2 shadow-sm md:w-auto">
-          <div className="flex h-10 w-10 flex-none items-center justify-center rounded-full bg-slate-900 text-white">{initials}</div>
-          <div className="min-w-0 leading-tight">
-            <p className="truncate text-sm font-semibold text-slate-900">{userLabel}</p>
-            <p className="truncate text-xs text-slate-500">{userEmail}</p>
-            <p className="sr-only">{pathname}</p>
-          </div>
+
+        {/* User Profile Dropdown */}
+        <div className="relative w-full md:w-auto" ref={userMenuRef}>
+          <button
+            onClick={() => setShowUserMenu(!showUserMenu)}
+            className="flex w-full md:w-auto items-center gap-3 rounded-full border border-slate-200 bg-white px-3 py-2 shadow-sm hover:bg-slate-50 transition-colors text-left"
+          >
+            <div className="flex h-10 w-10 flex-none items-center justify-center rounded-full bg-slate-900 text-white font-medium">{initials}</div>
+            <div className="min-w-0 leading-tight flex-1 flex flex-col text-left">
+              <p className="truncate text-sm font-bold text-slate-900">{userName}</p>
+              <p className="truncate text-xs font-semibold text-indigo-600">{userRoleLabel}</p>
+              <p className="truncate text-[10px] text-slate-500">{userEmail}</p>
+            </div>
+            <ChevronDown className={`ml-2 h-4 w-4 text-slate-400 transition-transform ${showUserMenu ? 'rotate-180' : ''}`} />
+          </button>
+
+          {showUserMenu && (
+            <div className="absolute right-0 mt-2 w-56 rounded-xl border border-slate-200 bg-white p-1 text-sm shadow-xl z-50">
+              <Link
+                href="/admin/settings/profile-settings"
+                className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-slate-700 hover:bg-slate-50 transition-colors"
+                onClick={() => setShowUserMenu(false)}
+              >
+                <Settings className="h-4 w-4" />
+                Profile Settings
+              </Link>
+              <div className="my-1 h-px bg-slate-100" />
+              <button
+                onClick={() => {
+                  setShowUserMenu(false);
+                  onLogout();
+                }}
+                className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-rose-600 hover:bg-rose-50 transition-colors"
+              >
+                <LogOut className="h-4 w-4" />
+                Log Out
+              </button>
+            </div>
+          )}
         </div>
       </div>
       {mounted &&

@@ -34,7 +34,13 @@ export default function ProfileSettingsPage() {
   useEffect(() => {
     const load = async () => {
       try {
-        const res = await fetch(`${base}/users/profile`, { headers: { "ngrok-skip-browser-warning": "true" } });
+        const userEmail = sessionStorage.getItem("userEmail") || localStorage.getItem("userEmail");
+        const res = await fetch(`${base}/users/profile`, {
+          headers: {
+            "ngrok-skip-browser-warning": "true",
+            "x-user-email": userEmail || ""
+          }
+        });
         const data = await res.json();
         setProfile(data);
         setForm(data);
@@ -123,8 +129,9 @@ export default function ProfileSettingsPage() {
                 <div key={field.key}>
                   <label className="text-sm font-semibold text-slate-800">{field.label}</label>
                   <input
-                    className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                    className={`mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm ${field.key === "role" || field.key === "employeeId" ? "bg-slate-100 text-slate-500 cursor-not-allowed" : ""}`}
                     value={(form as any)[field.key] || ""}
+                    disabled={field.key === "role" || field.key === "employeeId"}
                     onChange={(e) =>
                       setForm((prev) => {
                         if (!prev) return prev;
@@ -190,29 +197,55 @@ export default function ProfileSettingsPage() {
             </div>
             <button
               onClick={async () => {
+                // Frontend Validation
                 setPwdMessage(null);
                 setPwdError(null);
+
+                // 1. All fields required
                 if (!pwdForm.current || !pwdForm.next || !pwdForm.confirm) {
                   setPwdError("All password fields are required.");
                   return;
                 }
+
+                // 2. New !== Current
+                if (pwdForm.next === pwdForm.current) {
+                  setPwdError("New password must be different from current password.");
+                  return;
+                }
+
+                // 3. Match Confirmation
                 if (pwdForm.next !== pwdForm.confirm) {
                   setPwdError("Passwords do not match.");
                   return;
                 }
+
+                // 4. Complexity Regex
+                // Allows any character as long as it has 1 Upper, 1 Digit, 1 Special/Symbol
+                const passwordRegex = /^(?=.*[A-Z])(?=.*\d)(?=.*[\W_]).{8,}$/;
+                if (!passwordRegex.test(pwdForm.next)) {
+                  setPwdError("Password must differ from old one and meet requirements: 8+ chars, 1 uppercase, 1 number, 1 special char.");
+                  return;
+                }
+
                 try {
+                  const userEmail = sessionStorage.getItem("userEmail") || localStorage.getItem("userEmail");
                   const res = await fetch(`${base}/users/change-password`, {
                     method: "POST",
-                    headers: { "Content-Type": "application/json", "ngrok-skip-browser-warning": "true" },
-                    body: JSON.stringify({ email: profile?.email, oldPassword: pwdForm.current, newPassword: pwdForm.next }),
+                    headers: {
+                      "Content-Type": "application/json",
+                      "ngrok-skip-browser-warning": "true",
+                      "x-user-email": userEmail || ""
+                    },
+                    body: JSON.stringify({ email: userEmail, oldPassword: pwdForm.current, newPassword: pwdForm.next }),
                   });
                   const data = await res.json();
                   if (!res.ok) throw new Error(data.error || "Failed to update password");
-                  setPwdMessage("Password updated successfully.");
+                  setPwdMessage("Password updated successfully. Please use the new password for next login.");
                   setPwdForm({ current: "", next: "", confirm: "" });
                   setProfile((prev) => (prev ? { ...prev, lastPasswordChange: data.lastPasswordChange } : prev));
                 } catch (err: any) {
-                  setPwdMessage(err.message || "Failed to update password.");
+                  setPwdMessage(null); // Clear success message if any
+                  setPwdError(err.message || "Failed to update password.");
                 }
               }}
               className="mt-4 rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white"
@@ -239,7 +272,8 @@ export default function ProfileSettingsPage() {
             </p>
           </Card>
         </div>
-      )}
-    </div>
+      )
+      }
+    </div >
   );
 }

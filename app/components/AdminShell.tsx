@@ -73,11 +73,15 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
     <div className="relative min-h-screen bg-slate-50 text-slate-900 px-3 md:px-6">
       <SidebarAdmin open={navOpen || !isMobile} onLogout={() => setShowLogout(true)} role={role} />
       <div className="flex min-h-screen flex-col">
-        <TopbarAdmin navOpen={navOpen} onToggleNav={() => isMobile && setNavOpen((v) => !v)} isMobile={isMobile} />
+        <TopbarAdmin
+          navOpen={navOpen}
+          onToggleNav={() => isMobile && setNavOpen((v) => !v)}
+          isMobile={isMobile}
+          onLogout={() => setShowLogout(true)}
+        />
         <main
-          className={`flex-1 overflow-y-auto px-4 pb-10 pt-40 transition-all duration-200 sm:px-6 md:px-10 md:pt-24 ${
-            !isMobile ? "md:pl-[18.5rem]" : navOpen ? "pl-0" : ""
-          }`}
+          className={`flex-1 overflow-y-auto px-4 pb-10 pt-40 transition-all duration-200 sm:px-6 md:px-10 md:pt-24 ${!isMobile ? "md:pl-[18.5rem]" : navOpen ? "pl-0" : ""
+            }`}
         >
           {children}
         </main>

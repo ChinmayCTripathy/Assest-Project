@@ -12,12 +12,11 @@ import PravatiImg from "./Smt_Pravati_Parida.png";
 import CabinetImg from "./Cabinet_Minister.png";
 //import DirectorImg from "./Director_of_public_health_Dr_Nilakantha_Mishra.png";
 
-const REQUIRED_PASSWORD = "Test@123";
-const PASSWORD_RULE = /^(?=.*[a-z])(?=.*[A-Z])(?=.*[\d\W]).+$/;
+
 
 export default function LoginPage() {
   const router = useRouter();
-  const [email, setEmail] = useState("user@gmail.com");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [showPwd, setShowPwd] = useState(false);
@@ -31,57 +30,47 @@ export default function LoginPage() {
   ];
   const visibleLeaders = leaders.filter(Boolean);
 
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const lower = email.toLowerCase();
-
-    if (!PASSWORD_RULE.test(password)) {
-      setError("Password must include uppercase, lowercase, and a number/symbol.");
-      return;
-    }
-    if (password !== REQUIRED_PASSWORD) {
-      setError("Invalid password.");
-      return;
-    }
-
-    const variants = [
-      { suffix: ".admin.state@gmail.com", role: "admin", level: "state" },
-      { suffix: ".warehouse.state@gmail.com", role: "warehouse", level: "state" },
-      { suffix: ".auditor.state@gmail.com", role: "auditor", level: "state" },
-      { suffix: ".admin.district@gmail.com", role: "admin", level: "district" },
-      { suffix: ".warehouse.district@gmail.com", role: "warehouse", level: "district" },
-      { suffix: ".auditor.district@gmail.com", role: "auditor", level: "district" },
-      { suffix: ".admin.block@gmail.com", role: "admin", level: "block" },
-      { suffix: ".warehouse.block@gmail.com", role: "warehouse", level: "block" },
-      { suffix: ".auditor.block@gmail.com", role: "auditor", level: "block" },
-    ] as const;
-
-    const match = variants.find((v) => lower.endsWith(v.suffix));
-    if (!match) {
-      setError("Use an email ending with .admin/.warehouse/.auditor.(state|district|block)@gmail.com");
-      return;
-    }
-
-    const defaults = {
-      district: match.level === "state" ? "" : "Khordha",
-      block: match.level === "block" ? "Block A" : "",
-    };
-
     setError("");
-    if (typeof window !== "undefined") {
-      sessionStorage.setItem("userRole", match.role);
-      sessionStorage.setItem("userLevel", match.level);
-      sessionStorage.setItem("userEmail", email);
-      sessionStorage.setItem("userDistrict", defaults.district);
-      sessionStorage.setItem("userBlock", defaults.block);
-      localStorage.setItem("userRole", match.role);
-      localStorage.setItem("userLevel", match.level);
-      localStorage.setItem("userEmail", email);
-      localStorage.setItem("userDistrict", defaults.district);
-      localStorage.setItem("userBlock", defaults.block);
-      localStorage.setItem("authUpdatedAt", String(Date.now()));
+
+    try {
+      const BASE_URL = process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:8000";
+      const res = await fetch(`${BASE_URL}/auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "ngrok-skip-browser-warning": "true" },
+        body: JSON.stringify({ email: email.toLowerCase(), password }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        setError(data.error || "Login failed");
+        return;
+      }
+
+      if (typeof window !== "undefined") {
+        sessionStorage.setItem("userRole", data.role);
+        sessionStorage.setItem("userLevel", data.level);
+        sessionStorage.setItem("userEmail", data.email);
+        sessionStorage.setItem("userName", data.userName);
+        sessionStorage.setItem("userDisplayName", data.displayName);
+        sessionStorage.setItem("userDistrict", data.district || "");
+        sessionStorage.setItem("userBlock", data.block || "");
+
+        localStorage.setItem("userRole", data.role);
+        localStorage.setItem("userLevel", data.level);
+        localStorage.setItem("userEmail", data.email);
+        localStorage.setItem("userName", data.userName);
+        localStorage.setItem("userDisplayName", data.displayName);
+        localStorage.setItem("userDistrict", data.district || "");
+        localStorage.setItem("userBlock", data.block || "");
+        localStorage.setItem("authUpdatedAt", String(Date.now()));
+      }
+      router.push(data.defaultPath || "/admin/dashboard");
+    } catch (err: any) {
+      setError("Failed to connect to server");
     }
-    router.push("/admin/dashboard");
   };
 
   return (
@@ -120,15 +109,15 @@ export default function LoginPage() {
             </div>
             <form onSubmit={submit} className="mt-6 space-y-5">
               <div>
-                <label className="text-m font-semibold text-slate-100">Email Address</label>
+                <label className="text-m font-semibold text-slate-100">Email, Name or Employee ID</label>
                 <div className="mt-1 flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-3 shadow-sm">
                   <Mail className="h-5 w-5 text-slate-500 opacity-70" />
                   <input
-                    type="email"
+                    type="text"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     className="w-full bg-transparent text-sm text-slate-900 placeholder:text-slate-400 outline-none"
-                    placeholder="user@gmail.com"
+                    placeholder="Enter Email, Name or ID"
                     suppressHydrationWarning
                   />
                 </div>
