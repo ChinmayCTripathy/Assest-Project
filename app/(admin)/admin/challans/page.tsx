@@ -5,6 +5,7 @@ import PageHeader from "@/app/components/PageHeader";
 import { Card } from "@/app/components/Card";
 import { DateInput } from "@/app/components/DateInput";
 import { useSearchParams } from "next/navigation";
+import { Search } from "lucide-react";
 
 type Challan = {
   id: string;
@@ -51,6 +52,65 @@ export default function ChallanHistoryPage() {
     };
     if (base) load();
   }, [base]);
+
+  const exportCsv = () => {
+  if (!filtered.length) return;
+
+  const headers = [
+    "Challan ID",
+    "From",
+    "To",
+    "Initiated By",
+    "Created At",
+    "Asset",
+    "Quantity",
+    "Unit",
+    "Remark",
+  ];
+
+  const rows: string[][] = [];
+
+  filtered.forEach((c) => {
+    c.lines.forEach((line) => {
+      rows.push([
+        c.id,
+        `${c.from.level} ${c.from.district || ""} ${c.from.block || ""}`.trim(),
+        `${c.to.level} ${c.to.district || ""} ${c.to.block || ""}`.trim(),
+        c.initiatedBy,
+        new Date(c.createdAt).toLocaleString("en-IN"),
+        line.assetName || line.assetId,
+        String(line.quantity),
+        line.unit || "units",
+        line.remark || c.remark || "",
+      ]);
+    });
+  });
+
+  let csvContent = headers.join(",") + "\n";
+
+  rows.forEach((row) => {
+    csvContent +=
+      row.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",") + "\n";
+  });
+
+  const blob = new Blob(["\uFEFF" + csvContent], {
+    type: "text/csv;charset=utf-8;",
+  });
+
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+
+  link.href = url;
+  link.download = `challan-history-${new Date()
+    .toISOString()
+    .split("T")[0]}.csv`;
+
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+};
+
 
   // Combined filtering: date + search
   useEffect(() => {
@@ -106,19 +166,32 @@ export default function ChallanHistoryPage() {
         <div className="flex flex-col gap-6">
           {/* Header: Count + Filters Button */}
           <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-            <div>
-              <p className="text-lg font-semibold text-slate-900">
-                {loading ? "Loading challans..." : `${filtered.length} challan${filtered.length !== 1 ? "s" : ""}`}
-              </p>
-            </div>
+  <div>
+    <p className="text-lg font-semibold text-slate-900">
+      {loading
+        ? "Loading challans..."
+        : `${filtered.length} challan${filtered.length !== 1 ? "s" : ""}`}
+    </p>
+  </div>
 
-            <button
-              onClick={() => setShowFilters(!showFilters)}
-              className="self-start rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 transition"
-            >
-              {showFilters ? "Hide" : "Show"} Filters
-            </button>
-          </div>
+  <div className="flex gap-2">
+    <button
+      onClick={() => setShowFilters(!showFilters)}
+      className="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 transition"
+    >
+      {showFilters ? "Hide" : "Show"} Filters
+    </button>
+
+    {/* ✅ EXPORT BUTTON — ADD HERE */}
+    <button
+      onClick={exportCsv}
+      className="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 transition"
+    >
+      Export CSV
+    </button>
+  </div>
+</div>
+
 
           {/* Filters Row */}
           {showFilters && (
@@ -135,31 +208,26 @@ export default function ChallanHistoryPage() {
     />
 
     <div className="flex flex-col gap-1">
-      <label className="text-sm font-medium text-slate-700">Search</label>
 
-      <div className="relative">
-        <input
-          type="text"
-          placeholder="Search by ID, From, To, or User..."
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          className="w-full px-3 py-2 pl-9 rounded-lg border border-slate-300 focus:outline-none focus:ring-0 focus:border-black text-sm leading-none"
-        />
+<div className="flex flex-col gap-1">
+  <label className="text-sm font-medium text-slate-700">Search</label>
 
-        <svg
-          className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none"
-          fill="none"
-          stroke="currentColor"
-          viewBox="0 0 24 24"
-        >
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth={2}
-            d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 0 0114 0z"
-          />
-        </svg>
-      </div>
+  <div className="relative">
+    <input
+      type="text"
+      placeholder="Search by ID, From, To, or User..."
+      value={searchQuery}
+      onChange={(e) => setSearchQuery(e.target.value)}
+      className="w-full pl-8 pr-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-0 focus:border-black"
+    />
+
+    {/* Lucide Search Icon */}
+    <Search
+      size={16}
+      className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none"
+    />
+  </div>
+</div>
     </div>
   </div>
 )}
