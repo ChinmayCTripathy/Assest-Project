@@ -513,7 +513,7 @@ export default function StockDashboardCharts({ stockStatusTrend, inventoryItems,
   return (
     <>
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card className="p-4">
+        <Card className="p-4 border !border-orange-300 shadow-2xl shadow-orange-500/30">
           <EnlargeableLineChart
             data={lineData}
             title="Inventory Status Trend"
@@ -522,7 +522,7 @@ export default function StockDashboardCharts({ stockStatusTrend, inventoryItems,
           />
         </Card>
 
-        <Card className="p-4 relative">
+        <Card className="p-4 relative border !border-orange-300 shadow-2xl shadow-orange-500/30">
           <h3 className="text-sm font-semibold text-slate-700 mb-4 text-center">Inventory Distribution by Category</h3>
 
           <div className="flex items-center justify-between mb-2 px-1">

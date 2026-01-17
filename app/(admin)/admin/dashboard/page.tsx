@@ -542,12 +542,14 @@ export default function AdminDashboardPage() {
         </div>
       )}
 
-      {role === "admin" || role === "auditor" ? (
+      {role === "admin" || role === "auditor" || role === "warehouse" ? (
         <div className="space-y-4">
           <div className="grid gap-4 md:grid-cols-3">
-            {adminRowOne.map((kpi) => (
-              <KpiStat key={kpi.label} label={kpi.label} value={kpi.value} href={kpi.href} variant="dark" />
-            ))}
+            {adminRowOne
+              .filter(kpi => role !== "warehouse" || kpi.label !== "Active AMCs")
+              .map((kpi) => (
+                <KpiStat key={kpi.label} label={kpi.label} value={kpi.value} href={kpi.href} variant="dark" />
+              ))}
           </div>
           <div className="grid gap-4 md:grid-cols-5">
             {adminRowTwo.map((kpi) => (
@@ -556,49 +558,31 @@ export default function AdminDashboardPage() {
           </div>
         </div>
       ) : (
-        <div className={`grid gap-4 ${role === "warehouse" ? "md:grid-cols-2 lg:grid-cols-4" : "md:grid-cols-2 lg:grid-cols-5"}`}>
+        <div className={`grid gap-4 md:grid-cols-2 lg:grid-cols-5`}>
           {kpiCards.map((kpi) => (
             <KpiStat key={kpi.label} label={kpi.label} value={kpi.value} href={kpi.href} />
           ))}
         </div>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Card className="p-5">
-          <EnlargeableLineChart
-            data={lineData}
-            title="Asset Trend"
-            extraTooltipData={assetNamesPerMonth}
-            onPointClick={handleTrendClick}
-          />
-        </Card>
-        <Card className="p-5">
-          <AssetDistributionChart assets={typeCategoryAssets} loading={typeCategoryLoading} error={typeCategoryError} />
-        </Card>
-      </div>
-      {(role === "admin" || role === "auditor") && <StockDashboardCharts stockStatusTrend={inventoryTrend} inventoryItems={inventoryItems} onTrendClick={handleInventoryTrendClick} />}
-      {role === "warehouse" && (
+      {(role === "admin" || role === "auditor" || role === "warehouse") && (
         <div className="grid gap-4 lg:grid-cols-2">
-          <Card className="p-4">
-            <EnlargeableLineChart data={inventoryLineData} title="Weekly Stock Activity" />
+          <Card className="p-5 border !border-blue-600 shadow-2xl shadow-blue-600/100">
+            <EnlargeableLineChart
+              data={lineData}
+              title="Asset Trend"
+              extraTooltipData={assetNamesPerMonth}
+              onPointClick={handleTrendClick}
+            />
           </Card>
-          <Card className="p-4">
-            <h3 className="text-lg font-semibold text-slate-900">Inventory Status by Category</h3>
-            <div className="h-80">
-              <Bar
-                data={inventoryBarData}
-                options={{
-                  responsive: true,
-                  maintainAspectRatio: false,
-                  plugins: { legend: { position: "bottom" } },
-                  scales: { y: { beginAtZero: true } },
-                }}
-              />
-            </div>
+          <Card className="p-5 border !border-blue-600 shadow-2xl shadow-blue-600/100">
+            <AssetDistributionChart assets={typeCategoryAssets} loading={typeCategoryLoading} error={typeCategoryError} />
           </Card>
         </div>
       )}
-      {role === "warehouse" && <div />}
+
+      {(role === "admin" || role === "auditor" || role === "warehouse") && <StockDashboardCharts stockStatusTrend={inventoryTrend} inventoryItems={inventoryItems} onTrendClick={handleInventoryTrendClick} />}
+
       {role === "auditor" && (
         <div className="grid gap-4 lg:grid-cols-2">
           {/* Recent Incidents Widget */}

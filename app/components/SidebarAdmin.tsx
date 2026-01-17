@@ -37,7 +37,7 @@ export default function SidebarAdmin({ open = true, onLogout, role = "admin" }: 
           }
           return g;
         })
-        .filter((g) => g.items.length > 0 || g.href);
+        .filter((g) => (g.items.length > 0 || g.href) && g.label !== "Profile Settings");
     }
 
     if (role === "auditor") {
@@ -90,20 +90,7 @@ export default function SidebarAdmin({ open = true, onLogout, role = "admin" }: 
         auditorGroups.push(auditGroup);
       }
 
-      // 6. Profile
-      const settingsGroup = groups.find((g) => g.label === "Settings"); // Assuming Profile is under Settings in navConfig
-      const profileItem = settingsGroup?.items.find((i) => i.href === "/admin/settings/profile-settings");
-      if (settingsGroup && profileItem) {
-        auditorGroups.push({
-          label: "Profile Settings",
-          icon: settingsGroup.icon,
-          items: [profileItem],
-        });
-      } else {
-        // Fallback if "Profile Settings" group exists directly
-        const profGroup = groups.find((g) => g.label === "Profile Settings");
-        if (profGroup) auditorGroups.push(profGroup);
-      }
+      // 6. Profile - REMOVED
 
       return auditorGroups;
     }
@@ -118,7 +105,7 @@ export default function SidebarAdmin({ open = true, onLogout, role = "admin" }: 
         };
       }
       return g;
-    });
+    }).filter(g => g.label !== "Profile Settings");
   }, [role]);
 
   useEffect(() => {
@@ -148,11 +135,13 @@ export default function SidebarAdmin({ open = true, onLogout, role = "admin" }: 
                   if (["/admin/movement-history"].includes(item.href)) return false;
                   if (["/admin/purchase-orders"].includes(item.href)) return false;
                   if (["/admin/settings/user-management"].includes(item.href)) return false;
+                  if (["/admin/settings/profile-settings"].includes(item.href)) return false; // Filter Profile Settings
                   return true;
                 })
-                : group.items;
-            const label = role === "warehouse" && group.label === "Settings" ? "Profile" : group.label;
-            const displayItems = role === "warehouse" && group.label === "Settings" ? items.filter((i) => i.href === "/admin/settings/profile-settings") : items;
+                : group.items.filter(item => item.href !== "/admin/settings/profile-settings"); // Filter Profile Settings for others
+
+            const label = group.label;
+            const displayItems = items;
 
             return (
               <div key={group.label} className="rounded-xl">
@@ -205,14 +194,7 @@ export default function SidebarAdmin({ open = true, onLogout, role = "admin" }: 
             );
           })}
       </nav>
-      <div className="mt-4 space-y-2 border-t border-white/10 pt-3 text-sm">
-        <button
-          onClick={onLogout}
-          className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-slate-100 hover:bg-white/10"
-        >
-          <LogOut className="h-4 w-4" /> Logout
-        </button>
-      </div>
+      {/* Logout removed */}
     </aside>
   );
 }

@@ -24,7 +24,7 @@ export default function KpiStat({ label, value, helper, icon, href, onClick, var
     valueColor = "text-blue-900";
   } else if (variant === "orange") {
     // "Orange" Variant - Outline Style
-    colorClasses = "bg-white border-2 border-orange-500 text-orange-900 shadow-sm hover:bg-orange-50 transition-colors";
+    colorClasses = "bg-white border-2 border-orange-300 text-orange-900 shadow-sm hover:bg-orange-50 transition-colors";
     labelColor = "text-orange-700 font-semibold";
     valueColor = "text-orange-900";
   }
