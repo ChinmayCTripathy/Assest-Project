@@ -20,7 +20,17 @@ type SimpleAsset = {
   level?: "state" | "district" | "block";
   district?: string;
   block?: string;
+    forwardedLocations?: ForwardLocation[];
+
 };
+
+type ForwardLocation = {
+  district: string;
+  block: string;
+  location: string;
+  quantity: number;
+};
+
 
 type ForwardItem = {
   district: string;
@@ -45,6 +55,7 @@ export default function AssetListPage() {
   const [showFilters, setShowFilters] = useState(false);
   const [role, setRole] = useState("admin");
   const modalRef = useRef<HTMLDivElement>(null);
+  
 
   // Filters
   const [levelFilter, setLevelFilter] = useState("");
@@ -65,6 +76,8 @@ export default function AssetListPage() {
   
   const [totalQty, setTotalQty] = useState<number>(0);
 const [forwardItems, setForwardItems] = useState<ForwardItem[]>([]);
+const [locationPopup, setLocationPopup] = useState<ForwardLocation[] | null>(null);
+
  
 const usedQty = forwardItems.reduce((s, i) => s + (i.quantity ?? 0), 0);
 const remainingQty = totalQty - usedQty;
@@ -191,6 +204,7 @@ const startForward = (asset: SimpleAsset) => {
 
 
 };
+
 
 
 const confirmForward = async () => {
@@ -498,6 +512,41 @@ const confirmForward = async () => {
                   Clear All
                 </button>
               </div>
+
+                    {/* Location Popup Modal */}
+      {locationPopup && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
+          <div className="w-full max-w-md rounded-2xl bg-white p-4 shadow-xl">
+            <div className="flex justify-between items-center mb-3">
+              <h3 className="text-lg font-semibold text-slate-900">
+                Forwarded Locations
+              </h3>
+              <button
+                onClick={() => setLocationPopup(null)}
+                className="text-sm text-slate-600"
+              >
+                Close
+              </button>
+            </div>
+
+            <div className="space-y-2 text-sm text-slate-700">
+              {locationPopup.map((loc, i) => (
+                <div
+                  key={i}
+                  className="rounded-lg border border-slate-200 p-2"
+                >
+                  <p>
+                    <b>{i + 1}.</b> {loc.district} – {loc.block}
+                  </p>
+                  <p>Location: {loc.location}</p>
+                  <p>Quantity: {loc.quantity}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
             </div>
           )}
 
@@ -554,7 +603,24 @@ const confirmForward = async () => {
                     <td className="px-2 py-3 font-semibold">{asset.name}</td>
                     <td className="px-2 py-2 text-slate-600">{asset.type}</td>
                     <td className="px-2 py-2 text-slate-600">{asset.category}</td>
-                    <td className="px-2 py-2 text-slate-600">{asset.location}</td>
+                    <td className="px-2 py-2 text-slate-600">
+  {asset.forwardedLocations && asset.forwardedLocations.length > 1 ? (
+    <button
+      onClick={() => setLocationPopup(asset.forwardedLocations!)}
+      className="text-[#00133c] font-semibold underline"
+    >
+      Multiple Locations
+    </button>
+  ) : asset.forwardedLocations && asset.forwardedLocations.length === 1 ? (
+    <span>
+      {asset.forwardedLocations[0].district}–{asset.forwardedLocations[0].block},{" "}
+      {asset.forwardedLocations[0].location}
+    </span>
+  ) : (
+    <span>{asset.location}</span>
+  )}
+</td>
+
                     <td className="px-2 py-2 text-slate-600">
                       <div className="flex flex-col text-xs">
                         <span className="font-semibold capitalize">{asset.level || "state"}</span>
