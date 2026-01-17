@@ -20,8 +20,8 @@ type SimpleAsset = {
   level?: "state" | "district" | "block";
   district?: string;
   block?: string;
-    forwardedLocations?: ForwardLocation[];
-
+  forwardedLocations?: ForwardLocation[];
+  parentId?: string;
 };
 
 type ForwardLocation = {
@@ -36,7 +36,8 @@ type ForwardItem = {
   district: string;
   block: string;
   quantity?: number;
-  location?: string; // ✅ undefined allowed
+  location?: string;
+  source?: string; // "main" or index
 };
 
 
@@ -55,7 +56,7 @@ export default function AssetListPage() {
   const [showFilters, setShowFilters] = useState(false);
   const [role, setRole] = useState("admin");
   const modalRef = useRef<HTMLDivElement>(null);
-  
+
 
   // Filters
   const [levelFilter, setLevelFilter] = useState("");
@@ -73,41 +74,42 @@ export default function AssetListPage() {
   const [viewAsset, setViewAsset] = useState<SimpleAsset | null>(null);
   const [editAsset, setEditAsset] = useState<SimpleAsset | null>(null);
   const [metadata, setMetadata] = useState<{ districts: Record<string, string[]> } | null>(null);
-  
-  const [totalQty, setTotalQty] = useState<number>(0);
-const [forwardItems, setForwardItems] = useState<ForwardItem[]>([]);
-const [locationPopup, setLocationPopup] = useState<ForwardLocation[] | null>(null);
 
- 
-const usedQty = forwardItems.reduce((s, i) => s + (i.quantity ?? 0), 0);
-const remainingQty = totalQty - usedQty;
-
-const updateItem = (index: number, data: Partial<ForwardItem>) => {
-  setForwardItems(items =>
-    items.map((it, i) => (i === index ? { ...it, ...data } : it))
-  );
-};
-
-const addMore = () => {
-  if (remainingQty <= 0) return;
-
-  setForwardItems(prev => [
-    ...prev, // keep existing rows
-    { district: "", block: "", quantity: undefined }, // add new empty row
-  ]);
-};
+  const [forwardingAsset, setForwardingAsset] = useState<SimpleAsset | null>(null);
+  const [forwardItems, setForwardItems] = useState<ForwardItem[]>([]);
+  const [totalQty, setTotalQty] = useState(0);
+  const [locationPopup, setLocationPopup] = useState<ForwardLocation[] | null>(null);
 
 
-const removeItem = (index: number) => {
-  setForwardItems(items => items.filter((_, i) => i !== index));
-};
+  const usedQty = forwardItems.reduce((s, i) => s + (i.quantity ?? 0), 0);
+  const remainingQty = totalQty - usedQty;
+
+  const updateItem = (index: number, data: Partial<ForwardItem>) => {
+    setForwardItems(items =>
+      items.map((it, i) => (i === index ? { ...it, ...data } : it))
+    );
+  };
+
+  const addMore = () => {
+    if (remainingQty <= 0) return;
+
+    setForwardItems(prev => [
+      ...prev, // keep existing rows
+      { district: "", block: "", quantity: undefined }, // add new empty row
+    ]);
+  };
 
 
- const normalizeBase = (): string => {
-  const raw =
-    process.env.NEXT_PUBLIC_BACKEND_URL ?? "http://localhost:4000/api";
-  return raw.replace(/\/+$/g, "");
-};
+  const removeItem = (index: number) => {
+    setForwardItems(items => items.filter((_, i) => i !== index));
+  };
+
+
+  const normalizeBase = (): string => {
+    const raw =
+      process.env.NEXT_PUBLIC_BACKEND_URL ?? "http://localhost:4000/api";
+    return raw.replace(/\/+$/g, "");
+  };
 
   const backendBase = normalizeBase();
 
@@ -181,6 +183,20 @@ const removeItem = (index: number) => {
   }, [backendBase, search, levelFilter, statusFilter, typeFilter, categoryFilter, refreshKey, userEmail, userLevel, userDistrict, userBlock, fromDate, toDate]);
 
   const filteredAssets = assets.filter((asset) => {
+    // 1. Check if filters are active
+    const hasSearch = search.trim() !== "";
+    const hasLocation = levelFilter !== "";
+    const hasStatus = statusFilter !== "";
+    const hasType = typeFilter !== "";
+    const hasCategory = categoryFilter !== "";
+
+    const filtersActive = hasSearch || hasLocation || hasStatus || hasType || hasCategory;
+
+    // 2. Hide "Child" assets (forwarded copies) by default, unless searching/filtering
+    if (asset.parentId && !filtersActive) {
+      return false;
+    }
+
     const matchesCategory = categoryFilter ? asset.category === categoryFilter : true;
     const matchesType = typeFilter ? asset.type === typeFilter : true;
     const matchesStatus = statusFilter ? asset.status === statusFilter : true;
@@ -188,79 +204,69 @@ const removeItem = (index: number) => {
     return matchesCategory && matchesType && matchesStatus;
   });
 
-const startForward = (asset: SimpleAsset) => {
-  if (userLevel === "block") return;
+  const startForward = (asset: SimpleAsset) => {
+    if (userLevel === "block") return;
 
-  const qty = asset.quantity ?? 1;
-  const d = asset.district || userDistrict || districts[0];
-  const b = blocksByDistrict[d]?.[0] || "";
+    const qty = asset.quantity ?? 1;
+    // const d = asset.district || userDistrict || districts[0];
+    // const b = blocksByDistrict[d]?.[0] || "";
 
-  setTotalQty(qty);
-  setForwardingId(asset.id);
+    setTotalQty(qty);
+    setForwardingAsset(asset);
 
-  setForwardItems([
-    { district: "", block: "", quantity: undefined },
-  ]);
+    setForwardItems([
+      { district: "", block: "", quantity: undefined, source: "main" },
+    ]);
+  };
 
+  const confirmForward = async () => {
+    if (!backendBase || !forwardingAsset) return;
 
-};
+    try {
+      const payload = {
+        forwards: forwardItems.map((f) => ({
+          district: f.district,
+          block: f.block,
+          quantity: f.quantity,
+          source: f.source || "main",
+          location: f.location
+        })),
+        // toDistrict/toBlock are redundant if forwards array is used, 
+        // but backend logic handles it.
+      };
 
-
-
-const confirmForward = async () => {
-  if (!backendBase || !forwardingId) return;
-
-  // if (remainingQty !== 0) {
-  //   setError("Please distribute the full quantity before forwarding");
-  //   return;
-  // }
-
-  try {
-    const payload = {
-      forwards: forwardItems.map((f) => ({
-        district: f.district,
-        block: f.block,
-        quantity: f.quantity,
-      })),
-    };
-
-    const res = await fetch(
-      `${backendBase}/assets/${encodeURIComponent(forwardingId)}/forward`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(userEmail ? { "x-user-email": userEmail } : {}),
-          ...(userLevel ? { "x-user-level": userLevel } : {}),
-          ...(userDistrict ? { "x-user-district": userDistrict } : {}),
-          ...(userBlock ? { "x-user-block": userBlock } : {}),
-        },
-        body: JSON.stringify(payload),
-      }
-    );
-
-    if (!res.ok) {
-      const data = await res.json().catch(() => ({}));
-      throw new Error(data.error || "Forwarding failed");
-    }
-
-    const data = await res.json();
-
-    setActionMessage("Asset forwarded and history updated");
-    setForwardingId(null);
-    setRefreshKey((k) => k + 1);
-
-    if (data?.challan?.id) {
-      router.push(
-        `/admin/challans?highlight=${encodeURIComponent(data.challan.id)}`
+      const res = await fetch(
+        `${backendBase}/assets/${encodeURIComponent(forwardingAsset.id)}/forward`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(userEmail ? { "x-user-email": userEmail } : {}),
+            ...(userLevel ? { "x-user-level": userLevel } : {}),
+            ...(userDistrict ? { "x-user-district": userDistrict } : {}),
+            ...(userBlock ? { "x-user-block": userBlock } : {}),
+          },
+          body: JSON.stringify(payload),
+        }
       );
-    } else {
-      router.push("/admin/challans");
+
+      if (!res.ok) {
+        const err = await res.json();
+        alert(err.message || "Failed to forward asset");
+        return;
+      }
+
+      await res.json();
+      setActionMessage("Asset forwarded successfully");
+      setTimeout(() => setActionMessage(null), 3000);
+      setForwardingAsset(null);
+      setRefreshKey((k) => k + 1); // Reload list
+    } catch (err) {
+      console.error(err);
+      alert("An error occurred while forwarding");
     }
-  } catch (err: any) {
-    setError(err.message || "Forwarding failed");
-  }
-};
+  };
+
 
 
   const saveAsset = async (asset: SimpleAsset) => {
@@ -380,17 +386,17 @@ const confirmForward = async () => {
   };
 
   useEffect(() => {
-    if (!forwardingId) return;
+    if (!forwardingAsset) return;
 
     const handleClickOutside = (event: MouseEvent) => {
       if (modalRef.current && !modalRef.current.contains(event.target as Node)) {
-        setForwardingId(null);
+        setForwardingAsset(null);
       }
     };
 
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, [forwardingId]);
+  }, [forwardingAsset]);
 
   return (
     <div className="space-y-4">
@@ -513,42 +519,9 @@ const confirmForward = async () => {
                 </button>
               </div>
 
-                    {/* Location Popup Modal */}
-      {locationPopup && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
-          <div className="w-full max-w-md rounded-2xl bg-white p-4 shadow-xl">
-            <div className="flex justify-between items-center mb-3">
-              <h3 className="text-lg font-semibold text-slate-900">
-                Forwarded Locations
-              </h3>
-              <button
-                onClick={() => setLocationPopup(null)}
-                className="text-sm text-slate-600"
-              >
-                Close
-              </button>
-            </div>
-
-            <div className="space-y-2 text-sm text-slate-700">
-              {locationPopup.map((loc, i) => (
-                <div
-                  key={i}
-                  className="rounded-lg border border-slate-200 p-2"
-                >
-                  <p>
-                    <b>{i + 1}.</b> {loc.district} – {loc.block}
-                  </p>
-                  <p>Location: {loc.location}</p>
-                  <p>Quantity: {loc.quantity}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
-
             </div>
           )}
+
 
           <div className="flex items-center justify-between">
             <p className="text-sm font-semibold text-slate-700">
@@ -604,29 +577,81 @@ const confirmForward = async () => {
                     <td className="px-2 py-2 text-slate-600">{asset.type}</td>
                     <td className="px-2 py-2 text-slate-600">{asset.category}</td>
                     <td className="px-2 py-2 text-slate-600">
-  {asset.forwardedLocations && asset.forwardedLocations.length > 1 ? (
-    <button
-      onClick={() => setLocationPopup(asset.forwardedLocations!)}
-      className="text-[#00133c] font-semibold underline"
-    >
-      Multiple Locations
-    </button>
-  ) : asset.forwardedLocations && asset.forwardedLocations.length === 1 ? (
-    <span>
-      {asset.forwardedLocations[0].district}–{asset.forwardedLocations[0].block},{" "}
-      {asset.forwardedLocations[0].location}
-    </span>
-  ) : (
-    <span>{asset.location}</span>
-  )}
-</td>
+                      {asset.forwardedLocations && asset.forwardedLocations.length > 0 ? (
+                        asset.quantity === 0 ? (
+                          // Fully forwarded
+                          asset.forwardedLocations.length === 1 ? (
+                            <span>
+                              {asset.forwardedLocations[0].district}–{asset.forwardedLocations[0].block}
+                              {asset.forwardedLocations[0].location && `, ${asset.forwardedLocations[0].location}`}
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setLocationPopup(asset.forwardedLocations!)}
+                              className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-600 hover:bg-blue-100 border border-blue-200"
+                            >
+                              Multiple Locations ({asset.forwardedLocations.length})
+                            </button>
+                          )
+                        ) : (
+                          // Partially forwarded (Split) -> Current + Forwarded
+                          <button
+                            type="button"
+                            onClick={() => {
+                              // Construct combined list: Current + Forwarded
+                              const currentLoc: ForwardLocation = {
+                                district: asset.district || "",
+                                block: asset.block || "",
+                                location: asset.location || "",
+                                quantity: asset.quantity || 0
+                              };
+                              setLocationPopup([currentLoc, ...asset.forwardedLocations!]);
+                            }}
+                            className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-600 hover:bg-blue-100 border border-blue-200"
+                          >
+                            Multiple Locations ({(asset.forwardedLocations.length + 1)})
+                          </button>
+                        )
+                      ) : (
+                        <span>{asset.location}</span>
+                      )}
+                    </td>
 
                     <td className="px-2 py-2 text-slate-600">
-                      <div className="flex flex-col text-xs">
-                        <span className="font-semibold capitalize">{asset.level || "state"}</span>
-                        {asset.district && <span>District: {asset.district}</span>}
-                        {asset.block && <span>Block: {asset.block}</span>}
-                      </div>
+                      {(() => {
+                        const hasForwards = (asset.forwardedLocations?.length || 0) > 0;
+                        if (!hasForwards) {
+                          return (
+                            <div className="flex flex-col text-xs">
+                              <span className="font-semibold capitalize">{asset.level || "state"}</span>
+                              {asset.district && <span>District: {asset.district}</span>}
+                              {asset.block && <span>Block: {asset.block}</span>}
+                            </div>
+                          );
+                        }
+
+                        // Collect all locations
+                        const locs = [
+                          { l: asset.level || "state", d: asset.district, b: asset.block },
+                          ...(asset.forwardedLocations?.map(f => ({
+                            l: f.block ? "block" : f.district ? "district" : "state", // Infer level
+                            d: f.district,
+                            b: f.block
+                          })) || [])
+                        ];
+
+                        const tooltip = locs.map(x =>
+                          `${x.l.toUpperCase()}: ${x.d || "State"}${x.b ? ` - ${x.b}` : ""}`
+                        ).join("\n");
+
+                        return (
+                          <div title={tooltip} className="cursor-help decoration-dashed underline decoration-slate-300 underline-offset-2 flex flex-col text-xs">
+                            <span className="font-semibold text-blue-600">Mixed Levels</span>
+                            <span className="text-[10px] text-slate-500">Hover for details</span>
+                          </div>
+                        );
+                      })()}
                     </td>
                     <td className="px-2 py-2">
                       <Badge
@@ -635,7 +660,24 @@ const confirmForward = async () => {
                       />
                     </td>
                     <td className="px-2 py-2 text-slate-900">{formatValue(asset.value)}</td>
-                    <td className="px-2 py-2 text-slate-900">{asset.quantity ?? 1}</td>
+                    <td className="px-2 py-2 text-slate-900">
+                      {(() => {
+                        const mainQty = asset.quantity ?? 0;
+                        const forwardedQty = asset.forwardedLocations?.reduce((sum, loc) => sum + (loc.quantity || 0), 0) || 0;
+                        const total = mainQty + forwardedQty;
+
+                        const tooltip = [
+                          { d: asset.district, b: asset.block, q: mainQty },
+                          ...(asset.forwardedLocations?.map(f => ({ d: f.district, b: f.block, q: f.quantity })) || [])
+                        ].map(item => `${item.d || "State"} - ${item.b || "HQ"}: ${item.q}`).join("\n");
+
+                        return (
+                          <div title={tooltip} className="cursor-help decoration-dashed underline decoration-slate-300 underline-offset-2">
+                            {total}
+                          </div>
+                        );
+                      })()}
+                    </td>
                     <td className="px-2 py-2">
                       <div className="flex items-center gap-2 whitespace-nowrap text-[#00133c] overflow-x-auto">
                         <button aria-label="View" onClick={() => setViewAsset(asset)}>
@@ -685,98 +727,197 @@ const confirmForward = async () => {
       </Card>
 
       {/* Forwarding Modal */}
-{forwardingId && (
-  <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
-    <div ref={modalRef} className="w-full max-w-xl rounded-2xl bg-white p-4 shadow-xl">
-      <h3 className="text-lg font-semibold text-slate-900 mb-3">Forward Asset</h3>
-      
-      <p className="text-sm text-slate-700 mb-2">
-        Total quantity: {totalQty}, Remaining quantity: {remainingQty}
-      </p>
+      {forwardingAsset && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
+          <div ref={modalRef} className="w-full max-w-4xl rounded-2xl bg-white p-6 shadow-xl max-h-[90vh] overflow-y-auto">
+            <h3 className="text-xl font-bold text-slate-900 mb-4">Forward Asset</h3>
 
-      <div className="space-y-2">
-        {forwardItems.map((item, index) => (
-          <div key={index} className="grid grid-cols-4 gap-2 items-end">
-            <select
-              value={item.district}
-              onChange={(e) => updateItem(index, { district: e.target.value, block: "" })}
-              className="border rounded px-2 py-1 text-sm"
-            
-            >
-              <option value="">Select District</option>
-              {districts.map(d => <option key={d} value={d}>{d}</option>)}
-            </select>
+            <div className="space-y-6">
+              {forwardItems.map((item, index) => {
+                // Calculate Availability Logic for this row
+                const source = item.source || "main";
+                const isMain = source === "main";
 
-            <select
-              value={item.block}
-              onChange={(e) => updateItem(index, { block: e.target.value })}
-              className="border rounded px-2 py-1 text-sm col-span-1"
-              disabled={!item.district}
-            >
-              <option value="">Select Block</option>
-              {(blocksByDistrict[item.district] || []).map(b => <option key={b} value={b}>{b}</option>)}
-            </select>
+                let maxQty = 0;
+                let locLabel = "";
 
-            <input
-              type="text"
-              placeholder="Enter location"
-              value={item.location ?? ""}
-onChange={(e) => 
-  updateItem(index, { 
-    location: e.target.value.replace(/[^a-zA-Z0-9\s\-.,'():;#@&/]/g, "")
-  })
-}              className="border rounded px-2 py-1 text-sm col-span-1"
-            />
+                if (isMain) {
+                  maxQty = forwardingAsset.quantity || 0;
+                  locLabel = `${forwardingAsset.location || ""} (${forwardingAsset.district || "State"})`;
+                } else {
+                  const locIdx = parseInt(source, 10);
+                  const fLoc = forwardingAsset.forwardedLocations?.[locIdx];
+                  if (fLoc) {
+                    maxQty = fLoc.quantity || 0;
+                    locLabel = `${fLoc.location || ""} (${fLoc.district}-${fLoc.block})`;
+                  }
+                }
 
-            <input
-              type="number"
-              min={1}
-              placeholder="Enter quantity"
-              value={item.quantity ?? ""}
-              onChange={(e) => updateItem(index, { quantity: e.target.value === "" ? undefined : Number(e.target.value) })}
-              className="border rounded px-2 py-1 text-sm col-span-1"
-            />
+                // Calculate used quantity for this source across all rows
+                const usedForSource = forwardItems
+                  .filter(i => (i.source || "main") === source)
+                  .reduce((sum, i) => sum + (i.quantity || 0), 0);
 
-            {forwardItems.length > 1 && (
+                const remainingForSource = maxQty - usedForSource;
+                // Note: remainingForSource calculates global remaining. 
+                // If we want "Remaining after this row", it's complex. 
+                // Let's show "Available at Source: X | Remaining: Y" (Global)
+
+                return (
+                  <div key={index} className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 relative group">
+                    <div className="flex flex-col gap-4">
+
+                      {/* Row Header / FROM Selection */}
+                      <div className="flex items-center gap-4 border-b border-slate-200 pb-3 mb-1">
+                        <span className="text-xs font-bold text-slate-500 uppercase tracking-wider min-w-[40px]">From</span>
+
+                        {(forwardingAsset.forwardedLocations || []).length > 0 ? (
+                          <div className="flex-1">
+                            <select
+                              value={item.source || "main"}
+                              onChange={(e) => updateItem(index, { source: e.target.value })}
+                              className="w-full bg-white border border-slate-300 rounded-md px-3 py-1.5 text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                            >
+                              <option value="main">
+                                {forwardingAsset.location || forwardingAsset.district || "Main Location"} — (Qty: {forwardingAsset.quantity})
+                              </option>
+                              {forwardingAsset.forwardedLocations?.map((loc, i) => (
+                                <option key={i} value={i.toString()}>
+                                  {loc.district} - {loc.block} {loc.location ? `(${loc.location})` : ""} — (Qty: {loc.quantity})
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        ) : (
+                          <div className="flex-1 text-sm font-semibold text-slate-800">
+                            {locLabel} <span className="text-slate-500 font-normal ml-2">(Qty: {maxQty})</span>
+                          </div>
+                        )}
+
+                        {forwardItems.length > 1 && (
+                          <button
+                            onClick={() => removeItem(index)}
+                            className="text-xs font-semibold text-rose-600 hover:text-rose-700 hover:bg-rose-50 px-2 py-1 rounded transition"
+                          >
+                            Remove Row
+                          </button>
+                        )}
+                      </div>
+
+                      {/* TO Fields */}
+                      <div className="flex items-start gap-4">
+                        <span className="text-xs font-bold text-slate-500 uppercase tracking-wider min-w-[40px] pt-2">To</span>
+
+                        <div className="grid grid-cols-1 md:grid-cols-4 gap-3 flex-1">
+                          <select
+                            value={item.district}
+                            onChange={(e) => updateItem(index, { district: e.target.value, block: "" })}
+                            className="border border-slate-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500/20"
+                          >
+                            <option value="">Select District</option>
+                            {districts.map(d => <option key={d} value={d}>{d}</option>)}
+                          </select>
+
+                          <select
+                            value={item.block}
+                            onChange={(e) => updateItem(index, { block: e.target.value })}
+                            className="border border-slate-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500/20 disabled:bg-slate-100 disabled:text-slate-400"
+                            disabled={!item.district}
+                          >
+                            <option value="">Select Block</option>
+                            {(blocksByDistrict[item.district] || []).map(b => <option key={b} value={b}>{b}</option>)}
+                          </select>
+
+                          <input
+                            type="text"
+                            placeholder="Enter location"
+                            value={item.location ?? ""}
+                            onChange={(e) =>
+                              updateItem(index, {
+                                location: e.target.value
+                              })
+                            } className="border border-slate-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500/20"
+                          />
+
+                          <input
+                            type="number"
+                            min={1}
+                            // max={maxQty} // Allow user to type, show error if invalid
+                            placeholder="Quantity"
+                            value={item.quantity ?? ""}
+                            onChange={(e) => updateItem(index, { quantity: e.target.value === "" ? undefined : Number(e.target.value) })}
+                            className={`border rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500/20 ${(item.quantity || 0) > maxQty ? "border-rose-300 bg-rose-50 text-rose-700" : "border-slate-300"
+                              }`}
+                          />
+                        </div>
+                      </div>
+
+                      {/* Quantity Stats Line */}
+                      <div className="pl-[56px] flex items-center gap-4 text-xs">
+                        <span className={`font-medium ${remainingForSource < 0 ? "text-rose-600" : "text-emerald-600"}`}>
+                          Remaining for Source: {remainingForSource}
+                        </span>
+                        <span className="text-slate-400">|</span>
+                        <span className="text-slate-500">
+                          Total Available: {maxQty}
+                        </span>
+                      </div>
+
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="mt-6 flex justify-between gap-4 pt-4 border-t border-slate-100">
               <button
-                onClick={() => removeItem(index)}
-                className="col-span-4 text-right text-xs text-red-600"
+                onClick={addMore}
+                className="flex items-center gap-2 rounded-lg border border-dashed border-slate-300 bg-slate-50 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 hover:border-slate-400 transition"
               >
-                Remove
+                + Add Row
               </button>
-            )}
+
+              <div className="flex gap-3">
+                <button
+                  onClick={() => setForwardingAsset(null)}
+                  className="rounded-lg border border-slate-200 px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={confirmForward}
+                  // Disable if any calculation is invalid (negative remaining)
+                  // We need to check GLOBAL validity
+                  disabled={(() => {
+                    // Quick verification of all sources
+                    const usage: Record<string, number> = {};
+                    for (const i of forwardItems) {
+                      const s = i.source || "main";
+                      usage[s] = (usage[s] || 0) + (i.quantity || 0);
+                    }
+                    // Check against limits
+                    if (usage["main"] > (forwardingAsset.quantity || 0)) return true;
+                    const fLocs = forwardingAsset.forwardedLocations || [];
+                    for (const k of Object.keys(usage)) {
+                      if (k === "main") continue;
+                      const idx = parseInt(k, 10);
+                      if (usage[k] > (fLocs[idx]?.quantity || 0)) return true;
+                    }
+                    return false;
+                  })()}
+                  className="rounded-lg bg-[#00133c] px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-blue-900/20 hover:bg-[#00133c]/90 disabled:opacity-50 disabled:cursor-not-allowed transition"
+                >
+                  Confirm Forward
+                </button>
+              </div>
+            </div>
+
+            {/* Global Error/Warning Message if needed */}
+            {/* <p className="text-xs text-center mt-2 text-slate-400">Make sure all remaining quantities are non-negative.</p> */}
+
           </div>
-        ))}
-      </div>
-
-      <div className="mt-4 flex justify-between gap-2">
-        <button
-          onClick={addMore}
-          className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700"
-        >
-          Add Row
-        </button>
-
-        <div className="ml-auto flex gap-2">
-          <button
-            onClick={() => setForwardingId(null)}
-            className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700"
-          >
-            Cancel
-          </button>
-<button
-  onClick={confirmForward}
-  className={`rounded-lg px-4 py-2 text-sm font-semibold text-white ${remainingQty < 0 ? 'bg-gray-400 cursor-not-allowed' : 'bg-[#00133c]'}`}
-  disabled={remainingQty < 0}
->
-  Forward
-</button>
-
         </div>
-      </div>
-    </div>
-  </div>
-)}
+      )}
 
 
 
@@ -918,6 +1059,91 @@ onChange={(e) =>
           </div>
         </div>
       )}
+      {/* Location Popup Modal - Moved to root */}
+      {locationPopup && (
+        <LocationSearchModal
+          locations={locationPopup}
+          onClose={() => setLocationPopup(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+function LocationSearchModal({ locations, onClose }: { locations: ForwardLocation[], onClose: () => void }) {
+  const [query, setQuery] = useState("");
+
+  const filtered = locations.filter(loc =>
+    loc.district.toLowerCase().includes(query.toLowerCase()) ||
+    loc.block.toLowerCase().includes(query.toLowerCase()) ||
+    (loc.location || "").toLowerCase().includes(query.toLowerCase()) ||
+    String(loc.quantity).includes(query)
+  );
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
+      <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl flex flex-col max-h-[80vh]">
+        <div className="flex justify-between items-center mb-4 border-b pb-2">
+          <h3 className="text-lg font-bold text-slate-800">
+            Forwarded Locations
+          </h3>
+          <button
+            onClick={onClose}
+            className="text-slate-500 hover:text-slate-700"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div className="mb-4">
+          <input
+            type="text"
+            placeholder="Search by district, block, location or quantity..."
+            className="w-full rounded-lg border border-slate-300 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#00133c]"
+            value={query}
+            onChange={e => setQuery(e.target.value)}
+          />
+        </div>
+
+        <div className="flex-1 overflow-y-auto pr-1">
+          {filtered.length === 0 ? (
+            <p className="text-center text-slate-500 py-4">No locations found.</p>
+          ) : (
+            <div className="overflow-x-auto rounded-lg border border-slate-200">
+              <table className="min-w-full text-sm text-left">
+                <thead className="bg-slate-50 font-semibold text-slate-700">
+                  <tr>
+                    <th className="px-4 py-2 border-b">Location</th>
+                    <th className="px-4 py-2 border-b text-right">Quantity</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {filtered.map((loc, i) => (
+                    <tr key={i} className="hover:bg-slate-50/50">
+                      <td className="px-4 py-2.5">
+                        <div className="font-medium text-slate-900">{loc.district} – {loc.block}</div>
+                        {loc.location && <div className="text-xs text-slate-500">{loc.location}</div>}
+                      </td>
+                      <td className="px-4 py-2.5 text-right font-medium text-slate-700">
+                        {loc.quantity}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+
+        <div className="pt-4 mt-2 border-t flex justify-end">
+          <button
+            onClick={onClose}
+            className="rounded-lg bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-200"
+          >
+            Close
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
