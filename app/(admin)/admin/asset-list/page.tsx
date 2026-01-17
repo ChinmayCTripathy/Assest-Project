@@ -22,6 +22,15 @@ type SimpleAsset = {
   block?: string;
 };
 
+type ForwardItem = {
+  district: string;
+  block: string;
+  quantity?: number;
+  location?: string; // ✅ undefined allowed
+};
+
+
+
 export default function AssetListPage() {
   const router = useRouter();
   const [assets, setAssets] = useState<SimpleAsset[]>([]);
@@ -53,11 +62,39 @@ export default function AssetListPage() {
   const [viewAsset, setViewAsset] = useState<SimpleAsset | null>(null);
   const [editAsset, setEditAsset] = useState<SimpleAsset | null>(null);
   const [metadata, setMetadata] = useState<{ districts: Record<string, string[]> } | null>(null);
+  
+  const [totalQty, setTotalQty] = useState<number>(0);
+const [forwardItems, setForwardItems] = useState<ForwardItem[]>([]);
+ 
+const usedQty = forwardItems.reduce((s, i) => s + (i.quantity ?? 0), 0);
+const remainingQty = totalQty - usedQty;
 
-  const normalizeBase = () => {
-    const raw = process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:4000/api";
-    return raw.replace(/\/+$/g, "");
-  };
+const updateItem = (index: number, data: Partial<ForwardItem>) => {
+  setForwardItems(items =>
+    items.map((it, i) => (i === index ? { ...it, ...data } : it))
+  );
+};
+
+const addMore = () => {
+  if (remainingQty <= 0) return;
+
+  setForwardItems(prev => [
+    ...prev, // keep existing rows
+    { district: "", block: "", quantity: undefined }, // add new empty row
+  ]);
+};
+
+
+const removeItem = (index: number) => {
+  setForwardItems(items => items.filter((_, i) => i !== index));
+};
+
+
+ const normalizeBase = (): string => {
+  const raw =
+    process.env.NEXT_PUBLIC_BACKEND_URL ?? "http://localhost:4000/api";
+  return raw.replace(/\/+$/g, "");
+};
 
   const backendBase = normalizeBase();
 
@@ -138,23 +175,44 @@ export default function AssetListPage() {
     return matchesCategory && matchesType && matchesStatus;
   });
 
-  const startForward = (asset: SimpleAsset) => {
-    if (userLevel === "block") return;
-    setForwardingId(asset.id);
-    setSelectedDistrict(asset.district || userDistrict || districts[0]);
-    const blocks = blocksByDistrict[asset.district || userDistrict || districts[0]] || [];
-    setSelectedBlock(asset.block || blocks[0] || "");
-  };
+const startForward = (asset: SimpleAsset) => {
+  if (userLevel === "block") return;
 
-  const confirmForward = async (assetId: string) => {
-    if (!backendBase) return;
-    try {
-      const payload: any = {};
-      if (userLevel !== "block") {
-        payload.district = selectedDistrict || userDistrict;
-        payload.block = selectedBlock || userBlock;
-      }
-      const res = await fetch(`${backendBase}/assets/${encodeURIComponent(assetId)}/forward`, {
+  const qty = asset.quantity ?? 1;
+  const d = asset.district || userDistrict || districts[0];
+  const b = blocksByDistrict[d]?.[0] || "";
+
+  setTotalQty(qty);
+  setForwardingId(asset.id);
+
+  setForwardItems([
+    { district: "", block: "", quantity: undefined },
+  ]);
+
+
+};
+
+
+const confirmForward = async () => {
+  if (!backendBase || !forwardingId) return;
+
+  // if (remainingQty !== 0) {
+  //   setError("Please distribute the full quantity before forwarding");
+  //   return;
+  // }
+
+  try {
+    const payload = {
+      forwards: forwardItems.map((f) => ({
+        district: f.district,
+        block: f.block,
+        quantity: f.quantity,
+      })),
+    };
+
+    const res = await fetch(
+      `${backendBase}/assets/${encodeURIComponent(forwardingId)}/forward`,
+      {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -164,24 +222,32 @@ export default function AssetListPage() {
           ...(userBlock ? { "x-user-block": userBlock } : {}),
         },
         body: JSON.stringify(payload),
-      });
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(data.error || "Forwarding failed");
       }
-      const data = await res.json();
-      setActionMessage("Asset forwarded and history updated");
-      setForwardingId(null);
-      setRefreshKey((k) => k + 1);
-      if (data?.challan?.id) {
-        router.push(`/admin/challans?highlight=${encodeURIComponent(data.challan.id)}`);
-      } else {
-        router.push("/admin/challans");
-      }
-    } catch (err: any) {
-      setError(err.message || "Forwarding failed");
+    );
+
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      throw new Error(data.error || "Forwarding failed");
     }
-  };
+
+    const data = await res.json();
+
+    setActionMessage("Asset forwarded and history updated");
+    setForwardingId(null);
+    setRefreshKey((k) => k + 1);
+
+    if (data?.challan?.id) {
+      router.push(
+        `/admin/challans?highlight=${encodeURIComponent(data.challan.id)}`
+      );
+    } else {
+      router.push("/admin/challans");
+    }
+  } catch (err: any) {
+    setError(err.message || "Forwarding failed");
+  }
+};
+
 
   const saveAsset = async (asset: SimpleAsset) => {
     try {
@@ -553,67 +619,101 @@ export default function AssetListPage() {
       </Card>
 
       {/* Forwarding Modal */}
-      {forwardingId && userLevel !== "block" && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
-          <div
-            ref={modalRef}
-            className="w-full max-w-md rounded-2xl bg-white p-4 shadow-xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h3 className="text-lg font-semibold text-slate-900">Forward Asset</h3>
-            <p className="text-sm text-slate-600">Select destination and send. A challan will be generated.</p>
+{forwardingId && (
+  <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
+    <div ref={modalRef} className="w-full max-w-xl rounded-2xl bg-white p-4 shadow-xl">
+      <h3 className="text-lg font-semibold text-slate-900 mb-3">Forward Asset</h3>
+      
+      <p className="text-sm text-slate-700 mb-2">
+        Total quantity: {totalQty}, Remaining quantity: {remainingQty}
+      </p>
 
-            <div className="mt-3 space-y-3">
-              {userLevel === "state" && (
-                <div>
-                  <label className="text-sm font-semibold text-slate-800">District</label>
-                  <select
-                    className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
-                    value={selectedDistrict}
-                    onChange={(e) => {
-                      setSelectedDistrict(e.target.value);
-                      const first = (blocksByDistrict[e.target.value] || [])[0] || "";
-                      setSelectedBlock(first);
-                    }}
-                  >
-                    {districts.map((d) => (
-                      <option key={d} value={d}>{d}</option>
-                    ))}
-                  </select>
-                </div>
-              )}
+      <div className="space-y-2">
+        {forwardItems.map((item, index) => (
+          <div key={index} className="grid grid-cols-4 gap-2 items-end">
+            <select
+              value={item.district}
+              onChange={(e) => updateItem(index, { district: e.target.value, block: "" })}
+              className="border rounded px-2 py-1 text-sm"
+            
+            >
+              <option value="">Select District</option>
+              {districts.map(d => <option key={d} value={d}>{d}</option>)}
+            </select>
 
-              <div>
-                <label className="text-sm font-semibold text-slate-800">Block</label>
-                <select
-                  className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
-                  value={selectedBlock}
-                  onChange={(e) => setSelectedBlock(e.target.value)}
-                >
-                  {(blocksByDistrict[selectedDistrict || userDistrict || districts[0]] || []).map((b) => (
-                    <option key={b} value={b}>{b}</option>
-                  ))}
-                </select>
-              </div>
-            </div>
+            <select
+              value={item.block}
+              onChange={(e) => updateItem(index, { block: e.target.value })}
+              className="border rounded px-2 py-1 text-sm col-span-1"
+              disabled={!item.district}
+            >
+              <option value="">Select Block</option>
+              {(blocksByDistrict[item.district] || []).map(b => <option key={b} value={b}>{b}</option>)}
+            </select>
 
-            <div className="mt-4 flex justify-end gap-2">
+            <input
+              type="text"
+              placeholder="Enter location"
+              value={item.location ?? ""}
+onChange={(e) => 
+  updateItem(index, { 
+    location: e.target.value.replace(/[^a-zA-Z0-9\s\-.,'():;#@&/]/g, "")
+  })
+}              className="border rounded px-2 py-1 text-sm col-span-1"
+            />
+
+            <input
+              type="number"
+              min={1}
+              placeholder="Enter quantity"
+              value={item.quantity ?? ""}
+              onChange={(e) => updateItem(index, { quantity: e.target.value === "" ? undefined : Number(e.target.value) })}
+              className="border rounded px-2 py-1 text-sm col-span-1"
+            />
+
+            {forwardItems.length > 1 && (
               <button
-                className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700"
-                onClick={() => setForwardingId(null)}
+                onClick={() => removeItem(index)}
+                className="col-span-4 text-right text-xs text-red-600"
               >
-                Cancel
+                Remove
               </button>
-              <button
-                className="rounded-lg bg-[#00133c] px-4 py-2 text-sm font-semibold text-white"
-                onClick={() => confirmForward(forwardingId)}
-              >
-                Send
-              </button>
-            </div>
+            )}
           </div>
+        ))}
+      </div>
+
+      <div className="mt-4 flex justify-between gap-2">
+        <button
+          onClick={addMore}
+          className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700"
+        >
+          Add Row
+        </button>
+
+        <div className="ml-auto flex gap-2">
+          <button
+            onClick={() => setForwardingId(null)}
+            className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700"
+          >
+            Cancel
+          </button>
+<button
+  onClick={confirmForward}
+  className={`rounded-lg px-4 py-2 text-sm font-semibold text-white ${remainingQty < 0 ? 'bg-gray-400 cursor-not-allowed' : 'bg-[#00133c]'}`}
+  disabled={remainingQty < 0}
+>
+  Forward
+</button>
+
         </div>
-      )}
+      </div>
+    </div>
+  </div>
+)}
+
+
+
 
       {/* View Asset Modal */}
       {viewAsset && (
