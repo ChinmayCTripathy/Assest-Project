@@ -8,6 +8,7 @@ import EnlargeableLineChart from "@/app/components/EnlargeableLineChart";
 import PageHeader from "@/app/components/PageHeader";
 import StockDashboardCharts from "@/app/components/StockDashboardCharts";
 import AssetDistributionChart from "@/app/components/AssetDistributionChart";
+import FlippableKpiSection from "@/app/components/FlippableKpiSection";
 import { inventoryStatusColors, inventoryStatusLabels } from "@/app/lib/inventoryStatus";
 import { Warehouse, LineChart, Wrench, FileText, Bot, Settings as SettingsIcon } from "lucide-react";
 import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, ArcElement, Tooltip, Legend, BarElement } from "chart.js";
@@ -544,18 +545,23 @@ export default function AdminDashboardPage() {
 
       {role === "admin" || role === "auditor" || role === "warehouse" ? (
         <div className="space-y-4">
-          <div className="grid gap-4 md:grid-cols-3">
-            {adminRowOne
-              .filter(kpi => role !== "warehouse" || kpi.label !== "Active AMCs")
-              .map((kpi) => (
-                <KpiStat key={kpi.label} label={kpi.label} value={kpi.value} href={kpi.href} variant="dark" />
+          <FlippableKpiSection title="Asset Management Modules" variant="dark">
+            <div className="grid gap-4 md:grid-cols-3">
+              {adminRowOne
+                .filter(kpi => role !== "warehouse" || kpi.label !== "Active AMCs")
+                .map((kpi) => (
+                  <KpiStat key={kpi.label} label={kpi.label} value={kpi.value} href={kpi.href} variant="dark" />
+                ))}
+            </div>
+          </FlippableKpiSection>
+
+          <FlippableKpiSection title="Warehouse Inventory Modules" variant="orange">
+            <div className="grid gap-4 md:grid-cols-5">
+              {adminRowTwo.map((kpi) => (
+                <KpiStat key={kpi.label} label={kpi.label} value={kpi.value} href={kpi.href} variant="orange" />
               ))}
-          </div>
-          <div className="grid gap-4 md:grid-cols-5">
-            {adminRowTwo.map((kpi) => (
-              <KpiStat key={kpi.label} label={kpi.label} value={kpi.value} href={kpi.href} variant="orange" />
-            ))}
-          </div>
+            </div>
+          </FlippableKpiSection>
         </div>
       ) : (
         <div className={`grid gap-4 md:grid-cols-2 lg:grid-cols-5`}>
