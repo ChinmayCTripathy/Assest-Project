@@ -158,6 +158,25 @@ export default function StockDashboardCharts({ stockStatusTrend, inventoryItems,
     return { categories, categoryTotals, categoryItems, categoryStatusItems, categoryItemStatus, categoryStatusTotals, outerSlices };
   }, [inventoryItems]);
 
+  // Helper for 3D effect (Shared)
+  const get3DStyle = (color: string) => ({
+    color: {
+      type: 'linear',
+      x: 0, y: 0, x2: 1, y2: 1,
+      colorStops: [
+        { offset: 0, color: color }, // Base color
+        { offset: 1, color: withAlpha(color, 0.6) }  // Darker shade
+      ]
+    },
+    shadowBlur: 10,
+    shadowOffsetX: 5,
+    shadowOffsetY: 5,
+    shadowColor: 'rgba(0,0,0,0.3)',
+    borderColor: '#fff',
+    borderWidth: 0.5,
+    opacity: 1
+  });
+
   const getPieOption = useMemo(() => {
     // ... (Lines 166-312: getPieOption implementation remains largely same but updated highlighted check)
     if (multiSeries.categories[0] === "No Data") {
@@ -282,7 +301,7 @@ export default function StockDashboardCharts({ stockStatusTrend, inventoryItems,
           data: categories.map((c, i) => ({
             value: multiSeries.categoryTotals[c],
             name: c,
-            itemStyle: { color: getCategoryColor(i, c) }
+            itemStyle: get3DStyle(getCategoryColor(i, c))
           }))
         },
         {
@@ -294,7 +313,7 @@ export default function StockDashboardCharts({ stockStatusTrend, inventoryItems,
             name: inventoryStatusLabels[s.statusKey],
             category: s.category, // Metadata for interactions
             statusKey: s.statusKey,
-            itemStyle: { color: getStatusColor(s.statusKey, s.category) }
+            itemStyle: get3DStyle(getStatusColor(s.statusKey, s.category))
           }))
         }
       ]
@@ -386,24 +405,11 @@ export default function StockDashboardCharts({ stockStatusTrend, inventoryItems,
       return { name, total, stats };
     }).sort((a, b) => b.total - a.total);
 
-    // 3D-like Style Helper
-    const get3DStyle = (color: string) => ({
-      color: {
-        type: 'linear',
-        x: 0, y: 0, x2: 1, y2: 1,
-        colorStops: [
-          { offset: 0, color: color }, // Base color
-          { offset: 1, color: withAlpha(color, 0.6) }  // Darker shade
-        ]
-      },
-      shadowBlur: 10,
-      shadowOffsetX: 5,
-      shadowOffsetY: 5,
-      shadowColor: 'rgba(0,0,0,0.3)',
-      borderColor: '#fff',
-      borderWidth: 1,
-      opacity: 1
-    });
+    // Moved get3DStyle to top-level or use shared definition
+    // Reuse the one we defined above in getPieOption scope if possible, or define inside component.
+    // For simplicity, let's redefine valid scope or use existing if defined earlier.
+    // Actually, I'll move it to the component scope in the next chunk.
+
 
     // Highlight Aware Color Helper
     const getActiveColor = (color: string, name: string, relatedMap?: string) => {

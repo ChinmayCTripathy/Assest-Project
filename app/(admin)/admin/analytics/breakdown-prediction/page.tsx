@@ -80,9 +80,9 @@ export default function BreakdownPredictionPage() {
                     <div className="text-xs text-slate-500">{row.department}</div>
                   </td>
                   <td className="py-3 px-4 text-slate-600">
-                    <span className="bg-slate-100 text-slate-700 text-xs px-2 py-1 rounded-full border border-slate-200">
+                    <div className="text-xs text-slate-700 leading-relaxed font-medium">
                       {row.reason}
-                    </span>
+                    </div>
                   </td>
                   <td className="py-3 px-4">
                     <Badge label={row.risk} tone={row.risk === "critical" ? "critical" : row.risk === "high" ? "high" : "medium"} />

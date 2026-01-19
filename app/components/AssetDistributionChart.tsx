@@ -75,7 +75,7 @@ const AssetDistributionChart = forwardRef<AssetDistributionChartHandle, AssetDis
     shadowOffsetY: 5,
     shadowColor: 'rgba(0,0,0,0.3)',
     borderColor: '#fff',
-    borderWidth: 1,
+    borderWidth: 0.5,
     opacity: 1
   });
 
@@ -258,10 +258,7 @@ const AssetDistributionChart = forwardRef<AssetDistributionChartHandle, AssetDis
             name: t,
             breakdown: typeCategoryList[t] || [],
             selected: isSelected,
-            itemStyle: {
-              color: finalColor,
-              shadowColor: finalColor
-            }
+            itemStyle: get3DStyle(finalColor)
           };
         })
       });
@@ -272,7 +269,7 @@ const AssetDistributionChart = forwardRef<AssetDistributionChartHandle, AssetDis
       const color = categoryColors[c];
       const isSelected = highlighted?.level === 'category' && highlighted.key === c;
       const finalColor = getColor(color, c, 'category', categoryMap[c]);
-      const style = isDrillDown ? get3DStyle(finalColor) : { color: finalColor, shadowColor: finalColor };
+      const style = get3DStyle(finalColor);
       return {
         value: categoryCounts[c],
         name: categoryNameMap[c],
@@ -300,7 +297,7 @@ const AssetDistributionChart = forwardRef<AssetDistributionChartHandle, AssetDis
       else baseColor = categoryColors[s.compositeCategory] || "#ccc";
 
       const finalColor = getColor(baseColor, s.id, 'status', s.compositeCategory);
-      const style = isDrillDown ? get3DStyle(finalColor) : { color: finalColor, shadowColor: finalColor };
+      const style = get3DStyle(finalColor);
 
       return {
         value: s.count,
@@ -347,11 +344,16 @@ const AssetDistributionChart = forwardRef<AssetDistributionChartHandle, AssetDis
           }
 
           const data = params.data;
-          const color = params.color; // The slice color
-          const borderColorStyle = `border-top: 3px solid ${color};`;
+          const rawColor = params.color;
+          let color = rawColor;
+          if (typeof rawColor === 'object' && rawColor.colorStops) {
+            color = rawColor.colorStops[0].color;
+          }
+          // const borderColorStyle = `border-top: 3px solid ${color};`;
 
-          let html = `<div style="${borderColorStyle} padding-top: 4px;">`;
+          let html = `<div style="padding-top: 2px;">`;
           html += `<div style="font-weight:bold; font-size:14px; margin-bottom:4px; color: #1e293b;">${data.name}</div>`;
+          html += `<div style="height: 3px; background-color: ${color}; width: 100%; border-radius: 2px; margin-bottom: 8px;"></div>`;
           html += `Total: <b>${data.value}</b><br/><br/>`;
 
           if (data.breakdown && data.breakdown.length > 0) {
@@ -444,7 +446,7 @@ const AssetDistributionChart = forwardRef<AssetDistributionChartHandle, AssetDis
       shadowOffsetY: 5,
       shadowColor: 'rgba(0,0,0,0.3)',
       borderColor: '#fff',
-      borderWidth: 1,
+      borderWidth: 0.5,
       opacity: 1
     });
 
