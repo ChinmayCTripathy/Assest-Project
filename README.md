@@ -3,11 +3,11 @@
 A small demo showing how Odisha State Medical Corporation Limited (OSMCL) can use AI + RAG for asset tracking, inventory, maintenance planning, and chat-based insights. Built with Next.js (App Router, TypeScript), Tailwind CSS, react-chartjs-2, and Gemini (gemini-2.5-flash-lite via @google/genai).
 
 ## Tech Stack
-- Next.js 14 (App Router) + React 18 + TypeScript
-- Tailwind CSS for styling
-- react-chartjs-2 + chart.js for charts
-- @google/genai for Gemini access
-- Local TF-IDF RAG index over project docs and CSV assets
+- **Framework**: Next.js 14 (App Router) + React 18 + TypeScript
+- **Styling**: Tailwind CSS + Lucide Icons
+- **Visualization**: React ECharts (Heatmaps), Chart.js (Trends)
+- **AI/LLM**: Google Gemini 2.0 Flash (via @google/genai)
+- **Search**: Local TF-IDF RAG index
 
 ## Project Structure
 - `app/` – pages, API routes (`/api/health`, `/api/assets`, `/api/assets/[asset_id]`, `/api/chat`), and UI components
@@ -42,6 +42,31 @@ A small demo showing how Odisha State Medical Corporation Limited (OSMCL) can us
 - "Show me assets nearing warranty expiry this year."
 - "What is FEFO and how does AI-AMS handle medicine expiry?"
 - "List assets under maintenance in Khordha."
+
+## Key Features
+
+### 1. Risk Forecasting & Analytics
+- **District Heatmap**: Interactive map of Odisha showing supply chain risk levels (Green/Amber/Red).
+- **Block-level Drilldown**: Click any district to see a detailed Table View of block-level risks and key facility status.
+- **AI Insight**: Distributed generative AI analysis of climate, inventory, and news factors.
+
+### 2. Unified Asset Management
+- **Multi-Location Tracking**: Assets can now be tracked across multiple logical locations (Active, Maintenance, Storage) without creating duplicate records.
+- **Granular Status**: Edit asset quantities by specific status (e.g., "5 Active, 2 Under Repair").
+- **Smart Validation**: Auto-calculation of totals and "Changes Saved" feedback.
+
+### 3. Medical Asset Health (Demand Forecast)
+- **Predictive Maintenance**: AI analyzes usage patterns to predict failure risks.
+- **Demand Forecasting**: Context-aware forecasting based on seasonal disease burden (Patient Load).
+
+### 4. Emergency Preparedness
+- **Readiness Index**: Upload preparedness reports (PDF/Docs) to calculate a "Readiness Score".
+- **AI Analysis**: System extracts key insights from unstructured reports.
+
+### 5. Start-of-Art UX
+- **Glassmorphism Design**: Modern, premium UI with blur effects and smooth transitions.
+- **Flippable KPI Cards**: Interactive dashboard elements for space-efficient data display.
+- **Dynamic Charts**: Drilldown capabilities in Distribution charts (Category -> Item).
 
 ## Notes
 - Keep `GEMINI_API_KEY` out of source control.

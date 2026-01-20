@@ -5,7 +5,7 @@
 - **Language**: TypeScript
 - **Styling**: Tailwind CSS
 - **Icons**: Lucide React
-- **Charts**: Recharts
+- **Charts**: Recharts (Standard charts), React ECharts (Complex Maps & Heatmaps)
 - **State Management**: React Hooks (`useState`, `useEffect`, `useContext` via URL params)
 - **HTTP Client**: Native `fetch` with `useEffect`
 

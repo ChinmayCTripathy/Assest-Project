@@ -83,8 +83,24 @@
     - Inner Ring: Type
     - Middle Ring: Category
     - Outer Ring: Status
-  - **Interaction**: Clicking a slice highlights related segments across rings.
   - **Modal**: "Maximize" button opens large overlay view.
+
+### `RiskHeatmap`
+- **Path**: `app/(admin)/admin/analytics/risk-forecasting/RiskHeatmap.tsx` (Internal)
+- **Library**: `echarts-for-react`
+- **Props**:
+  - `data`: Array of `{ name, value, ... }`.
+  - `onDistrictClick`: Callback function.
+- **Features**:
+  - **VisualMap**: Maps values 0-100 to Green-Amber-Red gradient.
+  - **Tooltip**: Custom formatter showing District Name and Score.
+
+### `RiskTable`
+- **Path**: `app/(admin)/admin/analytics/risk-forecasting/RiskTable.tsx`
+- **Props**: `blocks`: Array of block objects.
+- **Features**:
+  - **Progress Bar**: Visualizes risk score.
+  - **Badges**: distinct colors for Risk Levels (Critical=Red).
 
 ## Form & Input Components
 

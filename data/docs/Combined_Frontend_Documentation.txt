@@ -1,3 +1,13 @@
+IMPORTANT UPDATE NOTE (Jan 2026):
+This combined documentation file may lag behind the individual markdown files.
+Please refer to the following files for the most up-to-date information on the new "Advanced Agentic" features:
+
+1. risk-forecasting-overview.md - For Heatmap and Drilldown details.
+2. unified-asset-model.md - For Multi-Location tracking.
+3. emergency-preparedness-overview.md - For Readiness Index.
+
+---
+
 Frontend Architecture
 
 Tech Stack

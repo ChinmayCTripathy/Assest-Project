@@ -50,6 +50,8 @@ While the backend is the source of truth, `lib/mockData` is used for:
 1.  **Warranty Alerts**: The breakdown of "Expiring in 30 days" is currently statically mocked in `mockData.ts` as the backend warranty logic is simple.
 2.  **Calendar Events**: The `MaintenanceCalendar` uses a static list of events for UI demonstration.
 
+**Note**: Risk Forecasting and Demand Forecasting now use **Real Backend Data** (`/api/analytics/...`) derived from `riskService` and `healthService`, replacing previous mocks.
+
 ## Next.js API Routes (Local Logic)
 Located in `app/api/*`.
 These routes are typically used for local logic or demo fallbacks:

@@ -1,3 +1,5 @@
+> **IMPORTANT UPDATE (Jan 2026)**: This combined document serves as a historical reference. For the latest features including **Risk Forecasting**, **Emergency Preparedness**, and the **Unified Asset Model**, please refer to the specific markdown files in this directory (e.g., `risk-forecasting-overview.md`, `unified-asset-model.md`).
+
 # Frontend Architecture
 
 ## Tech Stack

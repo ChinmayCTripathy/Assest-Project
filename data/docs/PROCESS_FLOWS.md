@@ -178,5 +178,23 @@ Manages system access, roles (Admin, Auditor, Warehouse, Maintenance), and hiera
 **Path:** `/admin/scan-asset`
 *(See diagram Section 7)*
 
-Utilizes device camera to scan QR codes/Barcodes. Decodes asset IDs to quickly retrieve asset details (Integration to Asset Details page pending).
+## 7. Risk Analysis Flow
+**Path:** `/admin/analytics/risk-forecasting`
+
+1.  **Map Load**: Fetches GeoJSON & calls `GET /api/analytics/risk-forecast`.
+2.  **Visualization**: Renders District Heatmap (Green -> Red).
+3.  **Interaction**: User clicks a District.
+4.  **Drilldown**:
+    *   Fetches `GET /api/analytics/risk-forecast/:district`.
+    *   Displays Block-level Table with granular risk scores.
+    *   Highlights facilities with critical stock/maintenance issues.
+
+## 8. Emergency Preparedness Flow
+**Path:** `/admin/analytics/emergency-preparedness`
+
+1.  **Upload**: User uploads PDF Report.
+2.  **Processing**: Application extracts text -> AI Analysis.
+3.  **Scoring**: Calculates "Readiness Index" (0-10).
+4.  **Gap Analysis**: Lists missing critical items vs requirements.
+
 

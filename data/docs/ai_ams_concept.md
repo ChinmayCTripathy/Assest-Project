@@ -11,5 +11,6 @@ Objectives:
 Key features:
 - Unified asset registry across HQ, state warehouse, district warehouses, and facility-level stores.
 - AI-based insights on warranty expiry, AMC renewals, and high-risk equipment.
+- **Predictive Risk Modeling**: Geospatial forecasting of supply chain disruptions using Climate, Inventory, and News data.
 - Guided workflows for reallocation, condemnation, and preventive maintenance scheduling.
 - RAG-backed chat to explain policies, pull asset metrics, and summarize anomalies.
