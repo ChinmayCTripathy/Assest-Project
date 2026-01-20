@@ -5,8 +5,17 @@ import { Card } from "@/app/components/Card";
 import PageHeader from "@/app/components/PageHeader";
 import { DateInput } from "@/app/components/DateInput";
 import { Info } from "lucide-react";
+import * as XLSX from "xlsx";
+import jsPDF from "jspdf";
+import "jspdf-autotable";
 
-type ReceiptBatch = { batchNumber?: string; quantity?: number; expiryDate?: string };
+
+
+type ReceiptBatch = {
+  batchNumber?: string;
+  quantity?: number;
+  expiryDate?: string;
+};
 
 type ReceiptItem = {
   name: string;
@@ -34,15 +43,100 @@ type Receipt = {
   meta?: Record<string, any>;
 };
 
-const formatValue = (val: number) => {
-  const num = Number(val) || 0;
+// Clean numbers: remove everything except digits and decimal
+const cleanNumber = (val: number | string | undefined) => {
+  if (val == null) return 0;
+  const cleaned = String(val).replace(/[^\d.]/g, ""); // removes ¹, spaces, commas, etc.
+  return Number(cleaned) || 0;
+};
+
+// Format values safely for PDF and UI
+const formatValue = (val: number | string) => {
+  const num = cleanNumber(val); // ensure any weird symbols are removed
   if (num === 0) return "₹0";
-  const crore = 10000000;
-  const lakh = 100000;
-  if (num >= crore) return `₹${(num / crore).toFixed(1)} Cr`;
-  if (num >= lakh) return `₹${(num / lakh).toFixed(1)} L`;
+
+  // Format number in Indian currency style
   return `₹${num.toLocaleString("en-IN")}`;
 };
+
+
+const handleDownloadPDF = (receipt: Receipt) => {
+  const doc = new jsPDF();
+
+  // Header
+  doc.setFontSize(16);
+  doc.text(`Receipt ID: ${receipt.id}`, 10, 20);
+
+  doc.setFontSize(12);
+  doc.text(`Type: ${formatReceiptType(receipt.type)}`, 10, 30);
+  doc.text(`Created At: ${formatTimestamp(receipt.createdAt)}`, 10, 40);
+  doc.text(
+    `Created By: ${receipt.user?.role || "—"}${receipt.user?.level ? ` (${receipt.user.level})` : ""}`,
+    10,
+    50
+  );
+  if (receipt.status) doc.text(`Status: ${receipt.status}`, 10, 60);
+
+  let y = 70;
+
+  // Items section
+  doc.setFontSize(14);
+  doc.text("Items:", 10, y);
+  y += 8;
+
+  receipt.items.forEach((item, idx) => {
+    doc.setFontSize(12);
+    doc.text(`${idx + 1}. ${item.name} (${item.category})`, 10, y);
+    y += 6;
+
+    const qty = cleanNumber(item.quantity);
+    const value = cleanNumber(item.value);
+    doc.text(`Qty: ${qty} | Value: ${formatValue(value)} | Unit: ${item.unit || "—"}`, 15, y);
+    y += 6;
+
+    // Batches
+    if (item.batches && item.batches.length > 0) {
+      item.batches.forEach((batch) => {
+        const batchQty = cleanNumber(batch.quantity);
+        doc.text(
+          `Batch: ${batch.batchNumber || "N/A"} | Qty: ${batchQty} | Expiry: ${batch.expiryDate || "N/A"}`,
+          20,
+          y
+        );
+        y += 6;
+      });
+    }
+
+    y += 4;
+
+    // Page break if needed
+    if (y > 270) {
+      doc.addPage();
+      y = 20;
+    }
+  });
+
+  // Totals
+  const totals = getReceiptTotals(receipt);
+  const totalQty = cleanNumber(totals.totalQty);
+  const totalValue = cleanNumber(totals.totalValue);
+
+  doc.setFontSize(14);
+  doc.text("Totals:", 10, y);
+  y += 8;
+
+  doc.setFontSize(12);
+  doc.text(`Total Quantity: ${totalQty}`, 10, y);
+  y += 6;
+  doc.text(`Total Value: ${formatValue(totalValue)}`, 10, y);
+  y += 6;
+  doc.text(`Units Used: ${totals.units.join(", ") || "—"}`, 10, y);
+
+  // Save PDF
+  doc.save(`Receipt_${receipt.id}.pdf`);
+};
+
+
 
 const formatReceiptType = (value: string) => (value === "stock-out" ? "Stock-Out" : "Stock-In");
 
@@ -55,12 +149,15 @@ const formatTimestamp = (value: string) => {
 const getReceiptTotals = (receipt: Receipt) => {
   const totalQty = receipt.items.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0);
   const totalValue = receipt.items.reduce((sum, item) => sum + (Number(item.value) || 0), 0);
-  const units = Array.from(new Set(receipt.items.map((item) => String(item.unit || "").trim()).filter(Boolean)));
+  const units = Array.from(
+    new Set(receipt.items.map((item) => String(item.unit || "").trim()).filter(Boolean))
+  );
   return { totalQty, totalValue, units };
 };
 
 export default function InventoryReceiptsPage() {
   const base = process.env.NEXT_PUBLIC_BACKEND_URL || "";
+
   const [receipts, setReceipts] = useState<Receipt[]>([]);
   const [categories, setCategories] = useState<string[]>([]);
   const [typeFilter, setTypeFilter] = useState("");
@@ -71,6 +168,7 @@ export default function InventoryReceiptsPage() {
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<Receipt | null>(null);
 
+  // Load categories
   useEffect(() => {
     const loadCategories = async () => {
       try {
@@ -81,12 +179,13 @@ export default function InventoryReceiptsPage() {
         const data = await res.json();
         if (Array.isArray(data)) setCategories(data);
       } catch {
-        // ignore category load failures
+        // silent fail – categories are optional
       }
     };
     loadCategories();
   }, [base]);
 
+  // Load receipts with filters
   useEffect(() => {
     const loadReceipts = async () => {
       try {
@@ -96,11 +195,16 @@ export default function InventoryReceiptsPage() {
         if (categoryFilter) params.set("category", categoryFilter);
         if (fromDate) params.set("startDate", fromDate);
         if (toDate) params.set("endDate", toDate);
+
         const qs = params.toString();
-        const res = await fetch(`${base}/inventory/receipts${qs ? `?${qs}` : ""}`,
-          { headers: { "ngrok-skip-browser-warning": "true" } }
-        );
+        const url = `${base}/inventory/receipts${qs ? `?${qs}` : ""}`;
+
+        const res = await fetch(url, {
+          headers: { "ngrok-skip-browser-warning": "true" },
+        });
+
         if (!res.ok) throw new Error("Failed to load receipts");
+
         const data = await res.json();
         setReceipts(Array.isArray(data) ? data : []);
         setError(null);
@@ -110,6 +214,7 @@ export default function InventoryReceiptsPage() {
         setLoading(false);
       }
     };
+
     loadReceipts();
   }, [base, typeFilter, categoryFilter, fromDate, toDate]);
 
@@ -121,25 +226,62 @@ export default function InventoryReceiptsPage() {
     });
   }, [receipts]);
 
-  return (
-    <div className="space-y-4">
-      <PageHeader title="Inventory Receipts" subtitle="Stock-in receipts and stock-out issue requests" backHref="/admin/inventory/stock-dashboard" />
+  const handleDownloadExcel = () => {
+    if (!sortedReceipts.length) {
+      alert("No receipts to export");
+      return;
+    }
 
-      <Card className="space-y-3 p-4">
-        <div className="grid gap-2 md:grid-cols-2 lg:grid-cols-4">
+    try {
+      const rows = sortedReceipts.map((r) => {
+        const totals = getReceiptTotals(r);
+        return {
+          "Receipt ID": r.id,
+          Type: formatReceiptType(r.type),
+          "Created At": formatTimestamp(r.createdAt),
+          Items: r.items.length,
+          "Total Quantity": totals.totalQty,
+          "Total Value": totals.totalValue,
+          Status: r.status || "",
+        };
+      });
+
+      const worksheet = XLSX.utils.json_to_sheet(rows);
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, worksheet, "Receipts");
+
+      const today = new Date().toISOString().slice(0, 10);
+      XLSX.writeFile(workbook, `Inventory_Receipts_${today}.xlsx`);
+    } catch (err) {
+      console.error("Excel export failed:", err);
+      alert("Failed to generate Excel file");
+    }
+  };
+
+  return (
+    <div className="space-y-6 p-4 md:p-6">
+      <PageHeader
+        title="Inventory Receipts"
+        subtitle="Stock-in receipts and stock-out issue requests"
+        backHref="/admin/inventory/stock-dashboard"
+      />
+
+      <Card className="p-5">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <select
             value={typeFilter}
             onChange={(e) => setTypeFilter(e.target.value)}
-            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
+            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
           >
             <option value="">All Types</option>
             <option value="stock-in">Stock-In</option>
             <option value="stock-out">Stock-Out</option>
           </select>
+
           <select
             value={categoryFilter}
             onChange={(e) => setCategoryFilter(e.target.value)}
-            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
+            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
           >
             <option value="">All Categories</option>
             {categories.map((cat) => (
@@ -148,57 +290,76 @@ export default function InventoryReceiptsPage() {
               </option>
             ))}
           </select>
-          <DateInput value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
-          <DateInput value={toDate} onChange={(e) => setToDate(e.target.value)} />
+
+          <DateInput
+            value={fromDate}
+            onChange={(e) => setFromDate(e.target.value)}
+            placeholder="From Date"
+          />
+
+          <DateInput
+            value={toDate}
+            onChange={(e) => setToDate(e.target.value)}
+            placeholder="To Date"
+          />
         </div>
       </Card>
 
-      <Card className="p-4">
-        <div className="flex items-center justify-between">
-          <h3 className="text-lg font-semibold text-slate-900">Receipts ({sortedReceipts.length})</h3>
-          {error && <p className="text-sm text-rose-600">{error}</p>}
+      <Card className="p-5">
+        <div className="mb-4 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+          <h3 className="text-lg font-semibold text-slate-900">
+            Receipts ({sortedReceipts.length})
+          </h3>
+
+          <div className="flex items-center gap-4">
+            {error && <p className="text-sm text-rose-600">{error}</p>}
+
+            <button
+              onClick={handleDownloadExcel}
+              disabled={loading || sortedReceipts.length === 0}
+              className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Download Excel
+            </button>
+          </div>
         </div>
+
         {loading ? (
-          <p className="mt-3 text-sm text-slate-500">Loading...</p>
+          <p className="py-8 text-center text-slate-500">Loading receipts...</p>
+        ) : sortedReceipts.length === 0 ? (
+          <p className="py-8 text-center text-slate-500">No receipts found.</p>
         ) : (
-          <div className="mt-3 overflow-x-auto">
-            <table className="min-w-full text-sm">
-              <thead>
-                <tr className="text-left text-slate-500">
-                  <th className="px-2 py-2">Type</th>
-                  <th className="px-2 py-2">Receipt ID</th>
-                  <th className="px-2 py-2">Created At</th>
-                  <th className="px-2 py-2">Items</th>
-                  <th className="px-2 py-2">Total Qty</th>
-                  <th className="px-2 py-2">Total Value</th>
-                  <th className="px-2 py-2">Status</th>
-                  <th className="px-2 py-2 text-center">Info</th>
+          <div className="overflow-x-auto">
+            <table className="min-w-full divide-y divide-slate-200 text-sm">
+              <thead className="bg-slate-50">
+                <tr>
+                  <th className="px-4 py-3 text-left font-medium text-slate-600">Type</th>
+                  <th className="px-4 py-3 text-left font-medium text-slate-600">Receipt ID</th>
+                  <th className="px-4 py-3 text-left font-medium text-slate-600">Created At</th>
+                  <th className="px-4 py-3 text-left font-medium text-slate-600">Items</th>
+                  <th className="px-4 py-3 text-left font-medium text-slate-600">Total Qty</th>
+                  <th className="px-4 py-3 text-left font-medium text-slate-600">Total Value</th>
+                  <th className="px-4 py-3 text-left font-medium text-slate-600">Status</th>
+                  <th className="px-4 py-3 text-center font-medium text-slate-600">Details</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
-                {sortedReceipts.length === 0 && (
-                  <tr>
-                    <td colSpan={8} className="px-2 py-4 text-center text-slate-500">
-                      No receipts match your filters.
-                    </td>
-                  </tr>
-                )}
+              <tbody className="divide-y divide-slate-100 bg-white">
                 {sortedReceipts.map((receipt) => {
                   const totals = getReceiptTotals(receipt);
                   return (
-                    <tr key={receipt.id} className="text-slate-800">
-                      <td className="px-2 py-2">{formatReceiptType(receipt.type)}</td>
-                      <td className="px-2 py-2 text-slate-600">{receipt.id}</td>
-                      <td className="px-2 py-2">{formatTimestamp(receipt.createdAt)}</td>
-                      <td className="px-2 py-2">{receipt.items.length}</td>
-                      <td className="px-2 py-2">{totals.totalQty}</td>
-                      <td className="px-2 py-2">{formatValue(totals.totalValue)}</td>
-                      <td className="px-2 py-2 text-slate-600">{receipt.status || "—"}</td>
-                      <td className="px-2 py-2 text-center">
+                    <tr key={receipt.id} className="hover:bg-slate-50">
+                      <td className="whitespace-nowrap px-4 py-3">{formatReceiptType(receipt.type)}</td>
+                      <td className="whitespace-nowrap px-4 py-3 font-medium text-slate-700">{receipt.id}</td>
+                      <td className="whitespace-nowrap px-4 py-3 text-slate-600">{formatTimestamp(receipt.createdAt)}</td>
+                      <td className="whitespace-nowrap px-4 py-3 text-slate-600">{receipt.items.length}</td>
+                      <td className="whitespace-nowrap px-4 py-3 text-slate-600">{totals.totalQty}</td>
+                      <td className="whitespace-nowrap px-4 py-3 text-slate-700 font-medium">{formatValue(totals.totalValue)}</td>
+                      <td className="whitespace-nowrap px-4 py-3 text-slate-600">{receipt.status || "—"}</td>
+                      <td className="whitespace-nowrap px-4 py-3 text-center">
                         <button
                           onClick={() => setSelected(receipt)}
-                          className="rounded-full border border-slate-200 p-2 text-slate-600 hover:bg-slate-50"
-                          aria-label="View receipt details"
+                          className="rounded-full border border-slate-200 p-2 text-slate-600 hover:bg-slate-100"
+                          aria-label="View details"
                         >
                           <Info className="h-4 w-4" />
                         </button>
@@ -212,108 +373,131 @@ export default function InventoryReceiptsPage() {
         )}
       </Card>
 
-{selected && (
-  // Backdrop - clicking here closes the modal
-  <div
-    className="fixed inset-0 z-40 flex items-center justify-center bg-slate-900/40 px-4 overflow-y-auto"
-    onClick={() => setSelected(null)}
-  >
-    <div
-      className="w-full max-w-3xl my-8"  // my-8 gives breathing room when scrolling
-      onClick={(e: React.MouseEvent) => e.stopPropagation()}
-    >
-      <div className="rounded-2xl bg-white p-5 shadow-2xl">
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="text-sm font-semibold text-slate-500">Receipt Details</p>
-            <p className="text-lg font-semibold text-slate-900">{selected.id}</p>
-          </div>
-          <button
-            onClick={() => setSelected(null)}
-            className="rounded-full border border-slate-200 px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+      {/* Receipt Detail Modal */}
+      {selected && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4"
+          onClick={() => setSelected(null)}
+        >
+          <div
+            className="w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
           >
-            Close
-          </button>
-        </div>
+            <div className="mb-5 flex items-start justify-between">
+              <div>
+                <p className="text-sm font-medium text-slate-500">Receipt Details</p>
+                <h2 className="text-xl font-bold text-slate-900">{selected.id}</h2>
+              </div>
+              <button
+                onClick={() => setSelected(null)}
+                className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              >
+                Close
+              </button>
 
-        <div className="mt-3 space-y-2 text-sm text-slate-700">
-          <p>
-            <span className="font-semibold">Type:</span> {formatReceiptType(selected.type)}
-          </p>
-          <p>
-            <span className="font-semibold">Created At:</span> {formatTimestamp(selected.createdAt)}
-          </p>
-          <p>
-            <span className="font-semibold">Created By:</span> {selected.user?.role || "—"} {selected.user?.level ? `(${selected.user.level})` : ""}
-          </p>
-          {selected.status && (
-            <p>
-              <span className="font-semibold">Status:</span> {selected.status}
-            </p>
-          )}
+              <button
+                onClick={() => selected && handleDownloadPDF(selected)}
+                className="ml-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+              >
+                Download PDF
+              </button>
 
-          <div className="rounded-lg bg-slate-50 p-3">
-            {selected.items.map((item, idx) => (
-              <div key={`${item.name}-${idx}`} className="mt-3 rounded-lg border border-slate-100 bg-white p-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="font-semibold text-slate-900">{item.name}</p>
-                  <p className="text-xs font-semibold uppercase text-slate-500">{item.category}</p>
+            </div>
+
+            <div className="space-y-4 text-sm text-slate-700">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <span className="font-semibold">Type:</span> {formatReceiptType(selected.type)}
                 </div>
-                <p className="mt-1 text-xs text-slate-600">
-                  Qty: {item.quantity} | Value: {formatValue(item.value)} | Unit: {item.unit || "—"}
-                </p>
-                {item.batches && item.batches.length > 0 ? (
-                  <div className="mt-2 overflow-x-auto">
-                    <table className="min-w-full text-xs">
-                      <thead className="bg-slate-50">
-                        <tr className="text-left text-slate-600 font-medium">
-                          <th className="px-2 py-1">Batch Number</th>
-                          <th className="px-2 py-1">Quantity</th>
-                          <th className="px-2 py-1">Expiry Date</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100">
-                        {item.batches.map((batch, batchIdx) => (
-                          <tr key={`${batch.batchNumber}-${batchIdx}`} className="text-slate-700">
-                            <td className="px-2 py-1">{batch.batchNumber || "N/A"}</td>
-                            <td className="px-2 py-1">{batch.quantity ?? 0}</td>
-                            <td className="px-2 py-1">{batch.expiryDate || "N/A"}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                <div>
+                  <span className="font-semibold">Created At:</span> {formatTimestamp(selected.createdAt)}
+                </div>
+                <div>
+                  <span className="font-semibold">Created By:</span>{" "}
+                  {selected.user?.role || "—"}{" "}
+                  {selected.user?.level && `(${selected.user.level})`}
+                </div>
+                {selected.status && (
+                  <div>
+                    <span className="font-semibold">Status:</span> {selected.status}
                   </div>
-                ) : (
-                  <p className="mt-2 text-xs text-slate-500">No batch details available.</p>
                 )}
               </div>
-            ))}
-          </div>
 
-          {(() => {
-            const totals = getReceiptTotals(selected);
-            return (
-              <div className="grid gap-2 rounded-lg border border-slate-100 bg-white p-3 md:grid-cols-3">
-                <div>
-                  <p className="text-xs font-semibold uppercase text-slate-500">Total Quantity</p>
-                  <p className="text-sm font-semibold text-slate-800">{totals.totalQty}</p>
-                </div>
-                <div>
-                  <p className="text-xs font-semibold uppercase text-slate-500">Total Value</p>
-                  <p className="text-sm font-semibold text-slate-800">{formatValue(totals.totalValue)}</p>
-                </div>
-                <div>
-                  <p className="text-xs font-semibold uppercase text-slate-500">Units</p>
-                  <p className="text-sm font-semibold text-slate-800">{totals.units.join(", ") || "—"}</p>
+              <div className="rounded-xl bg-slate-50 p-4">
+                <h4 className="mb-3 font-semibold text-slate-800">Items</h4>
+                <div className="space-y-4">
+                  {selected.items.map((item, idx) => (
+                    <div
+                      key={`${item.name}-${idx}`}
+                      className="rounded-lg border border-slate-200 bg-white p-4"
+                    >
+                      <div className="mb-2 flex flex-wrap items-start justify-between gap-2">
+                        <p className="font-semibold text-slate-900">{item.name}</p>
+                        <span className="rounded bg-slate-100 px-2 py-0.5 text-xs font-medium uppercase text-slate-600">
+                          {item.category}
+                        </span>
+                      </div>
+
+<p className="mb-3 text-xs text-slate-600">
+  Qty: <strong>{cleanNumber(item.quantity)}</strong> | 
+  Value: <strong>{formatValue(item.value)}</strong> | 
+  Unit: {item.unit || "—"}
+</p>
+
+
+
+                      {item.batches && item.batches.length > 0 ? (
+                        <div className="mt-3 overflow-x-auto">
+                          <table className="min-w-full text-xs">
+                            <thead className="bg-slate-100">
+                              <tr className="text-left text-slate-600">
+                                <th className="px-3 py-2">Batch</th>
+                                <th className="px-3 py-2">Qty</th>
+                                <th className="px-3 py-2">Expiry</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100">
+                              {item.batches.map((batch, bIdx) => (
+                                <tr key={bIdx} className="text-slate-700">
+                                  <td className="px-3 py-2">{batch.batchNumber || "N/A"}</td>
+                                  <td className="px-3 py-2">{batch.quantity ?? 0}</td>
+                                  <td className="px-3 py-2">{batch.expiryDate || "N/A"}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      ) : (
+                        <p className="mt-2 text-xs italic text-slate-500">No batch information</p>
+                      )}
+                    </div>
+                  ))}
                 </div>
               </div>
-            );
-          })()}
+
+              <div className="grid grid-cols-1 gap-4 rounded-xl border border-slate-200 bg-white p-5 sm:grid-cols-3">
+                <div>
+                  <p className="text-xs font-medium uppercase text-slate-500">Total Quantity</p>
+                  <p className="text-lg font-bold text-slate-900">{getReceiptTotals(selected).totalQty}</p>
+                </div>
+                <div>
+                  <p className="text-xs font-medium uppercase text-slate-500">Total Value</p>
+                  <p className="text-lg font-bold text-slate-900">
+                    {formatValue(getReceiptTotals(selected).totalValue)}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs font-medium uppercase text-slate-500">Units Used</p>
+                  <p className="text-base font-medium text-slate-800">
+                    {getReceiptTotals(selected).units.join(", ") || "—"}
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
-      </div>
-    </div>
-  </div>
-)}
+      )}
     </div>
   );
 }
