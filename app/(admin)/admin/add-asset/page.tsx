@@ -520,8 +520,8 @@ export default function AddAssetPage() {
 
             <div className="md:col-span-2">
               <span className="text-[15px] tracking-wide text-slate-800 font-semibold">
-  Stored At:
-</span>
+                Stored At:
+              </span>
 
               <div className="flex gap-4 w-full">
                 {/* Location */}
@@ -547,7 +547,9 @@ export default function AddAssetPage() {
                     <option value="">
                       {userMeta.level === "block"
                         ? userMeta.block || "This Block"
-                        : "Select Block"}
+                        : assignDistrict
+                          ? "Select Block"
+                          : "Please Select District First"}
                     </option>
 
                     {(blocksByDistrict[assignDistrict] || []).map((b) => (
@@ -556,6 +558,7 @@ export default function AddAssetPage() {
                       </option>
                     ))}
                   </select>
+
                 </div>
 
                 {/* Block */}
