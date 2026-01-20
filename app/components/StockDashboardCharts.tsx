@@ -629,7 +629,25 @@ export default function StockDashboardCharts({ stockStatusTrend, inventoryItems,
                 >
                   <ChevronLeft size={24} />
                 </button>
-                <h2 className="text-xl font-bold text-slate-900">{selectedCategory} Details</h2>
+                <div className="flex flex-col gap-0.5">
+                  <h2 className="text-xl font-bold text-slate-900">{selectedCategory} Details</h2>
+
+                  {/* Chart Legend - Below Title */}
+                  <div className="flex gap-3 mt-2">
+                    <div className="w-20 h-10 rounded-lg overflow-hidden border border-orange-200 shadow-sm">
+                      <div className="h-full bg-gradient-to-t from-[#ea580c] to-[#ffedd5] relative">
+                        <span className="absolute top-0 w-full text-center text-[12px] font-bold text-slate-800 pt-0.5">Inner</span>
+                        <span className="absolute bottom-0 w-full text-center text-[12px] font-bold text-white drop-shadow pb-0.5">Name</span>
+                      </div>
+                    </div>
+                    <div className="w-20 h-10 rounded-lg overflow-hidden border border-orange-200 shadow-sm">
+                      <div className="h-full bg-gradient-to-t from-[#ea580c] to-[#ffedd5] relative">
+                        <span className="absolute top-0 w-full text-center text-[12px] font-bold text-slate-800 pt-0.5">Outer</span>
+                        <span className="absolute bottom-0 w-full text-center text-[12px] font-bold text-white drop-shadow pb-0.5">Status</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
               </div>
 
               <div className="flex gap-3">

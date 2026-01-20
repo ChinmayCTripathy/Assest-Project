@@ -8,6 +8,17 @@ import PageHeader from "@/app/components/PageHeader";
 import { Badge } from "@/app/components/Badge";
 import { Eye, Filter, Pencil, QrCode, Trash2, Download } from "lucide-react";
 
+type AssetLocation = {
+  district: string;
+  block: string;
+  location: string;
+  statusBreakdown: {
+    active: number;
+    maintenance: number;
+    inStorage: number;
+  };
+};
+
 type SimpleAsset = {
   id: string;
   name: string;
@@ -20,15 +31,8 @@ type SimpleAsset = {
   level?: "state" | "district" | "block";
   district?: string;
   block?: string;
-  forwardedLocations?: ForwardLocation[];
+  locations?: AssetLocation[];
   parentId?: string;
-};
-
-type ForwardLocation = {
-  district: string;
-  block: string;
-  location: string;
-  quantity: number;
 };
 
 
@@ -73,12 +77,14 @@ export default function AssetListPage() {
   const [actionMessage, setActionMessage] = useState<string | null>(null);
   const [viewAsset, setViewAsset] = useState<SimpleAsset | null>(null);
   const [editAsset, setEditAsset] = useState<SimpleAsset | null>(null);
+  const [editLocationIndex, setEditLocationIndex] = useState(0); // Track which location is being edited
+  const [editSuccessMessage, setEditSuccessMessage] = useState<string | null>(null);
   const [metadata, setMetadata] = useState<{ districts: Record<string, string[]> } | null>(null);
 
   const [forwardingAsset, setForwardingAsset] = useState<SimpleAsset | null>(null);
   const [forwardItems, setForwardItems] = useState<ForwardItem[]>([]);
   const [totalQty, setTotalQty] = useState(0);
-  const [locationPopup, setLocationPopup] = useState<ForwardLocation[] | null>(null);
+  const [locationPopup, setLocationPopup] = useState<AssetLocation[] | null>(null);
 
 
   const usedQty = forwardItems.reduce((s, i) => s + (i.quantity ?? 0), 0);
@@ -271,37 +277,56 @@ export default function AssetListPage() {
 
   const saveAsset = async (asset: SimpleAsset) => {
     try {
-      if (!asset.name?.trim() || !asset.type?.trim() || !asset.category?.trim() || !asset.location?.trim()) {
+      // Recalculate total quantity from locations if available
+      let totalQty = asset.quantity;
+      if (asset.locations && asset.locations.length > 0) {
+        totalQty = asset.locations.reduce((sum, loc) =>
+          sum + (loc.statusBreakdown.active + loc.statusBreakdown.maintenance + loc.statusBreakdown.inStorage), 0
+        );
+      }
+
+      // Update the asset object with recalculated quantity
+      const assetToSave = { ...asset, quantity: totalQty };
+
+      if (!assetToSave.name?.trim() || !assetToSave.type?.trim() || !assetToSave.category?.trim() || !assetToSave.location?.trim()) {
         setError("Name, Type, Category, and Location are required.");
         return;
       }
-      if (!String(asset.value || "").trim()) {
+      if (!String(assetToSave.value || "").trim()) {
         setError("Asset value is required.");
         return;
       }
-      if (!asset.quantity || asset.quantity <= 0) {
+      if (!assetToSave.quantity || assetToSave.quantity <= 0) {
         setError("Quantity must be at least 1.");
         return;
       }
-      const res = await fetch(`${backendBase}/assets/admin-list/${encodeURIComponent(asset.id)}`, {
+      const res = await fetch(`${backendBase}/assets/admin-list/${encodeURIComponent(assetToSave.id)}`, {
         method: "PUT",
         headers: {
           "Content-Type": "application/json",
           ...(userEmail ? { "x-user-email": userEmail } : {}),
         },
         body: JSON.stringify({
-          ...asset,
-          quantity: Number(asset.quantity) || 1,
-          value: asset.value,
+          ...assetToSave,
+          quantity: Number(assetToSave.quantity) || 1,
+          value: assetToSave.value,
         }),
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
         throw new Error(data.error || "Update failed");
       }
-      setEditAsset(null);
-      setActionMessage("Asset updated");
+
+      setEditSuccessMessage("Changes Saved Successfully");
       setRefreshKey((k) => k + 1);
+
+      // Close modal after delay to show message
+      setTimeout(() => {
+        setEditSuccessMessage(null);
+        setEditAsset(null);
+      }, 1500);
+
+      setActionMessage("Asset updated");
     } catch (err: any) {
       setError(err.message || "Failed to update asset");
     }
@@ -577,51 +602,23 @@ export default function AssetListPage() {
                     <td className="px-2 py-2 text-slate-600">{asset.type}</td>
                     <td className="px-2 py-2 text-slate-600">{asset.category}</td>
                     <td className="px-2 py-2 text-slate-600">
-                      {asset.forwardedLocations && asset.forwardedLocations.length > 0 ? (
-                        asset.quantity === 0 ? (
-                          // Fully forwarded
-                          asset.forwardedLocations.length === 1 ? (
-                            <span>
-                              {asset.forwardedLocations[0].district}–{asset.forwardedLocations[0].block}
-                              {asset.forwardedLocations[0].location && `, ${asset.forwardedLocations[0].location}`}
-                            </span>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => setLocationPopup(asset.forwardedLocations!)}
-                              className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-600 hover:bg-blue-100 border border-blue-200"
-                            >
-                              Multiple Locations ({asset.forwardedLocations.length})
-                            </button>
-                          )
-                        ) : (
-                          // Partially forwarded (Split) -> Current + Forwarded
-                          <button
-                            type="button"
-                            onClick={() => {
-                              // Construct combined list: Current + Forwarded
-                              const currentLoc: ForwardLocation = {
-                                district: asset.district || "",
-                                block: asset.block || "",
-                                location: asset.location || "",
-                                quantity: asset.quantity || 0
-                              };
-                              setLocationPopup([currentLoc, ...asset.forwardedLocations!]);
-                            }}
-                            className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-600 hover:bg-blue-100 border border-blue-200"
-                          >
-                            Multiple Locations ({(asset.forwardedLocations.length + 1)})
-                          </button>
-                        )
+                      {asset.locations && asset.locations.length > 1 ? (
+                        <button
+                          type="button"
+                          onClick={() => setLocationPopup(asset.locations!)}
+                          className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-600 hover:bg-blue-100 border border-blue-200 transition-colors"
+                        >
+                          Multiple Locations ({asset.locations.length})
+                        </button>
                       ) : (
-                        <span>{asset.location}</span>
+                        <span>{asset.locations?.[0]?.location || asset.location}</span>
                       )}
                     </td>
 
                     <td className="px-2 py-2 text-slate-600">
                       {(() => {
-                        const hasForwards = (asset.forwardedLocations?.length || 0) > 0;
-                        if (!hasForwards) {
+                        const locs = asset.locations || [];
+                        if (locs.length <= 1) {
                           return (
                             <div className="flex flex-col text-xs">
                               <span className="font-semibold capitalize">{asset.level || "state"}</span>
@@ -631,18 +628,8 @@ export default function AssetListPage() {
                           );
                         }
 
-                        // Collect all locations
-                        const locs = [
-                          { l: asset.level || "state", d: asset.district, b: asset.block },
-                          ...(asset.forwardedLocations?.map(f => ({
-                            l: f.block ? "block" : f.district ? "district" : "state", // Infer level
-                            d: f.district,
-                            b: f.block
-                          })) || [])
-                        ];
-
                         const tooltip = locs.map(x =>
-                          `${x.l.toUpperCase()}: ${x.d || "State"}${x.b ? ` - ${x.b}` : ""}`
+                          `${x.district} - ${x.block}: ${x.location}`
                         ).join("\n");
 
                         return (
@@ -662,14 +649,10 @@ export default function AssetListPage() {
                     <td className="px-2 py-2 text-slate-900">{formatValue(asset.value)}</td>
                     <td className="px-2 py-2 text-slate-900">
                       {(() => {
-                        const mainQty = asset.quantity ?? 0;
-                        const forwardedQty = asset.forwardedLocations?.reduce((sum, loc) => sum + (loc.quantity || 0), 0) || 0;
-                        const total = mainQty + forwardedQty;
-
-                        const tooltip = [
-                          { d: asset.district, b: asset.block, q: mainQty },
-                          ...(asset.forwardedLocations?.map(f => ({ d: f.district, b: f.block, q: f.quantity })) || [])
-                        ].map(item => `${item.d || "State"} - ${item.b || "HQ"}: ${item.q}`).join("\n");
+                        const total = asset.quantity ?? 0;
+                        const tooltip = (asset.locations || []).map(l =>
+                          `${l.district} - ${l.block}: ${l.statusBreakdown.active + l.statusBreakdown.maintenance + l.statusBreakdown.inStorage} (A:${l.statusBreakdown.active}/M:${l.statusBreakdown.maintenance}/S:${l.statusBreakdown.inStorage})`
+                        ).join("\n");
 
                         return (
                           <div title={tooltip} className="cursor-help decoration-dashed underline decoration-slate-300 underline-offset-2">
@@ -742,13 +725,18 @@ export default function AssetListPage() {
                 let locLabel = "";
 
                 if (isMain) {
-                  maxQty = forwardingAsset.quantity || 0;
-                  locLabel = `${forwardingAsset.location || ""} (${forwardingAsset.district || "State"})`;
+                  // Assume index 0 is main if using "main" key? Or map "main" to 0.
+                  // For simplicity, let's say "main" = source index 0.
+                  const fLoc = forwardingAsset.locations?.[0];
+                  if (fLoc) {
+                    maxQty = fLoc.statusBreakdown.active || 0;
+                    locLabel = `${fLoc.location || ""} (${fLoc.district}-${fLoc.block})`;
+                  }
                 } else {
                   const locIdx = parseInt(source, 10);
-                  const fLoc = forwardingAsset.forwardedLocations?.[locIdx];
+                  const fLoc = forwardingAsset.locations?.[locIdx];
                   if (fLoc) {
-                    maxQty = fLoc.quantity || 0;
+                    maxQty = fLoc.statusBreakdown.active || 0;
                     locLabel = `${fLoc.location || ""} (${fLoc.district}-${fLoc.block})`;
                   }
                 }
@@ -771,26 +759,23 @@ export default function AssetListPage() {
                       <div className="flex items-center gap-4 border-b border-slate-200 pb-3 mb-1">
                         <span className="text-xs font-bold text-slate-500 uppercase tracking-wider min-w-[40px]">From</span>
 
-                        {(forwardingAsset.forwardedLocations || []).length > 0 ? (
+                        {forwardingAsset.locations && forwardingAsset.locations.length > 0 ? (
                           <div className="flex-1">
                             <select
                               value={item.source || "main"}
                               onChange={(e) => updateItem(index, { source: e.target.value })}
                               className="w-full bg-white border border-slate-300 rounded-md px-3 py-1.5 text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                             >
-                              <option value="main">
-                                {forwardingAsset.location || forwardingAsset.district || "Main Location"} — (Qty: {forwardingAsset.quantity})
-                              </option>
-                              {forwardingAsset.forwardedLocations?.map((loc, i) => (
+                              {forwardingAsset.locations.map((loc, i) => (
                                 <option key={i} value={i.toString()}>
-                                  {loc.district} - {loc.block} {loc.location ? `(${loc.location})` : ""} — (Qty: {loc.quantity})
+                                  {loc.district} - {loc.block} {loc.location ? `(${loc.location})` : ""} — (Qty: {loc.statusBreakdown.active})
                                 </option>
                               ))}
                             </select>
                           </div>
                         ) : (
                           <div className="flex-1 text-sm font-semibold text-slate-800">
-                            {locLabel} <span className="text-slate-500 font-normal ml-2">(Qty: {maxQty})</span>
+                            Main Location <span className="text-slate-500 font-normal ml-2">(Qty: {maxQty})</span>
                           </div>
                         )}
 
@@ -897,11 +882,12 @@ export default function AssetListPage() {
                     }
                     // Check against limits
                     if (usage["main"] > (forwardingAsset.quantity || 0)) return true;
-                    const fLocs = forwardingAsset.forwardedLocations || [];
+                    const fLocs = forwardingAsset.locations || [];
                     for (const k of Object.keys(usage)) {
-                      if (k === "main") continue;
+                      // if (k === "main") continue; // "main" is just index 0 or derived
                       const idx = parseInt(k, 10);
-                      if (usage[k] > (fLocs[idx]?.quantity || 0)) return true;
+                      if (isNaN(idx)) continue;
+                      if (usage[k] > (fLocs[idx]?.statusBreakdown.active || 0)) return true;
                     }
                     return false;
                   })()}
@@ -990,61 +976,156 @@ export default function AssetListPage() {
                   onChange={(e) => setEditAsset({ ...editAsset, category: e.target.value })}
                 />
               </div>
-              <div>
-                <label className="text-sm font-semibold text-slate-800">Location</label>
-                <input
-                  className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
-                  value={editAsset.location}
-                  onChange={(e) => setEditAsset({ ...editAsset, location: e.target.value })}
-                />
-              </div>
-              <div>
-                <label className="text-sm font-semibold text-slate-800">Status</label>
-                <select
-                  className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
-                  value={editAsset.status}
-                  onChange={(e) => setEditAsset({ ...editAsset, status: e.target.value })}
-                >
-                  <option value="Active">Active</option>
-                  <option value="Maintenance">Maintenance</option>
-                  <option value="In Storage">In Storage</option>
-                </select>
-              </div>
-              <div>
-                <label className="text-sm font-semibold text-slate-800">Quantity</label>
-                <input
-                  className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
-                  type="number"
-                  min={1}
-                  value={editAsset.quantity ?? 1}
-                  onChange={(e) => setEditAsset({ ...editAsset, quantity: Number(e.target.value) || 1 })}
-                />
-              </div>
-              <div>
-                <label className="text-sm font-semibold text-slate-800">Value per Unit</label>
-                <input
-                  className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
-                  value={editAsset.value}
-                  onChange={(e) => setEditAsset({ ...editAsset, value: e.target.value })}
-                />
-              </div>
-              <div className="md:col-span-2">
-                <label className="text-sm font-semibold text-slate-800">Total Value</label>
-                <input
-                  disabled
-                  className="mt-1 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-500"
-                  value={(() => {
-                    const v = parseFloat((editAsset.value || "").replace(/[^0-9.]/g, "") || "0");
-                    const q = editAsset.quantity ?? 1;
-                    const t = v * q;
-                    return t > 0 ? `₹${t.toFixed(2)}` : "₹0";
-                  })()}
-                />
+              <div className="md:col-span-2 space-y-4">
+                {/* Location Selection Dropdown */}
+                <div className="bg-slate-50 p-3 rounded-lg border border-slate-200">
+                  <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-2">Select Location to Edit</label>
+                  <div className="flex gap-2">
+                    <select
+                      className="flex-1 text-sm border-slate-300 rounded-md shadow-sm focus:border-blue-500 focus:ring-blue-500"
+                      value={editLocationIndex}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        if (val === "new") {
+                          const newLoc: AssetLocation = {
+                            district: districts[0] || "",
+                            block: "",
+                            location: "New Location",
+                            statusBreakdown: { active: 0, maintenance: 0, inStorage: 0 }
+                          };
+                          const newLocs = [...(editAsset.locations || []), newLoc];
+                          setEditAsset({ ...editAsset, locations: newLocs });
+                          setEditLocationIndex(newLocs.length - 1);
+                        } else {
+                          setEditLocationIndex(Number(val));
+                        }
+                      }}
+                    >
+                      {editAsset.locations?.map((l, i) => (
+                        <option key={i} value={i}>{l.district} - {l.block} ({l.location})</option>
+                      ))}
+                      <option value="new">+ Add New Location</option>
+                    </select>
+                    {editAsset.locations && editAsset.locations.length > 1 && (
+                      <button
+                        onClick={() => {
+                          if (!confirm("Remove this location?")) return;
+                          const newLocs = editAsset.locations!.filter((_, i) => i !== editLocationIndex);
+                          setEditAsset({ ...editAsset, locations: newLocs });
+                          setEditLocationIndex(0);
+                        }}
+                        className="text-rose-600 hover:bg-rose-50 px-2 rounded"
+                        title="Remove Location"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* Fields for Selected Location */}
+                {editAsset.locations && editAsset.locations[editLocationIndex] && (
+                  <div className="grid gap-3 md:grid-cols-2 p-1">
+                    <div>
+                      <label className="text-xs font-semibold text-slate-600">District</label>
+                      <select
+                        className="w-full rounded border-slate-300 text-sm"
+                        value={editAsset.locations[editLocationIndex].district}
+                        onChange={(e) => {
+                          const newLocs = [...editAsset.locations!];
+                          newLocs[editLocationIndex] = { ...newLocs[editLocationIndex], district: e.target.value, block: "" };
+                          setEditAsset({ ...editAsset, locations: newLocs });
+                        }}
+                      >
+                        {districts.map(d => <option key={d} value={d}>{d}</option>)}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="text-xs font-semibold text-slate-600">Block</label>
+                      <select
+                        className="w-full rounded border-slate-300 text-sm"
+                        value={editAsset.locations[editLocationIndex].block}
+                        onChange={(e) => {
+                          const newLocs = [...editAsset.locations!];
+                          newLocs[editLocationIndex] = { ...newLocs[editLocationIndex], block: e.target.value };
+                          setEditAsset({ ...editAsset, locations: newLocs });
+                        }}
+                      >
+                        <option value="">Select Block</option>
+                        {(blocksByDistrict[editAsset.locations[editLocationIndex].district] || []).map(b => <option key={b} value={b}>{b}</option>)}
+                      </select>
+                    </div>
+                    <div className="md:col-span-2">
+                      <label className="text-xs font-semibold text-slate-600">Specific Location Name</label>
+                      <input
+                        className="w-full rounded border-slate-300 text-sm"
+                        value={editAsset.locations[editLocationIndex].location}
+                        onChange={(e) => {
+                          const newLocs = [...editAsset.locations!];
+                          newLocs[editLocationIndex] = { ...newLocs[editLocationIndex], location: e.target.value };
+                          setEditAsset({ ...editAsset, locations: newLocs });
+                        }}
+                      />
+                    </div>
+
+                    <div className="md:col-span-2 border-t pt-2 mt-2">
+                      <label className="text-xs font-bold text-slate-500 uppercase">Status Breakdown</label>
+                      <div className="grid grid-cols-3 gap-2 mt-2">
+                        <div>
+                          <label className="text-[10px] uppercase font-bold text-emerald-600">Active</label>
+                          <input
+                            type="number" min={0}
+                            className="w-full rounded border-slate-300 text-sm"
+                            value={editAsset.locations[editLocationIndex].statusBreakdown.active}
+                            onChange={(e) => {
+                              const newLocs = [...editAsset.locations!];
+                              newLocs[editLocationIndex].statusBreakdown.active = Number(e.target.value);
+                              setEditAsset({ ...editAsset, quantity: undefined, locations: newLocs }); // quantity auto-calc on save
+                            }}
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[10px] uppercase font-bold text-amber-600">Maintenance</label>
+                          <input
+                            type="number" min={0}
+                            className="w-full rounded border-slate-300 text-sm"
+                            value={editAsset.locations[editLocationIndex].statusBreakdown.maintenance}
+                            onChange={(e) => {
+                              const newLocs = [...editAsset.locations!];
+                              newLocs[editLocationIndex].statusBreakdown.maintenance = Number(e.target.value);
+                              setEditAsset({ ...editAsset, quantity: undefined, locations: newLocs });
+                            }}
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[10px] uppercase font-bold text-slate-500">In Storage</label>
+                          <input
+                            type="number" min={0}
+                            className="w-full rounded border-slate-300 text-sm"
+                            value={editAsset.locations[editLocationIndex].statusBreakdown.inStorage}
+                            onChange={(e) => {
+                              const newLocs = [...editAsset.locations!];
+                              newLocs[editLocationIndex].statusBreakdown.inStorage = Number(e.target.value);
+                              setEditAsset({ ...editAsset, quantity: undefined, locations: newLocs });
+                            }}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
+
+            {editSuccessMessage && (
+              <div className="mt-3 text-center text-sm font-semibold text-emerald-600 bg-emerald-50 py-1 rounded">
+                {editSuccessMessage}
+              </div>
+            )}
+
             <div className="mt-4 flex justify-end gap-2">
               <button
-                className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700"
+                className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
                 onClick={() => setEditAsset(null)}
               >
                 Cancel
@@ -1060,24 +1141,26 @@ export default function AssetListPage() {
         </div>
       )}
       {/* Location Popup Modal - Moved to root */}
-      {locationPopup && (
-        <LocationSearchModal
-          locations={locationPopup}
-          onClose={() => setLocationPopup(null)}
-        />
-      )}
-    </div>
+      {
+        locationPopup && (
+          <LocationSearchModal
+            locations={locationPopup}
+            onClose={() => setLocationPopup(null)}
+          />
+        )
+      }
+    </div >
   );
 }
 
-function LocationSearchModal({ locations, onClose }: { locations: ForwardLocation[], onClose: () => void }) {
+function LocationSearchModal({ locations, onClose }: { locations: AssetLocation[], onClose: () => void }) {
   const [query, setQuery] = useState("");
 
   const filtered = locations.filter(loc =>
     loc.district.toLowerCase().includes(query.toLowerCase()) ||
     loc.block.toLowerCase().includes(query.toLowerCase()) ||
     (loc.location || "").toLowerCase().includes(query.toLowerCase()) ||
-    String(loc.quantity).includes(query)
+    String(loc.statusBreakdown.active + loc.statusBreakdown.maintenance + loc.statusBreakdown.inStorage).includes(query)
   );
 
   return (
@@ -1085,7 +1168,7 @@ function LocationSearchModal({ locations, onClose }: { locations: ForwardLocatio
       <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl flex flex-col max-h-[80vh]">
         <div className="flex justify-between items-center mb-4 border-b pb-2">
           <h3 className="text-lg font-bold text-slate-800">
-            Forwarded Locations
+            All Locations
           </h3>
           <button
             onClick={onClose}
@@ -1125,7 +1208,7 @@ function LocationSearchModal({ locations, onClose }: { locations: ForwardLocatio
                         {loc.location && <div className="text-xs text-slate-500">{loc.location}</div>}
                       </td>
                       <td className="px-4 py-2.5 text-right font-medium text-slate-700">
-                        {loc.quantity}
+                        {loc.statusBreakdown.active + loc.statusBreakdown.maintenance + loc.statusBreakdown.inStorage}
                       </td>
                     </tr>
                   ))}
