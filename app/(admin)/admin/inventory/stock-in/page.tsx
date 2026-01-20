@@ -821,15 +821,6 @@ const handleStockInClick = async () => {
           </div>
           
           {/* Stock In button at bottom right */}
-<div className="mt-4 flex justify-end">
-<button
-  onClick={submit}
-  className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white"
->
-  Stock In
-</button>
-
-</div>
         </Card>
         <div className="space-y-4">
           <Card className="p-4">

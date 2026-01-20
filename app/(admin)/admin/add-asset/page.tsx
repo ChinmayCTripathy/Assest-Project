@@ -576,20 +576,7 @@ export default function AddAssetPage() {
   </select>
 </div>
 
-    {/* Level */}
-    <div className="flex-1 flex flex-col">
-      <label className="text-sm font-semibold text-slate-800">Level</label>
-      <select
-        className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm"
-        value={level}
-        onChange={(e) => setLevel(e.target.value)}
-      >
-        <option value="">Select Level</option>
-        <option value="state">State</option>
-        <option value="district">District</option>
-        <option value="block">Block</option>
-      </select>
-    </div>
+    
   </div>
 </div>
         </div>
