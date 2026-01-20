@@ -4,6 +4,7 @@
 import { useState, useMemo } from "react";
 import { BrainCircuit, Loader2, TrendingUp, AlertCircle, RefreshCcw, Search, Filter } from "lucide-react";
 import { Card } from "@/app/components/Card";
+import { AssetHealthSection } from "@/app/components/AssetHealthSection";
 
 interface ForecastItem {
     id: string;
@@ -281,14 +282,8 @@ export default function DemandForecastPage() {
                             {typeFilter === "All" && (
                                 <select
                                     className="px-3 py-2 text-sm rounded-lg border border-slate-200 bg-white"
-                                    value={assetFilter.category} // Reuse assetFilter.category for global category for now to valid state, or I should have added globalCategory state. 
-                                    // Actually, let's use a specialized state for Global. I'll add `globalCategory` state in full rewrite.
-                                    // Since I can't easily add state in this tool call without replacing the top block again (which I am doing), I will implement `globalCategory`.
-                                    onChange={(e) => setAssetFilter(prev => ({ ...prev, category: e.target.value }))} // Using assetFilter.category as dummy for now?
-                                // No, that will mess up Asset tab.
-                                // I will just display "Category: All" and use Search for "All" tab as fallback if I don't add state.
-                                // BUT I AM REPLACING THE STATE BLOCK.
-                                // So I CAN add `globalCategory` state.
+                                    value={assetFilter.category}
+                                    onChange={(e) => setAssetFilter(prev => ({ ...prev, category: e.target.value }))}
                                 >
                                     <option value="All">Category: All</option>
                                     <optgroup label="Asset Categories">
@@ -304,6 +299,11 @@ export default function DemandForecastPage() {
                             Showing {filteredForecasts.length} items
                         </div>
                     </div>
+
+                    {/* NEW: Asset Health Prediction Section */}
+                    {generated && typeFilter !== "Inventory" && (
+                        <AssetHealthSection base={base} />
+                    )}
 
                     <div className="grid gap-4">
                         {filteredForecasts.map((item) => (

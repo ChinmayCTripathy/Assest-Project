@@ -41,9 +41,11 @@ export const navGroups: NavGroup[] = [
     items: [
       { label: "AI Insights", href: "/admin/ai-analytics/insights" },
       { label: "Demand Forecast", href: "/admin/analytics/forecast" },
+      { label: "Risk Forecasting", href: "/admin/analytics/risk-forecasting" },
       { label: "Expiry Prediction", href: "/admin/ai-analytics/expiry-prediction" },
       { label: "Breakdown Prediction", href: "/admin/analytics/breakdown-prediction" },
       { label: "Maintenance Prediction", href: "/admin/ai-analytics/maintenance-prediction" },
+      { label: "Emergency Preparedness", href: "/admin/ai-analytics/emergency" },
       { label: "Fraud Detection", href: "/admin/ai-analytics/fraud-detection" },
     ],
   },
@@ -63,6 +65,7 @@ export const navGroups: NavGroup[] = [
     items: [
       { label: "Generate Report", href: "/admin/audit-reports/generate-report" },
       { label: "Audit Log", href: "/admin/audit-reports/audit-log" },
+      { label: "Critical Assets Audit", href: "/admin/audit/critical-assets" },
       { label: "Depreciation Calculator", href: "/admin/audit-reports/depreciation-calculator" },
     ],
   },
