@@ -89,7 +89,7 @@ export default function AddAssetPage() {
 
 
 
-  
+
   const handleTypeChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const val = e.target.value;
     if (val === "Others") {
@@ -355,41 +355,41 @@ export default function AddAssetPage() {
             </div>
 
             <div className="flex gap-3">
-  {/* Procured By - wide */}
-<div className="flex gap-3 flex-1">
-  {/* Procured By */}
-  <div className="flex-3">
-    <label className="text-sm font-semibold text-slate-800">
-      Procured By *
-    </label>
-    <input
-      required
-      className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm"
-      placeholder="Enter Procured By"
-      value={form.location}
-      onChange={(e) => setForm({ ...form, location: e.target.value })}
-    />
-  </div>
+              {/* Procured By - wide */}
+              <div className="flex gap-3 flex-1">
+                {/* Procured By */}
+                <div className="flex-3">
+                  <label className="text-sm font-semibold text-slate-800">
+                    Procured By *
+                  </label>
+                  <input
+                    required
+                    className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm"
+                    placeholder="Enter Procured By"
+                    value={form.location}
+                    onChange={(e) => setForm({ ...form, location: e.target.value })}
+                  />
+                </div>
 
-  {/* Label - same height aligned */}
-  <div className="w-36 mt-[26px]">
-    <select
-      className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm"
-      value={procuredLevel}
-      onChange={(e) => setProcuredLevel(e.target.value)}
-    >
-      <option value="" >Level</option>
-      <option value="state">State</option>
-      <option value="district">District</option>
-      <option value="block">Block</option>
-    </select>
-  </div>
-</div>
+                {/* Label - same height aligned */}
+                <div className="w-36 mt-[26px]">
+                  <select
+                    className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm"
+                    value={procuredLevel}
+                    onChange={(e) => setProcuredLevel(e.target.value)}
+                  >
+                    <option value="" >Select Level</option>
+                    <option value="state">State</option>
+                    <option value="district">District</option>
+                    <option value="block">Block</option>
+                  </select>
+                </div>
+              </div>
 
-</div>
+            </div>
 
 
-            
+
 
             <div>
               <label className="text-sm font-semibold text-slate-800">Asset Type *</label>
@@ -518,68 +518,70 @@ export default function AddAssetPage() {
               />
             </div>
 
-<div className="md:col-span-2">
-  <div className="flex gap-4 w-full">
-    {/* Location */}
-    <div className="flex-1 flex flex-col">
-      <label className="text-sm font-semibold text-slate-800">Location</label>
-      <input
-        className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm"
-        placeholder="Enter location"
-        value={location}
-        onChange={(e) => setLocation(e.target.value)}
-      />
-    </div>
+            <div className="md:col-span-2">
+              <span className="text-[15px] tracking-wide text-slate-800 font-semibold">
+  Stored At:
+</span>
 
-    {/* Block */}
-<div className="flex-1 flex flex-col">
-  <label className="text-sm font-semibold text-slate-800">Stored At – District</label>
-  <select
-    className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm"
-    value={assignDistrict}
-    onChange={(e) => {
-      const district = e.target.value;
-      setAssignDistrict(district);  // For block list
-      setAssignBlock("");           // Reset block when district changes
-    }}
-  >
-    <option value="">Select District</option>
-    {districts.map((d) => (
-      <option key={d} value={d}>
-        {d.charAt(0).toUpperCase() + d.slice(1)}
-      </option>
-    ))}
-  </select>
-</div>
+              <div className="flex gap-4 w-full">
+                {/* Location */}
+                <div className="flex-1 flex flex-col">
+                  <label className="text-sm font-semibold text-slate-800">Location</label>
+                  <input
+                    className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm"
+                    placeholder="Enter location"
+                    value={location}
+                    onChange={(e) => setLocation(e.target.value)}
+                  />
+                </div>
 
+                {/* District */}
+                <div className="flex-1 flex flex-col">
+                  <label className="text-sm font-semibold text-slate-800">Block</label>
+                  <select
+                    className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm"
+                    value={assignBlock}
+                    onChange={(e) => setAssignBlock(e.target.value)}
+                    disabled={userMeta.level === "block"}
+                  >
+                    <option value="">
+                      {userMeta.level === "block"
+                        ? userMeta.block || "This Block"
+                        : "Select Block"}
+                    </option>
 
-    {/* District */}
-<div className="flex-1 flex flex-col">
-  <label className="text-sm font-semibold text-slate-800">Stored At – Block</label>
-  <select
-    className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm"
-    value={assignBlock}
-    onChange={(e) => setAssignBlock(e.target.value)}
-    disabled={userMeta.level === "block"}
-  >
-    <option value="">
-      {userMeta.level === "block"
-        ? userMeta.block || "This Block"
-        : "Select Block"}
-    </option>
+                    {(blocksByDistrict[assignDistrict] || []).map((b) => (
+                      <option key={b} value={b}>
+                        {b}
+                      </option>
+                    ))}
+                  </select>
+                </div>
 
-    {(blocksByDistrict[assignDistrict] || []).map((b) => (
-      <option key={b} value={b}>
-        {b}
-      </option>
-    ))}
-  </select>
-</div>
+                {/* Block */}
+                <div className="flex-1 flex flex-col">
+                  <label className="text-sm font-semibold text-slate-800">District</label>
+                  <select
+                    className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm"
+                    value={assignDistrict}
+                    onChange={(e) => {
+                      const district = e.target.value;
+                      setAssignDistrict(district);  // For block list
+                      setAssignBlock("");           // Reset block when district changes
+                    }}
+                  >
+                    <option value="">Select District</option>
+                    {districts.map((d) => (
+                      <option key={d} value={d}>
+                        {d.charAt(0).toUpperCase() + d.slice(1)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
 
-    
-  </div>
-</div>
-        </div>
+              </div>
+            </div>
+          </div>
 
           {error && <p className="text-sm font-medium text-rose-600">{error}</p>}
 
