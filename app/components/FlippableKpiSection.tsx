@@ -40,7 +40,8 @@ export default function FlippableKpiSection({
 
     // We use a fixed min-height to ensure the banner looks substantial
     // and approximates the height of the single-row KPI cards.
-    const containerHeightClass = isFlipped ? "h-auto" : "h-40";
+    // Adjusted to h-[120px] to accommodate slight sub-pixel variance in content height.
+    const containerHeightClass = isFlipped ? "h-auto" : "h-[120px]";
 
     return (
         <div
@@ -60,7 +61,7 @@ export default function FlippableKpiSection({
                 <div
                     onClick={() => setIsFlipped(true)}
                     className={`
-            absolute inset-0 w-full h-40
+            absolute inset-0 w-full h-[120px]
             cursor-pointer rounded-2xl border-2
             flex flex-col items-center justify-center gap-2
             backface-hidden hover:scale-[1.01] transition-transform

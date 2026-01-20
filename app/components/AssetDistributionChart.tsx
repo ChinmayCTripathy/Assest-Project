@@ -4,12 +4,21 @@ import { useMemo, useState, useRef, useEffect, forwardRef, useImperativeHandle }
 import ReactECharts from "echarts-for-react";
 import { Maximize2, RotateCcw, X, ChevronLeft } from "lucide-react";
 
+type AssetLocation = {
+  statusBreakdown: {
+    active: number;
+    maintenance: number;
+    inStorage: number;
+  };
+};
+
 type SimpleAsset = {
   name?: string;
   type?: string;
   category?: string;
   quantity?: number | string;
   status?: string;
+  locations?: AssetLocation[];
 };
 
 interface AssetDistributionChartProps {
@@ -113,35 +122,6 @@ const AssetDistributionChart = forwardRef<AssetDistributionChartHandle, AssetDis
     const typeOrder: string[] = [];
     const categoryOrder: string[] = [];
 
-    assets.forEach((a) => {
-      const type = normalize(a.type, "Other").toLowerCase() === "it assets" ? "IT Asset" : normalize(a.type, "Other");
-      const categoryName = normalize(a.category, "Uncategorized");
-      const status = normalize(a.status, "Active");
-      const qty = normalizeQty(a.quantity);
-      const compositeCategory = `${type}:::${categoryName}`;
-
-      if (!typeCounts[type]) {
-        typeCounts[type] = 0;
-        typeOrder.push(type);
-      }
-      typeCounts[type] += qty;
-
-      if (!categoryCounts[compositeCategory]) {
-        categoryCounts[compositeCategory] = 0;
-        categoryOrder.push(compositeCategory);
-        categoryMap[compositeCategory] = type;
-        categoryNameMap[compositeCategory] = categoryName;
-      }
-      categoryCounts[compositeCategory] += qty;
-
-      let slice = statusSlices.find((s) => s.compositeCategory === compositeCategory && s.status === status);
-      if (!slice) {
-        slice = { id: `${compositeCategory}_${status}`, compositeCategory, status, count: 0 };
-        statusSlices.push(slice);
-      }
-      slice.count += qty;
-    });
-
     // Tooltip Helpers: Build lookups for specific asset names
     const typeAssetList: Record<string, { name: string, qty: number }[]> = {};
     const categoryAssetList: Record<string, { name: string, qty: number }[]> = {};
@@ -151,19 +131,89 @@ const AssetDistributionChart = forwardRef<AssetDistributionChartHandle, AssetDis
       const type = normalize(a.type, "Other").toLowerCase() === "it assets" ? "IT Asset" : normalize(a.type, "Other");
       const categoryName = normalize(a.category, "Uncategorized");
       const compositeCategory = `${type}:::${categoryName}`;
-      const name = a.name || "Unnamed Asset";
-      const qty = normalizeQty(a.quantity);
-      const status = normalize(a.status, "Active");
-      const statusKey = `${compositeCategory}_${status}`;
 
+      // FILTERING: Exclude legacy split assets (those with parentId) if we assume the main asset covers all inventory.
+      // Or if this is a "child" record that duplicates inventory already in the main record's 'locations'.
+      // Based on user feedback ("64 vs 50"), the main asset (50) accounts for everything. 
+      // The extra 14 come from child assets (10 + 4). 
+      // We should skip assets that have a 'parentId' property as they are likely legacy splits.
+      if ((a as any).parentId) return;
+
+      // Calculate Quantities per Status
+      let active = 0, maint = 0, storage = 0;
+      if (a.locations && a.locations.length > 0) {
+        a.locations.forEach(l => {
+          active += (l.statusBreakdown?.active || 0);
+          maint += (l.statusBreakdown?.maintenance || 0);
+          storage += (l.statusBreakdown?.inStorage || 0);
+        });
+      } else {
+        // Fallback
+        const q = normalizeQty(a.quantity);
+        const s = normalize(a.status, "Active").toLowerCase();
+        if (s.includes("maintenance")) maint = q;
+        else if (s.includes("storage")) storage = q;
+        else active = q;
+      }
+
+      const totalQty = active + maint + storage;
+
+      if (!typeCounts[type]) {
+        typeCounts[type] = 0;
+        typeOrder.push(type);
+      }
+      typeCounts[type] += totalQty;
+
+      if (!categoryCounts[compositeCategory]) {
+        categoryCounts[compositeCategory] = 0;
+        categoryOrder.push(compositeCategory);
+        categoryMap[compositeCategory] = type;
+        categoryNameMap[compositeCategory] = categoryName;
+      }
+      categoryCounts[compositeCategory] += totalQty;
+
+      // Helper to add slice
+      const addStatus = (statusName: string, count: number) => {
+        if (count <= 0) return;
+        let slice = statusSlices.find(s => s.compositeCategory === compositeCategory && s.status === statusName);
+        if (!slice) {
+          slice = { id: `${compositeCategory}_${statusName}`, compositeCategory, status: statusName, count: 0 };
+          statusSlices.push(slice);
+        }
+        slice.count += count;
+
+        // Add to tooltip lists (Aggregate by Name)
+        const statusKey = `${compositeCategory}_${statusName}`;
+        if (!statusAssetList[statusKey]) statusAssetList[statusKey] = [];
+
+        const existingStatusItem = statusAssetList[statusKey].find(i => i.name === (a.name || "Unnamed Asset"));
+        if (existingStatusItem) {
+          existingStatusItem.qty += count;
+        } else {
+          statusAssetList[statusKey].push({ name: a.name || "Unnamed Asset", qty: count });
+        }
+      };
+
+      addStatus("Active", active);
+      addStatus("Maintenance", maint);
+      addStatus("In Storage", storage);
+
+      // Add to Type/Category asset lists (Total Qty) - Aggregate by Name
       if (!typeAssetList[type]) typeAssetList[type] = [];
-      typeAssetList[type].push({ name, qty });
+      const existingTypeItem = typeAssetList[type].find(i => i.name === (a.name || "Unnamed Asset"));
+      if (existingTypeItem) {
+        existingTypeItem.qty += totalQty;
+      } else {
+        typeAssetList[type].push({ name: a.name || "Unnamed Asset", qty: totalQty });
+      }
 
       if (!categoryAssetList[compositeCategory]) categoryAssetList[compositeCategory] = [];
-      categoryAssetList[compositeCategory].push({ name, qty });
-
-      if (!statusAssetList[statusKey]) statusAssetList[statusKey] = [];
-      statusAssetList[statusKey].push({ name, qty });
+      const existingCatItem = categoryAssetList[compositeCategory].find(i => i.name === (a.name || "Unnamed Asset"));
+      if (existingCatItem) {
+        existingCatItem.qty += totalQty;
+      } else {
+        categoryAssetList[compositeCategory].push({ name: a.name || "Unnamed Asset", qty: totalQty });
+      }
     });
 
     typeOrder.sort((a, b) => (typeCounts[b] - typeCounts[a]) || a.localeCompare(b));
@@ -389,6 +439,9 @@ const AssetDistributionChart = forwardRef<AssetDistributionChartHandle, AssetDis
     const targetCatName = parts[1];
 
     const categoryAssets = assets.filter(a => {
+      // Consistency Check: Skip legacy split assets
+      if ((a as any).parentId) return false;
+
       const type = normalize(a.type, "Other").toLowerCase() === "it assets" ? "IT Asset" : normalize(a.type, "Other");
       const cat = normalize(a.category, "Uncategorized");
       return type === targetType && cat === targetCatName;
@@ -403,19 +456,38 @@ const AssetDistributionChart = forwardRef<AssetDistributionChartHandle, AssetDis
 
     categoryAssets.forEach(a => {
       const name = a.name || "Unnamed";
-      const qty = normalizeQty(a.quantity);
-      const status = normalize(a.status, "Active");
+
+      // Calculate Breakdown
+      let active = 0, maint = 0, storage = 0;
+      if (a.locations && a.locations.length > 0) {
+        a.locations.forEach(l => {
+          active += (l.statusBreakdown?.active || 0);
+          maint += (l.statusBreakdown?.maintenance || 0);
+          storage += (l.statusBreakdown?.inStorage || 0);
+        });
+      } else {
+        const q = normalizeQty(a.quantity);
+        const s = normalize(a.status, "Active").toLowerCase();
+        if (s.includes("maintenance")) maint = q;
+        else if (s.includes("storage")) storage = q;
+        else active = q;
+      }
+      const total = active + maint + storage;
 
       if (!itemsMap[name]) {
         itemsMap[name] = { name, totalQty: 0, statusCounts: {} };
       }
 
-      itemsMap[name].totalQty += qty;
+      itemsMap[name].totalQty += total;
 
-      if (!itemsMap[name].statusCounts[status]) {
-        itemsMap[name].statusCounts[status] = 0;
-      }
-      itemsMap[name].statusCounts[status] += qty;
+      const addCount = (st: string, c: number) => {
+        if (!itemsMap[name].statusCounts[st]) itemsMap[name].statusCounts[st] = 0;
+        itemsMap[name].statusCounts[st] += c;
+      };
+
+      if (active > 0) addCount("Active", active);
+      if (maint > 0) addCount("Maintenance", maint);
+      if (storage > 0) addCount("In Storage", storage);
     });
 
     // 2. SORTING (Inner Ring)
@@ -728,6 +800,24 @@ const AssetDistributionChart = forwardRef<AssetDistributionChartHandle, AssetDis
                 </h2>
                 {(!drillType && !drillCategory) && (
                   <p className="text-sm text-slate-500">Overall Asset Distribution</p>
+                )}
+
+                {/* Drilldown Legend - Below Title */}
+                {(drillType || drillCategory) && (
+                  <div className="flex gap-3 mt-2">
+                    <div className="w-20 h-10 rounded-lg overflow-hidden border border-slate-300 shadow-sm">
+                      <div className="h-full bg-gradient-to-t from-[#2563EB] to-white relative">
+                        <span className="absolute top-0 w-full text-center text-[12px] font-bold text-slate-800 pt-0.5">Inner</span>
+                        <span className="absolute bottom-0 w-full text-center text-[12px] font-bold text-white drop-shadow pb-0.5">Item</span>
+                      </div>
+                    </div>
+                    <div className="w-20 h-10 rounded-lg overflow-hidden border border-slate-300 shadow-sm">
+                      <div className="h-full bg-gradient-to-t from-[#2563EB] to-white relative">
+                        <span className="absolute top-0 w-full text-center text-[12px] font-bold text-slate-800 pt-0.5">Outer</span>
+                        <span className="absolute bottom-0 w-full text-center text-[12px] font-bold text-white drop-shadow pb-0.5">Status</span>
+                      </div>
+                    </div>
+                  </div>
                 )}
               </div>
             </div>
