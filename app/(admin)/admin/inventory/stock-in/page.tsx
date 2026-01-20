@@ -5,6 +5,8 @@ import { Card } from "@/app/components/Card";
 import PageHeader from "@/app/components/PageHeader";
 import { stockInDefaultItem, stockInGuidelines } from "@/lib/mockData/inventory";
 import { DateInput } from "@/app/components/DateInput";
+import { useRouter } from "next/navigation";
+
 
 type BatchRow = { batchNumber: string; quantity: string | number; expiryDate: string };
 type StockInBaseItem = {
@@ -30,6 +32,7 @@ type StockInItem = StockInBaseItem & {
 };
 
 export default function StockInPage() {
+  const router = useRouter();
   const base = process.env.NEXT_PUBLIC_BACKEND_URL || "";
   const createItem = (): StockInItem => ({
     ...(stockInDefaultItem as StockInBaseItem),
@@ -64,6 +67,76 @@ export default function StockInPage() {
   const normalizeNumberInput = (value: string) => value.replace(/[^\d]/g, "");
   const normalizeDecimalInput = (value: string) => value.replace(/[^\d.]/g, "");
   const normalizeName = (value: string) => value.trim().toLowerCase();
+const handleStockInClick = async () => {
+  setMessage(null);
+  setFormError(null);
+  
+  // Ensure batch confirmation
+  if (!ensureBatchConfirmed("submit")) return;
+
+  // Validate receipt
+  if (!receipt.receiptDate || !receipt.vendorName || !receipt.vendorContact || !receipt.warehouseLocation) {
+    setFormError("Receipt Date, Vendor Name, Vendor Contact, and Warehouse Location are required.");
+    return;
+  }
+  if (!/^\d{10}$/.test(receipt.vendorContact)) {
+    setFormError("Vendor Contact must be a 10-digit phone number.");
+    return;
+  }
+
+  setSaving(true);
+  try {
+    const userEmail = sessionStorage.getItem("userEmail") || localStorage.getItem("userEmail") || "";
+    const userRole = sessionStorage.getItem("userRole") || localStorage.getItem("userRole") || "";
+    const userLevel = sessionStorage.getItem("userLevel") || localStorage.getItem("userLevel") || "";
+
+    const res = await fetch(`${base}/inventory/stock-in`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "ngrok-skip-browser-warning": "true",
+        ...(userEmail ? { "x-user-email": userEmail } : {}),
+        ...(userRole ? { "x-user-role": userRole } : {}),
+        ...(userLevel ? { "x-user-level": userLevel } : {}),
+      },
+      body: JSON.stringify({
+        ...receipt,
+        items: items.map((i) => ({
+          name: i.name,
+          quantity: Number(i.quantity),
+          unit: i.unit,
+          batchNumber: (i as any).batch || (i as any).batchNumber,
+          expiryDate: (i as any).expiry || (i as any).expiryDate,
+          minRequired: Number((i as any).minRequired),
+          reorderPoint: Number((i as any).reorderPoint),
+          maxLimit: Number((i as any).maxRecommended),
+          category: (i as any).category,
+          value: Number((i as any).value),
+          batches: Array.isArray(i.batches)
+            ? i.batches.map((batch) => ({
+                batchNumber: batch.batchNumber,
+                quantity: Number(batch.quantity),
+                expiryDate: batch.expiryDate,
+              }))
+            : [],
+        })),
+      }),
+    });
+
+    if (!res.ok) throw new Error("Failed to save stock in");
+
+    setMessage("Stock in recorded successfully.");
+
+    // Redirect to warehouse inventory page
+    router.push("/admin/inventory/warehouse-inventory");
+  } catch (err) {
+    setMessage("Failed to record stock in");
+  } finally {
+    setSaving(false);
+  }
+};
+
+
   const normalizeExpiry = (value: string) => {
     const trimmed = value.trim();
     if (!trimmed) return "";
@@ -746,6 +819,17 @@ export default function StockInPage() {
               </div>
             ))}
           </div>
+          
+          {/* Stock In button at bottom right */}
+<div className="mt-4 flex justify-end">
+<button
+  onClick={submit}
+  className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white"
+>
+  Stock In
+</button>
+
+</div>
         </Card>
         <div className="space-y-4">
           <Card className="p-4">
