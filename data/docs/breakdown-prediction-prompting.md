@@ -1,14 +1,23 @@
 # Breakdown Prediction Logic (Prompting)
 
-Since this module simulates Gemini 2.5 Flash behavior for development, the "Prompting" is implemented as a keyword-based heuristic analysis of the `incident-logs.json`.
+## Primary Strategy: AI Log Analysis
+**Service**: `maintenanceService.ts` via `geminiClient`
 
-## Analysis Logic
+The system sends the last 50 incident logs to Gemini Pro with the following prompt structure:
 
-The system scans the `description` and `incidentType` fields of recent logs for an asset.
+```text
+Analyze the following incident logs...
+Task:
+1. Identify assets with recurring issues, critical errors (BSOD, Smoke, Noise).
+2. Assign a risk level (low, medium, high, critical) and score (0-100).
+3. Recommend specific actions (e.g. "Replace Power Unit").
+```
+
+## Fallback Strategy: Heuristic Scoring
+If the AI service is unavailable, the system reverts to a keyword-based scoring model:
 
 ### Scoring Model
 Base Score: **10**
-
 | Trigger Keywords | Score Impact | Reason Generated |
 | :--- | :--- | :--- |
 | `error`, `failure`, `bsod`, `crash` | **+40** | "Critical Errors" |
@@ -16,13 +25,11 @@ Base Score: **10**
 | `warning`, `alert` | **+20** | "System Warnings" |
 
 ### Risk Thresholds
-
 | Total Score | Risk Level | Action |
 | :--- | :--- | :--- |
 | **> 80** | **Critical** | Immediate Inspection Required |
 | **> 50** | **High** | Schedule Maintenance |
-| **> 30** | **Medium** | Check Logs |
-| **<= 30** | **Low** | Monitor |
+| **<= 50** | **Low/Medium** | Monitor |
 
 ## Future Gemini Integration
 To switch to real Gemini API:

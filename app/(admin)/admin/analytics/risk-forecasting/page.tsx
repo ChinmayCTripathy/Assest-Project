@@ -26,7 +26,12 @@ export default function RiskForecastingPage() {
 
     // Register Map
     useEffect(() => {
-        echarts.registerMap("OSMCL_ODISHA", odishaMap as any);
+        // Pre-process map data to ensure 'name' property exists for ECharts
+        const mapData = JSON.parse(JSON.stringify(odishaMap));
+        mapData.features.forEach((feature: any) => {
+            feature.properties.name = feature.properties.district_name || feature.properties.dtname;
+        });
+        echarts.registerMap("OSMCL_ODISHA", mapData);
     }, []);
 
     useEffect(() => {
@@ -103,7 +108,7 @@ export default function RiskForecastingPage() {
                 text: ["High Risk", "Low Risk"],
                 calculable: true,
                 inRange: {
-                    color: ["#ecfdf5", "#ffe4e6", "#f43f5e"] // Green to Red
+                    color: ["#22c55e", "#f59e0b", "#ef4444"] // Green -> Amber -> Red
                 }
             },
             series: [
@@ -169,31 +174,81 @@ export default function RiskForecastingPage() {
                 </div>
             ) : view === "detail" && detailData ? (
                 <div className="space-y-6">
-                    <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
-                        <h2 className="text-xl font-bold text-slate-800 mb-4">
-                            Block-level Analysis: {detailData.district}
-                        </h2>
-                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-                            {detailData.blocks?.map((block: any, i: number) => (
-                                <div key={i} className="p-4 rounded-lg border border-slate-200 bg-slate-50 hover:bg-white hover:shadow-md transition-all">
-                                    <div className="flex justify-between items-start mb-2">
-                                        <span className="font-bold text-slate-700">{block.name.split(" ").slice(1).join(" ")}</span>
-                                        <span className={`text-[10px] px-2 py-0.5 rounded font-bold uppercase ${block.level === 'Critical' ? 'bg-red-100 text-red-700' :
-                                            block.level === 'High' ? 'bg-orange-100 text-orange-700' :
-                                                'bg-emerald-100 text-emerald-700'
-                                            }`}>{block.level}</span>
-                                    </div>
-                                    <div className="text-2xl font-mono font-bold text-slate-800 mb-2">{block.score}</div>
-                                    <div className="space-y-1">
-                                        {block.facilities.map((fac: any, j: number) => (
-                                            <div key={j} className="flex justify-between text-xs text-slate-500">
-                                                <span>{fac.name}</span>
-                                                <span className={fac.status === 'Critical Stock' ? 'text-red-500 font-bold' : ''}>{fac.status}</span>
-                                            </div>
-                                        ))}
-                                    </div>
-                                </div>
-                            ))}
+                    <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                        <div className="p-6 border-b border-slate-100 flex justify-between items-center bg-slate-50">
+                            <div>
+                                <h2 className="text-xl font-bold text-slate-800">Block-level Analysis</h2>
+                                <p className="text-sm text-slate-500">Detailed risk breakdown for {detailData.district} district</p>
+                            </div>
+                            <div className="flex gap-2">
+                                <span className="px-3 py-1 bg-white border border-slate-200 rounded-full text-xs font-medium text-slate-600">
+                                    Total Blocks: {detailData.blocks?.length || 0}
+                                </span>
+                            </div>
+                        </div>
+
+                        <div className="overflow-x-auto">
+                            <table className="w-full text-left border-collapse">
+                                <thead>
+                                    <tr className="bg-slate-50 border-b border-slate-200 text-xs text-slate-500 uppercase tracking-wider">
+                                        <th className="px-6 py-4 font-semibold">Block Name</th>
+                                        <th className="px-6 py-4 font-semibold text-center">Risk Score</th>
+                                        <th className="px-6 py-4 font-semibold text-center">Risk Level</th>
+                                        <th className="px-6 py-4 font-semibold">Key Facilities Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-slate-100">
+                                    {detailData.blocks?.map((block: any, i: number) => (
+                                        <tr key={i} className="hover:bg-slate-50/80 transition-colors">
+                                            <td className="px-6 py-4">
+                                                <div className="font-bold text-slate-800">{block.name}</div>
+                                                <div className="text-xs text-slate-400 font-mono mt-0.5">ID: blk-{Math.floor(Math.random() * 1000)}</div>
+                                            </td>
+                                            <td className="px-6 py-4 text-center">
+                                                <div className="inline-flex flex-col items-center">
+                                                    <span className="text-xl font-bold font-mono text-slate-700">{block.score}</span>
+                                                    <div className="w-16 h-1.5 bg-slate-100 rounded-full overflow-hidden mt-1">
+                                                        <div
+                                                            className={`h-full rounded-full ${block.score > 75 ? 'bg-red-500' :
+                                                                block.score > 40 ? 'bg-amber-500' : 'bg-emerald-500'
+                                                                }`}
+                                                            style={{ width: `${block.score}%` }}
+                                                        />
+                                                    </div>
+                                                </div>
+                                            </td>
+                                            <td className="px-6 py-4 text-center">
+                                                <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold border ${block.level === 'Critical' ? 'bg-red-50 text-red-700 border-red-100' :
+                                                    block.level === 'High' ? 'bg-orange-50 text-orange-700 border-orange-100' :
+                                                        block.level === 'Medium' ? 'bg-yellow-50 text-yellow-700 border-yellow-100' :
+                                                            'bg-emerald-50 text-emerald-700 border-emerald-100'
+                                                    }`}>
+                                                    {block.level}
+                                                </span>
+                                            </td>
+                                            <td className="px-6 py-4">
+                                                <div className="space-y-1.5">
+                                                    {block.facilities.map((fac: any, j: number) => (
+                                                        <div key={j} className="flex items-center justify-between text-sm max-w-xs">
+                                                            <span className="text-slate-600 flex items-center gap-2">
+                                                                <span className={`w-1.5 h-1.5 rounded-full ${fac.type === 'CHC' ? 'bg-blue-400' : 'bg-purple-400'
+                                                                    }`} />
+                                                                {fac.name}
+                                                            </span>
+                                                            <span className={`text-xs font-medium ${fac.status.includes('Critical') ? 'text-red-600 bg-red-50 px-1.5 py-0.5 rounded' :
+                                                                fac.status.includes('Low') ? 'text-amber-600 bg-amber-50 px-1.5 py-0.5 rounded' :
+                                                                    'text-slate-400'
+                                                                }`}>
+                                                                {fac.status}
+                                                            </span>
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
                         </div>
                     </div>
                 </div>

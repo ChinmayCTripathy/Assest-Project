@@ -1,12 +1,14 @@
-# Expiry Prediction - Prompt Engineering
+# Expiry Prediction - Logic
+**Status**: Rule-Based (Deterministic).
+**Service**: `inventoryService.getExpiryAlerts()`
 
-## Context Strategy
-The prompt injects specific "Odisha Seasonality" rules to help the AI prioritize.
+The system calculates risk based on simple date math against `expiryDate` or `warranty_expiry_date`.
 
+## Risk Classification Rules
 ```text
 **Scenario Context**:
-- Winter Season: Higher consumption of respiratory meds (Cough Syrup) & trauma supplies.
-- General: Low consumption items with short expiry are CRITICAL risk. 
+- **Critical**: Expiring in < 30 Days.
+- **High**: Expiring in 30-60 Days.
 ```
 
 ## Batch Analysis Instruction

@@ -16,6 +16,7 @@
 - **`AssetTrendChart`**: Line chart for temporal data.
 - **`StockDashboardCharts`**: Suite of bar/area charts for inventory.
 - **`EnlargeableLineChart`**: A chart that opens in a modal for detailed inspection.
+- **`RiskHeatmap`**: ECharts-based geospatial map for risk visualization.
 
 ### Data Display
 - **`AssetTable`**: Reusable table with pagination support.

@@ -1,64 +1,49 @@
-Breakdown Prediction (AI)
+----------------------------------------
+IMPORTANT UPDATE NOTE:
+This combined file serves as a legacy reference. New documentation has been split into individual markdown files (e.g., `breakdown-prediction-overview.md`, `fraud-detection-prompting.md`) for better RAG indexing. Please refer to those specific files for the most up-to-date and granular information.
+----------------------------------------
+
+Breakdown Prediction (Hybrid)
 
 Overview
-Breakdown Prediction uses AI pattern matching to analyze the text content of "Incident Logs". It identifies high-risk assets based on keywords (e.g., "error", "noise", "smoke") and assigns a risk score.
+Breakdown Prediction uses a hybrid approach (AI Log Analysis with Heuristic Fallback) to analyze "Incident Logs". It identifies high-risk assets based on warnings, errors, and operational patterns.
 
 Key Components
 
 1. Risk Dashboard
- Predicted Failures: Count of assets with Critical risk (>80 score).
- High-Risk Assets: Count of assets with High risk (>50 score).
- Critical Departments: Number of departments with at least one critical asset.
+   Predicted Failures: Count of assets with Critical risk (>80 score).
+   High-Risk Assets: Count of assets with High risk (>50 score).
+   Critical Departments: Number of departments with at least one critical asset.
 
 2. AI Failure Insights Table
-A detailed view of the risks:
- Asset: The asset name and department.
- AI Analysis: The specific reason for the alert (e.g., "Critical Errors", "Abnormal Physical Signs").
- Risk Level: Critical (Red), High (Orange), Medium (Yellow).
- Risk Score: 0-100 probability score.
- Last Incident: Date of the most recent log that contributed to this score.
- Action: Recommended next step (e.g., "Immediate Inspection").
+   Asset: The asset name and department.
+   AI Analysis: The specific reason for the alert.
+   Risk Level: Critical (Red), High (Orange), Medium (Yellow).
+   Risk Score: 0-100 probability score.
+   Last Incident: Date of the most recent log.
+   Action: Recommended next step.
 
 Data Source
- Analyzes `incident-logs.json`.
- Assets without incident logs are considered "Low Risk" (Score 0-10).
- Real-time analysis happens whenever the page loads.
-
+   Analyzes `incident-logs.json`.
+   Assets without incident logs are considered "Low Risk".
 
 ----------------------------------------
 
+Breakdown Prediction Logic
 
-Breakdown Prediction Logic (Prompting)
+Primary Strategy: AI Log Analysis
+The system sends the last 50 incident logs to Gemini Pro to identify recurring issues and critical errors.
 
-Since this module simulates Gemini 2.5 Flash behavior for development, the "Prompting" is implemented as a keyword-based heuristic analysis of the `incident-logs.json`.
+Fallback Strategy: Heuristic Scoring
+If AI is unavailable, a keyword-based scoring model is used:
+- `error`, `bsod`, `crash`: +40 points (Critical)
+- `noise`, `vibration`: +30 points (Physical)
+- `warning`: +20 points
 
-Analysis Logic
-
-The system scans the `description` and `incidentType` fields of recent logs for an asset.
-
-Scoring Model
-Base Score: 10
-
-| Trigger Keywords | Score Impact | Reason Generated |
-| :--- | :--- | :--- |
-| `error`, `failure`, `bsod`, `crash` | +40 | "Critical Errors" |
-| `noise`, `sound`, `vibration`, `smell` | +30 | "Abnormal Physical Signs" |
-| `warning`, `alert` | +20 | "System Warnings" |
-
-Risk Thresholds
-
-| Total Score | Risk Level | Action |
-| :--- | :--- | :--- |
-| > 80 | Critical | Immediate Inspection Required |
-| > 50 | High | Schedule Maintenance |
-| > 30 | Medium | Check Logs |
-| <= 30 | Low | Monitor |
-
-Future Gemini Integration
-To switch to real Gemini API:
-1. Replace the keyword matching in `maintenanceService.ts` with a `geminiClient.generateContent()` call.
-2. Pass the concatenated log descriptions as context.
-3. Request a JSON output matching the `Risk` interface (`{ score, risk, reason, action }`).
+Risk Thresholds:
+- > 80: Critical
+- > 50: High
+- <= 50: Low/Medium
 
 
 ----------------------------------------
@@ -233,169 +218,66 @@ Token Limits
 Expiry Prediction - System Overview
 
 Architecture
-The Expiry Prediction feature uses AI to analyze inventory batches, classify risk, and recommend actions.
+The Expiry Prediction feature uses a deterministic Rule-Based engine to analyze inventory batches. (Future: AI analysis of consumption velocity).
 
 1. Data Source
- File: `warehouse-inventory.json`
- Fields Used: 
- `batches`: Array of `{ batchNumber, expiryDate, quantity }`.
- `category`: Used to determine criticality (Medicine vs PPE).
- `quantity`: Total stock level.
+   File: `warehouse-inventory.json`
+   Fields Used: `batches` (expiryDate, quantity).
 
-2. AI Risk Classification
-Gemini 2.5 Flash analyzes the batch data against the "Odisha Context" to assign one of four risk levels:
- Critical: Expiring < 30 days, essential medicine.
- High: Expiring < 60 days, high value.
- Medium: Expiring < 90 days.
- Low: Long shelf life or fast-moving consumable.
+2. Logic (Rule-Based)
+   Critical: Expiring < 30 days.
+   High: Expiring < 60 days.
+   Medium: Expiring < 90 days.
 
 3. API & Frontend
- Endpoint: `GET /api/expiry/prediction`
- Service: `src/services/expiryService.ts`
- UI: `/admin/ai-analytics/expiry-prediction`
- Shows 4-week forecast summary.
- Lists individual items with specific batch warnings and AI-suggested actions.
-
+   Endpoint: `GET /api/expiry/prediction`
+   Service: `src/services/expiryService.ts`
+   UI: `/admin/ai-analytics/expiry-prediction`
 
 ----------------------------------------
 
+Expiry Prediction - Logic
 
-Expiry Prediction - Prompt Engineering
+Status: Rule-Based (Deterministic).
+Service: `inventoryService.getExpiryAlerts()`
 
-Context Strategy
-The prompt injects specific "Odisha Seasonality" rules to help the AI prioritize.
+The system calculates risk based on simple date math.
 
-
-Scenario Context:
- Winter Season: Higher consumption of respiratory meds (Cough Syrup) & trauma supplies.
- General: Low consumption items with short expiry are CRITICAL risk. 
-
-
-Batch Analysis Instruction
-The AI is explicitly asked to look at the `batches` array for each item.
- It calculates the time-to-expiry for the *earliest* batch.
- It compares this against the *total quantity*.
- Logic: If we have 10,000 units expiring in 5 days, that is "Critical Waste Risk". If we have 10 units expiring in 5 days, it might just be "Low Risk" (easily consumed).
-
-Action Recommendations
-The AI is instructed to generate concise actions:
- "Redistribute to high-load districts"
- "Mark for immediate consumption"
- "Initiate return to vendor"
-
+Risk Classification Rules
+- Critical: Expiring in < 30 Days.
+- High: Expiring in 30-60 Days.
 
 ----------------------------------------
-
-
-Expiry Prediction - Schema & Validation
-
-Output Schema
-The AI must return a JSON object ensuring frontend stability.
-
-
-{
-  "summary": { "critical": 5, "high": 2, "medium": 1, "low": 10 },
-  "weeklyForecast": [
-    { "week": "Week 1", "count": 12, "value": "₹5.2L" }
-  ],
-  "items": [
-    {
-      "id": "item-123",
-      "name": "Paracetamol",
-      "risk": "Critical",
-      "batchInfo": "Batch B1 expires in 2 days",
-      "action": "Dispatch to Cuttack Trauma Center immediately",
-      "confidence": "95%"
-    }
-  ]
-}
-
-
-Validation & Fallback
- Validation: The backend tries to parse the JSON.
- Fallback: If parsing fails (e.g., AI timeout or invalid format), `expiryService.ts` returns a "zero-state" object.
- Summary: All zeros.
- Forecast: Empty "Upcoming" placeholders.
- This ensures the UI renders "No critical items found" instead of crashing.
-
-
-----------------------------------------
-
-
-Fraud Detection - Maintenance
-
-Adding New Signals
-To detect new types of fraud (e.g. GPS spoofing in logistics):
-1. Ingest Data: Update `fraudService.ts` to read the new JSON log file (e.g. `gps-logs.json`).
-2. Update Snapshot: Add this data to the `Data Snapshots` section of the prompt.
-3. Update Instructions: Add a new numbered rule under `CRITICAL SIGNALS TO WATCH`.
- Example: *"6. GPS Jumps: Distance > 100km in < 1 hour."*
-
-Tuning Sensitivity
- Too Many Alerts?: Update the prompt Context.
- Add: *"Ignore minor value mismatches under ₹500."*
- Add: *"Weekend transfers are allowed for 'Emergency' category assets."*
-
-Cleaning Up Persistence
- The "Resolved" states are stored in `src/data/fraud-alerts.json`.
- If you want to "Reset" the system for a fresh demo:
-  1. Stop the server.
-  2. Delete/Empty `fraud-alerts.json`.
-  3. Restart. The AI will re-analyze and re-flag everything as "Investigating".
-
-
-----------------------------------------
-
 
 Fraud Detection - System Overview
 
 Architecture
-The Fraud Detection system is a "Gemini-First" anomaly engine that cross-references multiple data logs to find suspicious patterns.
+The Fraud Detection system uses a Rule-Based anomaly engine.
 
 1. Data Signals
-The system ingests 5 distinct data streams:
- Audit Logs: User actions, timestamps (`audit-log.json`).
- Purchase Orders: Vendor, value, creator (`purchase-orders.json`).
- Asset Movements: Transfer history (`simple-movements.json`).
- Stock Events: Stock in/out logs (`warehouse-inventory.json`).
- Assets: Value and assignment (`simple-assets.json`).
+   Asset Registry, Incident Logs.
 
-2. AI Intelligence
-Gemini 2.5 Flash correlates these signals to find:
- Unknown Users: Activity by accounts not in the official user roster.
- Rapid Sequences: Impossible human speeds (bots/scripts).
- Value Spikes: POs exceeding historical averages.
- After-Hours: Critical actions during non-operational windows (10 PM - 5 AM).
+2. Detection Rules
+   Duplicate Asset Check: Identical Name + Location.
+   Data Integrity Check: High Value with missing critical info.
+   Ghost Assets: Active assets with no recent logs.
 
 3. API & Resolution
- Endpoint: `GET /api/analytics/fraud`
- Resolution: `POST /api/analytics/fraud/resolve`
- Uses Deterministic ID Hashing (Title + Content) to ensure that if an alert is resolved, it stays resolved even if the AI regenerates the analysis later.
-
+   Endpoint: `GET /api/analytics/fraud`
 
 ----------------------------------------
 
+Fraud Detection - Logic
 
-Fraud Detection - Prompt Engineering
+Status: Rule-Based (Deterministic).
+Service: `analyticsService.getFraudDetection()`
 
-Signal-Specific Instructions
-The prompt is engineered to act as a forensic auditor. It is explicitly told to watch for specific signals:
+The system runs validation rules on the Asset Registry.
 
-1.  "Unknown Users":
- *Instruction*: "Look for actions by 'unknown@osmcl.com' or IDs not in the valid user list."
- *Reasoning*: Detects potential unauthorized access or compromised accounts.
-
-2.  "Rapid Fire" Logs:
- *Instruction*: "Multiple logs within seconds by the same user."
- *Reasoning*: Detects script injection or attempts to flood logs to hide specific entries.
-
-3.  Contextual Reasoning:
- The prompt includes "Odisha Context" to filter *false positives*.
- *Example*: "Cyclone relief triggers emergency procurement." -> The AI will NOT flag a high-value PO if the content mentions "Cyclone Relief" or "Flood".
-
-Hallucination Prevention
- The Prompt explicitly restricts the AI to the provided JSON lines.
- The `generateJSON` wrapper ensures strict adherence to the schema, reducing free-form "creative" writing.
+Detection Rules
+1. Duplicate Asset Check: Same Name + Same Location.
+2. Data Integrity Check: High Value (> 10L) with missing Maintenance Date.
+3. Ghost Assets: No audit logs for > 180 days.
 
 
 ----------------------------------------

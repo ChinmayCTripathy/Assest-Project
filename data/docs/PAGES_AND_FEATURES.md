@@ -96,6 +96,16 @@ Each page fetches specific AI-generated JSON.
 - **Fraud Detection**: `GET /api/analytics/fraud`. Displays "Anomaly Cards" with `Resolve` button (`POST /api/audit/log`).
 - **Expiry Prediction**: `GET /api/inventory/expiry-alerts`. Shows "Weeks to Waste" countdown.
 
+### Risk Forecasting (New)
+- **Route**: `/admin/analytics/risk-forecasting`
+- **Docs**: `risk-forecasting-overview.md`
+- **Features**: Interactive Heatmap, Block Table Drilldown.
+
+### Emergency Preparedness (New)
+- **Route**: `/admin/analytics/emergency-preparedness`
+- **Docs**: `emergency-preparedness-overview.md`
+- **Features**: Document Parsing, Readiness Scoring.
+
 ## Public Pages
 
 ### Public Asset View

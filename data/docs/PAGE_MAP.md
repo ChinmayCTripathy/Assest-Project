@@ -33,9 +33,12 @@
 - **`/admin/maintenance/incident-logs`**: Unstructured log entry & history.
 
 ### AI Analytics
-- **`/admin/ai-analytics/insights`**: High-level AI summary dashboard.
-- **`/admin/ai-analytics/demand-forecast`**: **AI Feature**. 3-month inventory prediction.
-- **`/admin/ai-analytics/maintenance-prediction`**: **AI Feature**. failure probability.
+- **`/admin/analytics/insights`**: High-level AI summary dashboard.
+- **`/admin/analytics/risk-forecasting`**: **New**. Geospatial Risk Heatmap & Facilty Drilldown.
+- **`/admin/analytics/demand-forecast`**: **New**. AI-predicted asset demand vs seasonal load.
+- **`/admin/analytics/maintenance-prediction`**: **AI Feature**. Predicted Maintenance Due (Rule-Based).
+- **`/admin/analytics/breakdown-prediction`**: **AI Feature**. Failure Probability Analysis (AI-Based).
+- **`/admin/analytics/emergency-preparedness`**: **New**. Document parsing & Readiness Index.
 - **`/admin/ai-analytics/expiry-prediction`**: **AI Feature**. Batch risk classification.
 - **`/admin/ai-analytics/fraud-detection`**: **AI Feature**. Anomaly detection in logs.
 
