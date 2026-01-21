@@ -198,6 +198,31 @@ Each page fetches specific AI-generated JSON.
  Fraud Detection: `GET /api/analytics/fraud`. Displays "Anomaly Cards" with `Resolve` button (`POST /api/audit/log`).
  Expiry Prediction: `GET /api/inventory/expiry-alerts`. Shows "Weeks to Waste" countdown.
 
+Risk Forecasting
+ Route: `/admin/analytics/risk-forecasting`
+ Component: `app/(admin)/admin/analytics/risk-forecasting/page.tsx`
+ Data:
+  `GET /api/analytics/risk-forecast`: Scores and factors.
+  `GET /api/analytics/risk-forecast/:district`: Block-level drilldown.
+ Visualization:
+  Heatmap: ECharts Map of Odisha (Green/Amber/Red).
+  Drilldown: Table view of Block statistics.
+ Features:
+  News Integration: Displays contextual news snippets.
+  Interactive Map: Click to zoom/drilldown.
+
+Emergency Preparedness
+ Route: `/admin/ai-analytics/emergency`
+ Component: `app/(admin)/admin/ai-analytics/emergency/page.tsx`
+ Data:
+  `GET /api/emergency/index`: Readiness index and gaps.
+  `POST /api/emergency/upload`: Uploads PDF/Doc for analysis.
+ Visualization:
+  Readiness Gauge (ECharts).
+  Lists for Factors, Gaps, and AI Recommendations.
+ Features:
+  Document Analysis: Upload button triggers AI processing.
+
 Public Pages
 
 Public Asset View
