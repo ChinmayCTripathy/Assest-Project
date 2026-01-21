@@ -808,7 +808,7 @@ const AssetDistributionChart = forwardRef<AssetDistributionChartHandle, AssetDis
                     <div className="w-20 h-10 rounded-lg overflow-hidden border border-slate-300 shadow-sm">
                       <div className="h-full bg-gradient-to-t from-[#2563EB] to-white relative">
                         <span className="absolute top-0 w-full text-center text-[12px] font-bold text-slate-800 pt-0.5">Inner</span>
-                        <span className="absolute bottom-0 w-full text-center text-[12px] font-bold text-white drop-shadow pb-0.5">Item</span>
+                        <span className="absolute bottom-0 w-full text-center text-[12px] font-bold text-white drop-shadow pb-0.5">{drillCategory ? "Item" : "Category"}</span>
                       </div>
                     </div>
                     <div className="w-20 h-10 rounded-lg overflow-hidden border border-slate-300 shadow-sm">
