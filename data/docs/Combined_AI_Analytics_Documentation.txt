@@ -461,4 +461,62 @@ If the AI fails (Rate Limit / Error), the service returns a "Safe Mode" response
 ----------------------------------------
 
 
+Risk Forecasting and Analytics
 
+Overview
+The Risk Forecasting dashboard (`/admin/analytics/risk-forecasting`) provides a geospatial view of supply chain risks across Odisha's 30 districts. It combines deterministic data validation (stock levels, maintenance capability) with AI-synthesized context (weather, news).
+
+Key Features
+
+1. Interactive Heatmap
+   Visualization: An ECharts-based map of Odisha.
+   Color Scale: Vibrant Green (Low Risk) → Amber (Medium Risk) → Red (High Risk).
+   Interactivity: Clicking any district triggers a drilldown view to inspect block-level data.
+
+2. Block-Level Drilldown
+   View: A detailed Table View showing all blocks within the selected district.
+   Columns: Block Name, Risk Score (0-100), Level (Critical/High), Key Facilities Status.
+
+3. Risk Scoring Methodology
+   Deterministic Factors: Low Stock counts, Maintenance Ratio.
+   Contextual Factors: Climate Risk (e.g., Cyclone warnings), News Sentiment.
+   Calculation: Weighted average ensuring concrete operational data drives alerts while context adds nuance.
+
+Usage
+1. Identify Red/Amber districts on the map.
+2. Click to drill down into Blocks.
+3. Check specific facilities with "Critical Stock" alerts.
+4. Initiate a Stock Transfer or Maintenance Order.
+
+
+----------------------------------------
+
+
+Emergency Preparedness
+
+Overview
+The Emergency Preparedness module (`/admin/analytics/emergency-preparedness`) assesses the readiness of districts to handle crises like pandemics or natural disasters. It analyzes both structured inventory data and unstructured readiness reports.
+
+Key Features
+
+1. Readiness Index (0-10)
+   A high-level score derived from Staff Availability, Equipment Functionality, and Logistics.
+
+2. Document Analysis (AI-Powered)
+   Users can upload PDF or Word documents (e.g., "District Audit Report 2025").
+   The system parses these files to extract:
+   Key Strengths: Areas where the district is well-equipped.
+   Critical Gaps: Specific missing resources (e.g., "Missing generator fuel").
+   Action Items: Recommended immediate steps.
+
+3. Gap Analysis & Recommendations
+   The AI compares current inventory against standard emergency benchmarks (e.g., WHO guidelines).
+   It generates actionable recommendations like "Procure 500 PPE kits immediately".
+
+Usage
+1. Upload field audit reports.
+2. Get an instant "Readiness Score".
+3. View a summarized list of gaps and actionable insights.
+
+
+----------------------------------------
