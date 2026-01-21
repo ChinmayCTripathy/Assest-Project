@@ -7,6 +7,9 @@ import { Card } from "@/app/components/Card";
 import PageHeader from "@/app/components/PageHeader";
 import { Badge } from "@/app/components/Badge";
 import { Eye, Filter, Pencil, QrCode, Trash2, Download } from "lucide-react";
+import jsPDF from "jspdf";
+import { X } from "lucide-react";
+
 
 type AssetLocation = {
   district: string;
@@ -44,6 +47,50 @@ type ForwardItem = {
   source?: string; // "main" or index
 };
 
+const downloadAssetPDF = (asset: any) => {
+  const doc = new jsPDF();
+  doc.setFontSize(16);
+  doc.text("Asset Details", 14, 20);
+  doc.setFontSize(11);
+  let y = 35;
+
+  const addLine = (label: string, value: string) => {
+    doc.text(`${label}: ${value}`, 14, y);
+    y += 8;
+  };
+
+  addLine("Name", asset.name);
+  addLine("ID", asset.id);
+  addLine("Type", asset.type);
+  addLine("Category", asset.category);
+  addLine("Location", asset.location);
+  addLine("Level", asset.level || "State");
+  if (asset.district) addLine("District", asset.district);
+  if (asset.block) addLine("Block", asset.block);
+  addLine("Status", asset.status);
+  addLine("Quantity", String(asset.quantity ?? 1));
+
+  // Clean the value
+  const cleanedValue = (asset.value || "").replace(/[^\d.,]/g, "");
+  addLine("Value per Unit", `₹${cleanedValue}`);
+
+  const value = parseFloat(cleanedValue.replace(/,/g, "")) || 0;
+  const qty = asset.quantity ?? 1;
+  const total = value * qty;
+  addLine("Total Value", `₹${total.toFixed(2)}`);
+
+  doc.save(`Asset_${asset.id}.pdf`);
+};
+
+
+const formatValue = (val?: string) => {
+  if (!val) return "₹0";
+  const num = parseFloat(val.replace(/[^0-9.]/g, "")) || 0;
+  return `₹${num.toLocaleString("en-IN", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+};
 
 
 export default function AssetListPage() {
@@ -89,6 +136,8 @@ export default function AssetListPage() {
 
   const usedQty = forwardItems.reduce((s, i) => s + (i.quantity ?? 0), 0);
   const remainingQty = totalQty - usedQty;
+  const viewModalRef = useRef<HTMLDivElement>(null);
+
 
   const updateItem = (index: number, data: Partial<ForwardItem>) => {
     setForwardItems(items =>
@@ -117,6 +166,10 @@ export default function AssetListPage() {
     return raw.replace(/\/+$/g, "");
   };
 
+  const capitalize = (text: string) =>
+    text.charAt(0).toUpperCase() + text.slice(1);
+
+
   const backendBase = normalizeBase();
 
   useEffect(() => {
@@ -127,6 +180,23 @@ export default function AssetListPage() {
         .catch((err) => console.error("Failed to load metadata", err));
     }
   }, [backendBase]);
+
+  useEffect(() => {
+    if (!viewAsset) return;
+
+    const handleDoubleClickOutside = (event: MouseEvent) => {
+      if (
+        viewModalRef.current &&
+        !viewModalRef.current.contains(event.target as Node)
+      ) {
+        setViewAsset(null);
+      }
+    };
+
+    document.addEventListener("dblclick", handleDoubleClickOutside);
+    return () => document.removeEventListener("dblclick", handleDoubleClickOutside);
+  }, [viewAsset]);
+
 
   const districts = metadata ? Object.keys(metadata.districts) : [];
   const blocksByDistrict = metadata ? metadata.districts : {};
@@ -350,7 +420,12 @@ export default function AssetListPage() {
     }
   };
 
-  const formatValue = (val: string) => (val?.startsWith("₹") ? val : `₹${val || "0"}`);
+  const formatValue = (val: string) => {
+    if (!val) return "₹0";
+    // Remove any unwanted symbols, keep only digits, comma, dot
+    const cleaned = val.replace(/[^\d.,]/g, "");
+    return `₹${cleaned}`;
+  };
 
   // Client-side CSV Export - Downloads directly to user's Downloads folder
   const exportCsv = () => {
@@ -369,7 +444,7 @@ export default function AssetListPage() {
     ];
 
     const rows = filteredAssets.map((a) => {
-      const unitValue = parseFloat((a.value || "0").replace(/[^0-9.]/g, "")) || 0;
+      const unitValue = parseFloat((a.value || "").replace(/[^\d.]/g, "")) || 0;
       const qty = a.quantity ?? 1;
       const totalValue = unitValue * qty;
 
@@ -461,11 +536,12 @@ export default function AssetListPage() {
             {/* Export Button - Downloads CSV to user's Downloads folder */}
             <button
               onClick={exportCsv}
-              className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition"
+              className="inline-flex items-center gap-2 rounded-lg border border-green-600 bg-green-600 px-3 py-2 text-sm font-semibold text-white hover:bg-green-700 transition"
             >
               <Download className="h-4 w-4" />
-              Export
+              Download Excel
             </button>
+
           </div>
 
           {showFilters && (
@@ -642,9 +718,14 @@ export default function AssetListPage() {
                     </td>
                     <td className="px-2 py-2">
                       <Badge
-                        label={asset.status.toLowerCase()}
+                        label={
+                          asset.status === "inStorage"
+                            ? "In storage"
+                            : capitalize(asset.status)
+                        }
                         tone={asset.status === "Maintenance" ? "high" : "low"}
                       />
+
                     </td>
                     <td className="px-2 py-2 text-slate-900">{formatValue(asset.value)}</td>
                     <td className="px-2 py-2 text-slate-900">
@@ -712,12 +793,28 @@ export default function AssetListPage() {
       {/* Forwarding Modal */}
       {forwardingAsset && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
-          <div ref={modalRef} className="w-full max-w-4xl rounded-2xl bg-white p-6 shadow-xl max-h-[90vh] overflow-y-auto">
-            <h3 className="text-xl font-bold text-slate-900 mb-4">Forward Asset</h3>
+          <div
+            ref={modalRef}
+            className="relative w-full max-w-4xl rounded-2xl bg-white p-6 shadow-xl max-h-[90vh] overflow-y-auto"
+          >
+            {/* Header */}
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-xl font-bold text-slate-900">
+                Forward Asset
+              </h3>
+
+              {/* Close Icon */}
+              <button
+                onClick={() => setForwardingAsset(null)}
+                className="rounded-md p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition"
+                aria-label="Close"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
 
             <div className="space-y-6">
               {forwardItems.map((item, index) => {
-                // Calculate Availability Logic for this row
                 const source = item.source || "main";
                 const isMain = source === "main";
 
@@ -725,8 +822,6 @@ export default function AssetListPage() {
                 let locLabel = "";
 
                 if (isMain) {
-                  // Assume index 0 is main if using "main" key? Or map "main" to 0.
-                  // For simplicity, let's say "main" = source index 0.
                   const fLoc = forwardingAsset.locations?.[0];
                   if (fLoc) {
                     maxQty = fLoc.statusBreakdown.active || 0;
@@ -741,105 +836,132 @@ export default function AssetListPage() {
                   }
                 }
 
-                // Calculate used quantity for this source across all rows
                 const usedForSource = forwardItems
                   .filter(i => (i.source || "main") === source)
                   .reduce((sum, i) => sum + (i.quantity || 0), 0);
 
                 const remainingForSource = maxQty - usedForSource;
-                // Note: remainingForSource calculates global remaining. 
-                // If we want "Remaining after this row", it's complex. 
-                // Let's show "Available at Source: X | Remaining: Y" (Global)
 
                 return (
-                  <div key={index} className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 relative group">
+                  <div
+                    key={index}
+                    className="p-4 rounded-xl border border-slate-200 bg-slate-50/50"
+                  >
                     <div className="flex flex-col gap-4">
 
-                      {/* Row Header / FROM Selection */}
-                      <div className="flex items-center gap-4 border-b border-slate-200 pb-3 mb-1">
-                        <span className="text-xs font-bold text-slate-500 uppercase tracking-wider min-w-[40px]">From</span>
+                      {/* FROM */}
+                      <div className="flex items-center gap-4 border-b border-slate-200 pb-3">
+                        <span className="text-xs font-bold text-slate-500 uppercase min-w-[40px]">
+                          From
+                        </span>
 
-                        {forwardingAsset.locations && forwardingAsset.locations.length > 0 ? (
-                          <div className="flex-1">
-                            <select
-                              value={item.source || "main"}
-                              onChange={(e) => updateItem(index, { source: e.target.value })}
-                              className="w-full bg-white border border-slate-300 rounded-md px-3 py-1.5 text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-                            >
-                              {forwardingAsset.locations.map((loc, i) => (
-                                <option key={i} value={i.toString()}>
-                                  {loc.district} - {loc.block} {loc.location ? `(${loc.location})` : ""} — (Qty: {loc.statusBreakdown.active})
-                                </option>
-                              ))}
-                            </select>
-                          </div>
-                        ) : (
-                          <div className="flex-1 text-sm font-semibold text-slate-800">
-                            Main Location <span className="text-slate-500 font-normal ml-2">(Qty: {maxQty})</span>
-                          </div>
-                        )}
+                        <div className="flex-1">
+                          <select
+                            value={item.source || "main"}
+                            onChange={(e) =>
+                              updateItem(index, { source: e.target.value })
+                            }
+                            className="w-full bg-white border border-slate-300 rounded-md px-3 py-1.5 text-sm font-medium"
+                          >
+                            {forwardingAsset.locations?.map((loc, i) => (
+                              <option key={i} value={i.toString()}>
+                                {loc.district} - {loc.block}{" "}
+                                {loc.location ? `(${loc.location})` : ""} — Qty:
+                                {loc.statusBreakdown.active}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
 
                         {forwardItems.length > 1 && (
                           <button
                             onClick={() => removeItem(index)}
-                            className="text-xs font-semibold text-rose-600 hover:text-rose-700 hover:bg-rose-50 px-2 py-1 rounded transition"
+                            className="text-xs font-semibold text-rose-600 hover:bg-rose-50 px-2 py-1 rounded"
                           >
                             Remove Row
                           </button>
                         )}
                       </div>
 
-                      {/* TO Fields */}
+                      {/* TO */}
                       <div className="flex items-start gap-4">
-                        <span className="text-xs font-bold text-slate-500 uppercase tracking-wider min-w-[40px] pt-2">To</span>
+                        <span className="text-xs font-bold text-slate-500 uppercase min-w-[40px] pt-2">
+                          To
+                        </span>
 
                         <div className="grid grid-cols-1 md:grid-cols-4 gap-3 flex-1">
                           <select
                             value={item.district}
-                            onChange={(e) => updateItem(index, { district: e.target.value, block: "" })}
-                            className="border border-slate-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500/20"
+                            onChange={(e) =>
+                              updateItem(index, {
+                                district: e.target.value,
+                                block: "",
+                              })
+                            }
+                            className="border border-slate-300 rounded-md px-3 py-2 text-sm"
                           >
                             <option value="">Select District</option>
-                            {districts.map(d => <option key={d} value={d}>{d}</option>)}
+                            {districts.map(d => (
+                              <option key={d} value={d}>
+                                {d}
+                              </option>
+                            ))}
                           </select>
 
                           <select
                             value={item.block}
-                            onChange={(e) => updateItem(index, { block: e.target.value })}
-                            className="border border-slate-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500/20 disabled:bg-slate-100 disabled:text-slate-400"
                             disabled={!item.district}
+                            onChange={(e) =>
+                              updateItem(index, { block: e.target.value })
+                            }
+                            className="border border-slate-300 rounded-md px-3 py-2 text-sm disabled:bg-slate-100"
                           >
                             <option value="">Select Block</option>
-                            {(blocksByDistrict[item.district] || []).map(b => <option key={b} value={b}>{b}</option>)}
+                            {(blocksByDistrict[item.district] || []).map(b => (
+                              <option key={b} value={b}>
+                                {b}
+                              </option>
+                            ))}
                           </select>
 
                           <input
-                            type="text"
                             placeholder="Enter location"
                             value={item.location ?? ""}
                             onChange={(e) =>
-                              updateItem(index, {
-                                location: e.target.value
-                              })
-                            } className="border border-slate-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500/20"
+                              updateItem(index, { location: e.target.value })
+                            }
+                            className="border border-slate-300 rounded-md px-3 py-2 text-sm"
                           />
 
                           <input
                             type="number"
                             min={1}
-                            // max={maxQty} // Allow user to type, show error if invalid
-                            placeholder="Quantity"
                             value={item.quantity ?? ""}
-                            onChange={(e) => updateItem(index, { quantity: e.target.value === "" ? undefined : Number(e.target.value) })}
-                            className={`border rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500/20 ${(item.quantity || 0) > maxQty ? "border-rose-300 bg-rose-50 text-rose-700" : "border-slate-300"
+                            onChange={(e) =>
+                              updateItem(index, {
+                                quantity:
+                                  e.target.value === ""
+                                    ? undefined
+                                    : Number(e.target.value),
+                              })
+                            }
+                            className={`border rounded-md px-3 py-2 text-sm ${(item.quantity || 0) > maxQty
+                              ? "border-rose-300 bg-rose-50 text-rose-700"
+                              : "border-slate-300"
                               }`}
                           />
                         </div>
                       </div>
 
-                      {/* Quantity Stats Line */}
-                      <div className="pl-[56px] flex items-center gap-4 text-xs">
-                        <span className={`font-medium ${remainingForSource < 0 ? "text-rose-600" : "text-emerald-600"}`}>
+                      {/* Stats */}
+                      <div className="pl-[56px] flex gap-4 text-xs">
+                        <span
+                          className={
+                            remainingForSource < 0
+                              ? "text-rose-600"
+                              : "text-emerald-600"
+                          }
+                        >
                           Remaining for Source: {remainingForSource}
                         </span>
                         <span className="text-slate-400">|</span>
@@ -847,77 +969,72 @@ export default function AssetListPage() {
                           Total Available: {maxQty}
                         </span>
                       </div>
-
                     </div>
                   </div>
                 );
               })}
             </div>
 
-            <div className="mt-6 flex justify-between gap-4 pt-4 border-t border-slate-100">
+            {/* Footer */}
+            <div className="mt-6 flex justify-between pt-4 border-t border-slate-100">
               <button
                 onClick={addMore}
-                className="flex items-center gap-2 rounded-lg border border-dashed border-slate-300 bg-slate-50 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 hover:border-slate-400 transition"
+                className="rounded-lg border border-dashed border-slate-300 bg-slate-50 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100"
               >
                 + Add Row
               </button>
 
-              <div className="flex gap-3">
-                <button
-                  onClick={() => setForwardingAsset(null)}
-                  className="rounded-lg border border-slate-200 px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition"
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={confirmForward}
-                  // Disable if any calculation is invalid (negative remaining)
-                  // We need to check GLOBAL validity
-                  disabled={(() => {
-                    // Quick verification of all sources
-                    const usage: Record<string, number> = {};
-                    for (const i of forwardItems) {
-                      const s = i.source || "main";
-                      usage[s] = (usage[s] || 0) + (i.quantity || 0);
-                    }
-                    // Check against limits
-                    if (usage["main"] > (forwardingAsset.quantity || 0)) return true;
-                    const fLocs = forwardingAsset.locations || [];
-                    for (const k of Object.keys(usage)) {
-                      // if (k === "main") continue; // "main" is just index 0 or derived
-                      const idx = parseInt(k, 10);
-                      if (isNaN(idx)) continue;
-                      if (usage[k] > (fLocs[idx]?.statusBreakdown.active || 0)) return true;
-                    }
-                    return false;
-                  })()}
-                  className="rounded-lg bg-[#00133c] px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-blue-900/20 hover:bg-[#00133c]/90 disabled:opacity-50 disabled:cursor-not-allowed transition"
-                >
-                  Confirm Forward
-                </button>
-              </div>
+              <button
+                onClick={confirmForward}
+                disabled={(() => {
+                  const usage: Record<string, number> = {};
+                  for (const i of forwardItems) {
+                    const s = i.source || "main";
+                    usage[s] = (usage[s] || 0) + (i.quantity || 0);
+                  }
+                  const fLocs = forwardingAsset.locations || [];
+                  for (const k of Object.keys(usage)) {
+                    const idx = parseInt(k, 10);
+                    if (!isNaN(idx) && usage[k] > (fLocs[idx]?.statusBreakdown.active || 0))
+                      return true;
+                  }
+                  return false;
+                })()}
+                className="rounded-lg bg-[#00133c] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#00133c]/90 disabled:opacity-50"
+              >
+                Confirm Forward
+              </button>
             </div>
-
-            {/* Global Error/Warning Message if needed */}
-            {/* <p className="text-xs text-center mt-2 text-slate-400">Make sure all remaining quantities are non-negative.</p> */}
-
           </div>
         </div>
       )}
 
-
-
-
       {/* View Asset Modal */}
       {viewAsset && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
-          <div className="w-full max-w-md rounded-2xl bg-white p-4 shadow-xl">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4"
+          onClick={() => setViewAsset(null)} // click outside closes
+        >
+          <div
+            className="relative w-full max-w-md rounded-2xl bg-white p-4 shadow-xl"
+            onClick={(e) => e.stopPropagation()} // prevent close on inside click
+          >
+            {/* Header */}
             <div className="flex items-center justify-between">
-              <h3 className="text-lg font-semibold text-slate-900">Asset Details</h3>
-              <button className="text-sm text-slate-600" onClick={() => setViewAsset(null)}>
-                Close
+              <h3 className="text-lg font-semibold text-slate-900">
+                Asset Details
+              </h3>
+
+              {/* Cancel Icon */}
+              <button
+                onClick={() => setViewAsset(null)}
+                className="rounded-md p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+              >
+                <X className="h-5 w-5" />
               </button>
             </div>
+
+            {/* Content */}
             <div className="mt-3 space-y-2 text-sm text-slate-700">
               <p className="font-semibold">{viewAsset.name}</p>
               <p>ID: {viewAsset.id}</p>
@@ -930,56 +1047,109 @@ export default function AssetListPage() {
               <p>Status: {viewAsset.status}</p>
               <p>Quantity: {viewAsset.quantity ?? 1}</p>
               <p>Value per Unit: {formatValue(viewAsset.value)}</p>
-              <p>Total Value: {(() => {
-                const v = parseFloat((viewAsset.value || "").replace(/[^0-9.]/g, "") || "0");
-                const q = viewAsset.quantity ?? 1;
-                const t = v * q;
-                return t > 0 ? `₹${t.toFixed(2)}` : "₹0";
-              })()}</p>
+
+              <p>
+                Total Value:{" "}
+                {(() => {
+                  const v = parseFloat(
+                    (viewAsset.value || "").replace(/[^0-9.]/g, "") || "0"
+                  );
+                  const q = viewAsset.quantity ?? 1;
+                  const t = v * q;
+                  return t > 0 ? `₹${t.toFixed(2)}` : "₹0";
+                })()}
+              </p>
+            </div>
+
+            {/* Footer (only PDF button now) */}
+            <div className="mt-4 flex justify-end">
+              <button
+                className="rounded-lg bg-[#00133c] px-4 py-2 text-sm font-semibold text-white"
+                onClick={() => downloadAssetPDF(viewAsset)}
+              >
+                Download PDF
+              </button>
             </div>
           </div>
         </div>
       )}
 
+
+
       {/* Edit Asset Modal */}
       {editAsset && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
-          <div className="w-full max-w-lg rounded-2xl bg-white p-4 shadow-xl">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4"
+          onClick={() => setEditAsset(null)}
+        >
+          <div
+            className="relative w-full max-w-lg rounded-2xl bg-white p-4 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Header */}
             <div className="flex items-center justify-between">
-              <h3 className="text-lg font-semibold text-slate-900">Edit Asset</h3>
-              <button className="text-sm text-slate-600" onClick={() => setEditAsset(null)}>
-                Close
+              <h3 className="text-lg font-semibold text-slate-900">
+                Edit Asset
+              </h3>
+
+              {/* Close Icon */}
+              <button
+                onClick={() => setEditAsset(null)}
+                className="rounded-md p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+                aria-label="Close"
+              >
+                <X className="h-5 w-5" />
               </button>
             </div>
+
+            {/* Form */}
             <div className="mt-3 grid gap-3 md:grid-cols-2">
               <div className="md:col-span-2">
-                <label className="text-sm font-semibold text-slate-800">Name</label>
+                <label className="text-sm font-semibold text-slate-800">
+                  Name
+                </label>
                 <input
                   className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
                   value={editAsset.name}
-                  onChange={(e) => setEditAsset({ ...editAsset, name: e.target.value })}
+                  onChange={(e) =>
+                    setEditAsset({ ...editAsset, name: e.target.value })
+                  }
                 />
               </div>
+
               <div>
-                <label className="text-sm font-semibold text-slate-800">Type</label>
+                <label className="text-sm font-semibold text-slate-800">
+                  Type
+                </label>
                 <input
                   className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
                   value={editAsset.type}
-                  onChange={(e) => setEditAsset({ ...editAsset, type: e.target.value })}
+                  onChange={(e) =>
+                    setEditAsset({ ...editAsset, type: e.target.value })
+                  }
                 />
               </div>
+
               <div>
-                <label className="text-sm font-semibold text-slate-800">Category</label>
+                <label className="text-sm font-semibold text-slate-800">
+                  Category
+                </label>
                 <input
                   className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
                   value={editAsset.category}
-                  onChange={(e) => setEditAsset({ ...editAsset, category: e.target.value })}
+                  onChange={(e) =>
+                    setEditAsset({ ...editAsset, category: e.target.value })
+                  }
                 />
               </div>
+
+              {/* Location Section */}
               <div className="md:col-span-2 space-y-4">
-                {/* Location Selection Dropdown */}
                 <div className="bg-slate-50 p-3 rounded-lg border border-slate-200">
-                  <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-2">Select Location to Edit</label>
+                  <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-2">
+                    Select Location to Edit
+                  </label>
+
                   <div className="flex gap-2">
                     <select
                       className="flex-1 text-sm border-slate-300 rounded-md shadow-sm focus:border-blue-500 focus:ring-blue-500"
@@ -991,7 +1161,11 @@ export default function AssetListPage() {
                             district: districts[0] || "",
                             block: "",
                             location: "New Location",
-                            statusBreakdown: { active: 0, maintenance: 0, inStorage: 0 }
+                            statusBreakdown: {
+                              active: 0,
+                              maintenance: 0,
+                              inStorage: 0,
+                            },
                           };
                           const newLocs = [...(editAsset.locations || []), newLoc];
                           setEditAsset({ ...editAsset, locations: newLocs });
@@ -1002,15 +1176,20 @@ export default function AssetListPage() {
                       }}
                     >
                       {editAsset.locations?.map((l, i) => (
-                        <option key={i} value={i}>{l.district} - {l.block} ({l.location})</option>
+                        <option key={i} value={i}>
+                          {l.district} - {l.block} ({l.location})
+                        </option>
                       ))}
                       <option value="new">+ Add New Location</option>
                     </select>
+
                     {editAsset.locations && editAsset.locations.length > 1 && (
                       <button
                         onClick={() => {
                           if (!confirm("Remove this location?")) return;
-                          const newLocs = editAsset.locations!.filter((_, i) => i !== editLocationIndex);
+                          const newLocs = editAsset.locations!.filter(
+                            (_, i) => i !== editLocationIndex
+                          );
                           setEditAsset({ ...editAsset, locations: newLocs });
                           setEditLocationIndex(0);
                         }}
@@ -1023,97 +1202,124 @@ export default function AssetListPage() {
                   </div>
                 </div>
 
-                {/* Fields for Selected Location */}
-                {editAsset.locations && editAsset.locations[editLocationIndex] && (
-                  <div className="grid gap-3 md:grid-cols-2 p-1">
-                    <div>
-                      <label className="text-xs font-semibold text-slate-600">District</label>
-                      <select
-                        className="w-full rounded border-slate-300 text-sm"
-                        value={editAsset.locations[editLocationIndex].district}
-                        onChange={(e) => {
-                          const newLocs = [...editAsset.locations!];
-                          newLocs[editLocationIndex] = { ...newLocs[editLocationIndex], district: e.target.value, block: "" };
-                          setEditAsset({ ...editAsset, locations: newLocs });
-                        }}
-                      >
-                        {districts.map(d => <option key={d} value={d}>{d}</option>)}
-                      </select>
-                    </div>
-                    <div>
-                      <label className="text-xs font-semibold text-slate-600">Block</label>
-                      <select
-                        className="w-full rounded border-slate-300 text-sm"
-                        value={editAsset.locations[editLocationIndex].block}
-                        onChange={(e) => {
-                          const newLocs = [...editAsset.locations!];
-                          newLocs[editLocationIndex] = { ...newLocs[editLocationIndex], block: e.target.value };
-                          setEditAsset({ ...editAsset, locations: newLocs });
-                        }}
-                      >
-                        <option value="">Select Block</option>
-                        {(blocksByDistrict[editAsset.locations[editLocationIndex].district] || []).map(b => <option key={b} value={b}>{b}</option>)}
-                      </select>
-                    </div>
-                    <div className="md:col-span-2">
-                      <label className="text-xs font-semibold text-slate-600">Specific Location Name</label>
-                      <input
-                        className="w-full rounded border-slate-300 text-sm"
-                        value={editAsset.locations[editLocationIndex].location}
-                        onChange={(e) => {
-                          const newLocs = [...editAsset.locations!];
-                          newLocs[editLocationIndex] = { ...newLocs[editLocationIndex], location: e.target.value };
-                          setEditAsset({ ...editAsset, locations: newLocs });
-                        }}
-                      />
-                    </div>
+                {/* Selected Location Fields */}
+                {editAsset.locations &&
+                  editAsset.locations[editLocationIndex] && (
+                    <div className="grid gap-3 md:grid-cols-2 p-1">
+                      <div>
+                        <label className="text-xs font-semibold text-slate-600">
+                          District
+                        </label>
+                        <select
+                          className="w-full rounded border-slate-300 text-sm"
+                          value={
+                            editAsset.locations[editLocationIndex].district
+                          }
+                          onChange={(e) => {
+                            const newLocs = [...editAsset.locations!];
+                            newLocs[editLocationIndex] = {
+                              ...newLocs[editLocationIndex],
+                              district: e.target.value,
+                              block: "",
+                            };
+                            setEditAsset({ ...editAsset, locations: newLocs });
+                          }}
+                        >
+                          {districts.map((d) => (
+                            <option key={d} value={d}>
+                              {d}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
 
-                    <div className="md:col-span-2 border-t pt-2 mt-2">
-                      <label className="text-xs font-bold text-slate-500 uppercase">Status Breakdown</label>
-                      <div className="grid grid-cols-3 gap-2 mt-2">
-                        <div>
-                          <label className="text-[10px] uppercase font-bold text-emerald-600">Active</label>
-                          <input
-                            type="number" min={0}
-                            className="w-full rounded border-slate-300 text-sm"
-                            value={editAsset.locations[editLocationIndex].statusBreakdown.active}
-                            onChange={(e) => {
-                              const newLocs = [...editAsset.locations!];
-                              newLocs[editLocationIndex].statusBreakdown.active = Number(e.target.value);
-                              setEditAsset({ ...editAsset, quantity: undefined, locations: newLocs }); // quantity auto-calc on save
-                            }}
-                          />
-                        </div>
-                        <div>
-                          <label className="text-[10px] uppercase font-bold text-amber-600">Maintenance</label>
-                          <input
-                            type="number" min={0}
-                            className="w-full rounded border-slate-300 text-sm"
-                            value={editAsset.locations[editLocationIndex].statusBreakdown.maintenance}
-                            onChange={(e) => {
-                              const newLocs = [...editAsset.locations!];
-                              newLocs[editLocationIndex].statusBreakdown.maintenance = Number(e.target.value);
-                              setEditAsset({ ...editAsset, quantity: undefined, locations: newLocs });
-                            }}
-                          />
-                        </div>
-                        <div>
-                          <label className="text-[10px] uppercase font-bold text-slate-500">In Storage</label>
-                          <input
-                            type="number" min={0}
-                            className="w-full rounded border-slate-300 text-sm"
-                            value={editAsset.locations[editLocationIndex].statusBreakdown.inStorage}
-                            onChange={(e) => {
-                              const newLocs = [...editAsset.locations!];
-                              newLocs[editLocationIndex].statusBreakdown.inStorage = Number(e.target.value);
-                              setEditAsset({ ...editAsset, quantity: undefined, locations: newLocs });
-                            }}
-                          />
+                      <div>
+                        <label className="text-xs font-semibold text-slate-600">
+                          Block
+                        </label>
+                        <select
+                          className="w-full rounded border-slate-300 text-sm"
+                          value={editAsset.locations[editLocationIndex].block}
+                          onChange={(e) => {
+                            const newLocs = [...editAsset.locations!];
+                            newLocs[editLocationIndex] = {
+                              ...newLocs[editLocationIndex],
+                              block: e.target.value,
+                            };
+                            setEditAsset({ ...editAsset, locations: newLocs });
+                          }}
+                        >
+                          <option value="">Select Block</option>
+                          {(blocksByDistrict[
+                            editAsset.locations[editLocationIndex].district
+                          ] || []).map((b) => (
+                            <option key={b} value={b}>
+                              {b}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div className="md:col-span-2">
+                        <label className="text-xs font-semibold text-slate-600">
+                          Specific Location Name
+                        </label>
+                        <input
+                          className="w-full rounded border-slate-300 text-sm"
+                          value={
+                            editAsset.locations[editLocationIndex].location
+                          }
+                          onChange={(e) => {
+                            const newLocs = [...editAsset.locations!];
+                            newLocs[editLocationIndex] = {
+                              ...newLocs[editLocationIndex],
+                              location: e.target.value,
+                            };
+                            setEditAsset({ ...editAsset, locations: newLocs });
+                          }}
+                        />
+                      </div>
+
+                      {/* Status Breakdown */}
+                      <div className="md:col-span-2 border-t pt-2 mt-2">
+                        <label className="text-xs font-bold text-slate-500 uppercase">
+                          Status Breakdown
+                        </label>
+
+                        <div className="grid grid-cols-3 gap-2 mt-2">
+                          {(["active", "maintenance", "inStorage"] as const).map(
+                            (key) => (
+                              <div key={key}>
+                                <label className="text-[10px] font-bold text-slate-600 uppercase">
+                                  {key}
+                                </label>
+                                <input
+                                  type="number"
+                                  min={0}
+                                  className="w-full rounded border-slate-300 text-sm"
+                                  value={
+                                    editAsset.locations![editLocationIndex]
+                                      .statusBreakdown[key]
+                                  }
+                                  onChange={(e) => {
+                                    const newLocs = [...editAsset.locations!];
+                                    newLocs[editLocationIndex].statusBreakdown[
+                                      key
+                                    ] = Number(e.target.value);
+                                    setEditAsset({
+                                      ...editAsset,
+                                      quantity: undefined,
+                                      locations: newLocs,
+                                    });
+                                  }}
+                                />
+                              </div>
+                            )
+                          )}
                         </div>
                       </div>
                     </div>
-                  </div>
-                )}
+                  )}
               </div>
             </div>
 
@@ -1123,13 +1329,8 @@ export default function AssetListPage() {
               </div>
             )}
 
-            <div className="mt-4 flex justify-end gap-2">
-              <button
-                className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
-                onClick={() => setEditAsset(null)}
-              >
-                Cancel
-              </button>
+            {/* Footer */}
+            <div className="mt-4 flex justify-end">
               <button
                 className="rounded-lg bg-[#00133c] px-4 py-2 text-sm font-semibold text-white"
                 onClick={() => saveAsset(editAsset)}
@@ -1140,6 +1341,7 @@ export default function AssetListPage() {
           </div>
         </div>
       )}
+
       {/* Location Popup Modal - Moved to root */}
       {
         locationPopup && (
