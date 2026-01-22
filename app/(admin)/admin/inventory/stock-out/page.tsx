@@ -6,6 +6,7 @@ import PageHeader from "@/app/components/PageHeader";
 import { stockOutDefaultItem, stockOutGuidelines } from "@/lib/mockData/inventory";
 import { DateInput } from "@/app/components/DateInput";
 
+
 export default function StockOutPage() {
   const base = process.env.NEXT_PUBLIC_BACKEND_URL || "";
   const [items, setItems] = useState([{ ...stockOutDefaultItem }]);
@@ -196,11 +197,28 @@ export default function StockOutPage() {
               >
                 {saving ? "Saving..." : "Record Stock Out"}
               </button>
-              <button className="w-full rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700">Cancel</button>
+              <button
+                onClick={() => {
+                  setItems([{ ...stockOutDefaultItem }]); // reset items
+                  setIssueInfo({
+                    issueDate: "",
+                    issuedTo: "",
+                    requestedBy: "",
+                    requestNumber: generateRequestNumber(),
+                  }); // reset issue info
+                  setFormError(null); // clear errors
+                  setMessage(null); // clear messages
+                  setErrorIdx(null); // clear item error highlighting
+                }}
+                className="w-full rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700"
+              >
+                Clear
+              </button>
               {formError && <p className="text-xs text-rose-600">{formError}</p>}
               {message && <p className="text-xs text-slate-600">{message}</p>}
             </div>
           </Card>
+
           <Card className="p-4">
             <h3 className="text-lg font-semibold text-slate-900">Guidelines</h3>
             <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-600">

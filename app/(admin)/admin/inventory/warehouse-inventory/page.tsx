@@ -4,6 +4,10 @@ import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Card } from "@/app/components/Card";
+import { Download } from "lucide-react";
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
+
 import {
   deriveInventoryStatus,
   getInventoryTotalQuantity,
@@ -55,6 +59,36 @@ export default function WarehouseInventoryPage() {
     if (num >= lakh) return `₹${(num / lakh).toFixed(1)} L`;
     return `₹${num.toLocaleString("en-IN")}`;
   };
+
+  const downloadBatchPdf = () => {
+    if (!batchInfoItem) return;
+
+    const doc = new jsPDF();
+
+    doc.setFontSize(16);
+    doc.text("Batch Details", 14, 20);
+    doc.setFontSize(12);
+    doc.text(`Item: ${batchInfoItem.name}`, 14, 28);
+    doc.text(`Total Quantity: ${batchTotalQty}`, 14, 36);
+    doc.text(`Total Value: ${formatValue(batchInfoItem.value)}`, 14, 44);
+
+    if (batchList.length > 0) {
+      const tableData = batchList.map((batch) => [
+        batch.batchNumber || "N/A",
+        batch.quantity ?? 0,
+        batch.expiryDate || "N/A",
+      ]);
+
+      autoTable(doc, {
+        head: [["Batch Number", "Quantity", "Expiry Date"]],
+        body: tableData,
+        startY: 50,
+      });
+    }
+
+    doc.save(`${batchInfoItem.name}_batch_details.pdf`);
+  };
+
 
   useEffect(() => {
     const load = async () => {
@@ -238,10 +272,12 @@ export default function WarehouseInventoryPage() {
           </div>
           <button
             onClick={exportCsv}
-            className="self-start rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 md:self-auto"
+            className="self-start md:self-auto inline-flex items-center gap-2 whitespace-nowrap rounded-lg bg-green-600 px-3 py-2 text-sm font-semibold text-white hover:bg-green-700 transition"
           >
-            Export CSV
+            <Download className="h-4 w-4" />
+            Download Excel
           </button>
+
         </div>
         <div className="mt-4 overflow-x-auto">
           <table className="min-w-full text-sm">
@@ -312,38 +348,56 @@ export default function WarehouseInventoryPage() {
         </div>
       </Card>
       {batchInfoItem && (
-        // Backdrop - clicking here closes the modal
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 px-4"
           onClick={() => setBatchInfoItem(null)}
         >
           <div
-            className="w-full max-w-xl"
+            className="relative w-full max-w-xl"
             onClick={(e: React.MouseEvent) => e.stopPropagation()}
           >
             <Card className="p-6 shadow-xl">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <h3 className="text-lg font-semibold text-slate-900">Batch Details</h3>
-                  <p className="text-sm text-slate-600">{batchInfoItem.name}</p>
-                </div>
+              {/* Top-right buttons */}
+              <div className="absolute top-3 right-3 flex gap-2">
+                {/* Download PDF Button */}
+                <button
+                  onClick={downloadBatchPdf}
+                  className="rounded-md bg-green-600 px-3 py-2 text-white text-sm font-semibold hover:bg-green-700"
+                  aria-label="Download PDF"
+                >
+                  Download PDF
+                </button>
+
+
+                {/* Cross Button */}
                 <button
                   onClick={() => setBatchInfoItem(null)}
-                  className="rounded-lg border border-slate-200 px-3 py-1 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                  className="rounded-full p-1 text-slate-600 hover:bg-slate-100"
+                  aria-label="Close"
                 >
-                  Close
+                  ×
                 </button>
               </div>
 
+              {/* Modal Header */}
+              <div className="flex flex-col gap-1">
+                <h3 className="text-lg font-semibold text-slate-900">Batch Details</h3>
+                <p className="text-sm text-slate-600">{batchInfoItem.name}</p>
+              </div>
+
+              {/* Total Quantity & Value */}
               <div className="mt-3 flex flex-wrap gap-4 text-sm text-slate-600">
                 <p>
-                  <span className="font-semibold text-slate-800">Total Quantity:</span> {batchTotalQty}
+                  <span className="font-semibold text-slate-800">Total Quantity:</span>{" "}
+                  {batchTotalQty}
                 </p>
                 <p>
-                  <span className="font-semibold text-slate-800">Total Value:</span> {formatValue(batchInfoItem.value)}
+                  <span className="font-semibold text-slate-800">Total Value:</span>{" "}
+                  {formatValue(batchInfoItem.value)}
                 </p>
               </div>
 
+              {/* Batch Table */}
               <div className="mt-4 overflow-x-auto">
                 {batchList.length === 0 ? (
                   <p className="text-sm text-slate-600">No batch details available.</p>
@@ -372,6 +426,7 @@ export default function WarehouseInventoryPage() {
           </div>
         </div>
       )}
+
     </div>
   );
 }

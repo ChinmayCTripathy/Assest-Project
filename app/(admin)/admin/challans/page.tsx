@@ -6,6 +6,11 @@ import { Card } from "@/app/components/Card";
 import { DateInput } from "@/app/components/DateInput";
 import { useSearchParams } from "next/navigation";
 import { Search } from "lucide-react";
+import { Download } from "lucide-react";
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
+
+
 
 type Challan = {
   id: string;
@@ -111,6 +116,38 @@ export default function ChallanHistoryPage() {
     URL.revokeObjectURL(url);
   };
 
+  const downloadChallanPdf = (challan: Challan) => {
+    const doc = new jsPDF("p", "pt", "a4");
+
+    doc.setFontSize(16);
+    doc.text("Challan Details", 40, 40);
+
+    doc.setFontSize(11);
+    doc.text(`Challan ID: ${challan.id}`, 40, 65);
+    doc.text(`From: ${challan.from.level} ${challan.from.district || ""} ${challan.from.block || ""}`, 40, 85);
+    doc.text(`To: ${challan.to.level} ${challan.to.district || ""} ${challan.to.block || ""}`, 40, 105);
+    doc.text(`Initiated By: ${challan.initiatedBy}`, 40, 125);
+    doc.text(`Created: ${formatDate(challan.createdAt)}`, 40, 145);
+
+    const tableBody = challan.lines.map((l) => [
+      l.assetName || l.assetId,
+      l.assetId,
+      String(l.quantity),
+      l.unit || "units",
+      l.remark || challan.remark || "-",
+    ]);
+
+    autoTable(doc, {
+      startY: 170,
+      head: [["Asset Name", "Asset ID", "Quantity", "Unit", "Remark"]],
+      body: tableBody,
+      styles: { fontSize: 10, cellPadding: 6 },
+      headStyles: { fillColor: [15, 23, 42], textColor: 255 },
+      alternateRowStyles: { fillColor: [248, 250, 252] },
+    });
+
+    doc.save(`challan-${challan.id}.pdf`);
+  };
 
   // Combined filtering: date + search
   useEffect(() => {
@@ -185,10 +222,12 @@ export default function ChallanHistoryPage() {
               {/* ✅ EXPORT BUTTON — ADD HERE */}
               <button
                 onClick={exportCsv}
-                className="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 transition"
+                className="inline-flex items-center gap-2 rounded-lg bg-green-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-green-700 transition"
               >
-                Export CSV
+                <Download className="h-4 w-4" />
+                Download Excel
               </button>
+
             </div>
           </div>
 
@@ -300,90 +339,133 @@ export default function ChallanHistoryPage() {
           </div>
         </div>
       </Card>
+      {/* Details Modal */}
+{selected && (
+  <div
+    className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4 overflow-y-auto"
+    onClick={() => setSelected(null)}
+  >
+    <div
+      className="w-full max-w-3xl my-4"
+      onClick={(e: React.MouseEvent) => e.stopPropagation()}
+    >
+      <Card className="p-0 shadow-2xl bg-white rounded-2xl overflow-hidden border border-slate-100 flex flex-col">
 
-      {/* Details Modal */}
-      {/* Details Modal */}
-      {selected && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4 overflow-y-auto"
-          onClick={() => setSelected(null)}
-        >
-          <div
-            className="w-full max-w-3xl my-4"
-            onClick={(e: React.MouseEvent) => e.stopPropagation()}
+        {/* Header */}
+        <div className="bg-slate-50 px-6 py-4 flex items-center justify-between border-b border-slate-100">
+          <div>
+            <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">
+              Challan Details
+            </p>
+            <p className="text-xl font-bold text-slate-900 mt-0.5">
+              {selected.id}
+            </p>
+          </div>
+
+          <button
+            onClick={() => setSelected(null)}
+            className="rounded-full bg-white p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 border border-slate-200 transition"
           >
-            <Card className="p-0 shadow-2xl bg-white rounded-2xl overflow-hidden border border-slate-100">
-              {/* Header - now with color stripe */}
-              <div className="bg-slate-50 px-6 py-4 flex items-center justify-between border-b border-slate-100">
-                <div>
-                  <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">Challan Details</p>
-                  <p className="text-xl font-bold text-slate-900 mt-0.5">{selected.id}</p>
-                </div>
-                <button
-                  onClick={() => setSelected(null)}
-                  className="rounded-full bg-white p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 border border-slate-200 transition"
-                >
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6L6 18M6 6l12 12" /></svg>
-                </button>
-              </div>
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M18 6L6 18M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
 
-              <div className="p-6">
-                {/* Info Grid - 2 Rows */}
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
-                  <InfoBox
-                    label="FROM"
-                    value={`${selected.from.level}\n${selected.from.district || "-"}\n${selected.from.block || "-"}`}
-                    icon={<div className="h-2 w-2 rounded-full bg-amber-500 mt-1.5" />}
-                  />
-                  <InfoBox
-                    label="TO"
-                    value={`${selected.to.level}\n${selected.to.district || "-"}\n${selected.to.block || "-"}`}
-                    icon={<div className="h-2 w-2 rounded-full bg-emerald-500 mt-1.5" />}
-                  />
-                  <InfoBox label="INITIATED BY" value={selected.initiatedBy} />
-                  <InfoBox label="DATE & TIME" value={formatDate(selected.createdAt)} />
-                  <InfoBox
-                    label="REMARK"
-                    value={selected.remark || "No remarks"}
-                    className="md:col-span-2 lg:col-span-2"
-                  />
-                </div>
+        {/* Body (scrollable) */}
+        <div className="p-6 overflow-y-auto max-h-[60vh]">
 
-                {/* Items Table - Clean look */}
-                <div className="border rounded-xl overflow-hidden">
-                  <table className="min-w-full text-sm">
-                    <thead className="bg-[#f8fafc] text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                      <tr>
-                        <th className="px-5 py-3 text-left">Asset Name / ID</th>
-                        <th className="px-5 py-3 text-right">Quantity</th>
-                        <th className="px-5 py-3 text-left">Unit</th>
-                        <th className="px-5 py-3 text-left">Line Remark</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100 bg-white">
-                      {selected.lines.map((l, idx) => (
-                        <tr key={idx} className="hover:bg-slate-50/50 transition">
-                          <td className="px-5 py-3.5">
-                            <p className="font-semibold text-slate-800">{l.assetName || "Unknown Asset"}</p>
-                            <p className="text-xs text-slate-400 font-mono mt-0.5">{l.assetId}</p>
-                          </td>
-                          <td className="px-5 py-3.5 text-right font-bold text-slate-900">
-                            {l.quantity}
-                          </td>
-                          <td className="px-5 py-3.5 text-slate-500">{l.unit || "units"}</td>
-                          <td className="px-5 py-3.5 text-slate-500 italic">
-                            {l.remark || selected.remark || "-"}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </Card>
+          {/* Info Grid */}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
+            <InfoBox
+              label="FROM"
+              value={`${selected.from.level}\n${selected.from.district || "-"}\n${selected.from.block || "-"}`}
+              icon={<div className="h-2 w-2 rounded-full bg-amber-500 mt-1.5" />}
+            />
+
+            <InfoBox
+              label="TO"
+              value={`${selected.to.level}\n${selected.to.district || "-"}\n${selected.to.block || "-"}`}
+              icon={<div className="h-2 w-2 rounded-full bg-emerald-500 mt-1.5" />}
+            />
+
+            <InfoBox label="INITIATED BY" value={selected.initiatedBy} />
+            <InfoBox label="DATE & TIME" value={formatDate(selected.createdAt)} />
+
+            <InfoBox
+              label="REMARK"
+              value={selected.remark || "No remarks"}
+              className="md:col-span-2 lg:col-span-2"
+            />
+          </div>
+
+          {/* Items Table */}
+          <div className="border rounded-xl overflow-hidden">
+            <table className="min-w-full text-sm">
+              <thead className="bg-[#f8fafc] text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                <tr>
+                  <th className="px-5 py-3 text-left">Asset Name / ID</th>
+                  <th className="px-5 py-3 text-right">Quantity</th>
+                  <th className="px-5 py-3 text-left">Unit</th>
+                  <th className="px-5 py-3 text-left">Line Remark</th>
+                </tr>
+              </thead>
+
+              <tbody className="divide-y divide-slate-100 bg-white">
+                {selected.lines.map((l, idx) => (
+                  <tr key={idx} className="hover:bg-slate-50/50 transition">
+                    <td className="px-5 py-3.5">
+                      <p className="font-semibold text-slate-800">
+                        {l.assetName || "Unknown Asset"}
+                      </p>
+                      <p className="text-xs text-slate-400 font-mono mt-0.5">
+                        {l.assetId}
+                      </p>
+                    </td>
+
+                    <td className="px-5 py-3.5 text-right font-bold text-slate-900">
+                      {l.quantity}
+                    </td>
+
+                    <td className="px-5 py-3.5 text-slate-500">
+                      {l.unit || "units"}
+                    </td>
+
+                    <td className="px-5 py-3.5 text-slate-500 italic">
+                      {l.remark || selected.remark || "-"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </div>
-      )}
+
+        {/* Footer */}
+        <div className="flex justify-end border-t border-slate-100 bg-slate-50 px-6 py-4">
+          <button
+            onClick={() => downloadChallanPdf(selected)}
+            className="inline-flex items-center gap-2 rounded-lg bg-green-600 px-4 py-2 text-sm font-semibold text-white hover:bg-green-700 transition"
+          >
+            <Download className="h-4 w-4" />
+            Download PDF
+          </button>
+        </div>
+
+      </Card>
+    </div>
+  </div>
+)}
+
 
     </div>
   );
