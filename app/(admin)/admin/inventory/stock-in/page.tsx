@@ -823,21 +823,43 @@ const handleStockInClick = async () => {
           {/* Stock In button at bottom right */}
         </Card>
         <div className="space-y-4">
-          <Card className="p-4">
-            <h3 className="text-lg font-semibold text-slate-900">Form Actions</h3>
-            <div className="mt-3 space-y-2">
-              <button
-                onClick={submit}
-                disabled={saving}
-                className="w-full rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
-              >
-                {saving ? "Saving..." : "Record Stock In"}
-              </button>
-              <button className="w-full rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700">Cancel</button>
-              {formError && <p className="text-xs text-rose-600">{formError}</p>}
-              {message && <p className="text-xs text-slate-600">{message}</p>}
-            </div>
-          </Card>
+<Card className="p-4">
+  <h3 className="text-lg font-semibold text-slate-900">Form Actions</h3>
+  <div className="mt-3 space-y-2">
+    <button
+      onClick={submit}
+      disabled={saving}
+      className="w-full rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+    >
+      {saving ? "Saving..." : "Record Stock In"}
+    </button>
+    <button
+      onClick={() => {
+        // Reset all form fields
+        setReceipt({
+          receiptDate: "",
+          vendorName: "",
+          vendorContact: "",
+          invoiceNumber: "",
+          warehouseLocation: "",
+        });
+        setItems([createItem()]); // Reset items to single default item
+        setFormError(null);
+        setMessage(null);
+        setBatchDialogIdx(null);
+        setBatchPromptIdx(null);
+        setBatchRows([]);
+        setBatchError(null);
+      }}
+      className="w-full rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700"
+    >
+      Clear
+    </button>
+    {formError && <p className="text-xs text-rose-600">{formError}</p>}
+    {message && <p className="text-xs text-slate-600">{message}</p>}
+  </div>
+</Card>
+
           <Card className="p-4">
             <h3 className="text-lg font-semibold text-slate-900">Guidelines</h3>
             <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-600">

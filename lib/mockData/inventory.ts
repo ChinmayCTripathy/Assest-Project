@@ -87,7 +87,7 @@ export const stockInDefaultItem = {
   batchPrompted: false,
   manualEdits: {},
 };
-export const stockOutDefaultItem = { name: "", available: 0, quantity: "", batch: "", remarks: "" };
+export const stockOutDefaultItem = { name: "", available: 0, quantity: "", batch: "", remarks: "", unit: "" };
 
 export const stockInQuickTips = [
   "Fields marked with * are mandatory",

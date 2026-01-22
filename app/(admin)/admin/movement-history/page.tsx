@@ -9,6 +9,10 @@ import Link from "next/link";
 import { ChevronDown, ChevronRight, Filter } from "lucide-react";
 import { DateInput } from "@/app/components/DateInput";
 import { formatINR, formatDateTime } from "@/app/lib/formatters";
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
+
+
 
 type MovementItem = {
   title?: string;
@@ -52,7 +56,7 @@ export default function MovementHistoryPage() {
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [openId, setOpenId] = useState<string | null>(assetIdParam || null);
+  const [openId, setOpenId] = useState<string | null>(null);
   const [historyModalAsset, setHistoryModalAsset] = useState<AssetMovementBundle | null>(null);
   const [showFilters, setShowFilters] = useState(false);
   const [fromDate, setFromDate] = useState("");
@@ -66,6 +70,65 @@ export default function MovementHistoryPage() {
       block: sessionStorage.getItem("userBlock") || localStorage.getItem("userBlock") || "",
     };
   });
+
+  const downloadHistoryPdf = () => {
+    if (!historyModalAsset) return;
+
+    const doc = new jsPDF("l", "pt", "a4");
+
+    doc.setFontSize(16);
+    doc.text(
+      `Asset Movement History - ${historyModalAsset.assetName}`,
+      40,
+      40
+    );
+
+    doc.setFontSize(11);
+    doc.text(`Asset ID: ${historyModalAsset.assetId}`, 40, 60);
+
+    const tableBody = historyModalAsset.log.map((row) => [
+      formatDateTime(row.date),
+      row.from,
+      row.to,
+      row.by,
+      row.reason,
+      row.state || "-",
+      row.district || "-",
+      row.block || "-",
+    ]);
+
+    autoTable(doc, {
+      startY: 80,
+      head: [
+        [
+          "Date & Time",
+          "From",
+          "To",
+          "Moved By",
+          "Reason",
+          "State",
+          "District",
+          "Block",
+        ],
+      ],
+      body: tableBody,
+      styles: {
+        fontSize: 9,
+        cellPadding: 6,
+      },
+      headStyles: {
+        fillColor: [15, 23, 42], // slate-900
+        textColor: 255,
+      },
+      alternateRowStyles: {
+        fillColor: [248, 250, 252], // slate-50
+      },
+    });
+
+    doc.save(`Asset_Movement_History_${historyModalAsset.assetId}.pdf`);
+  };
+
+
   const normalizeBase = () => {
     const raw = process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:4000/api";
     return raw.replace(/\/+$/g, "");
@@ -88,12 +151,12 @@ export default function MovementHistoryPage() {
         if (!res.ok) throw new Error("Failed to load movements");
         const data = await res.json();
         setBundles(data || []);
-        if (assetIdParam && data?.length) {
-          const exists = data.find((b: any) => b.assetId === assetIdParam);
-          setOpenId(exists ? assetIdParam : data[0]?.assetId || null);
-        } else if (data?.length) {
-          setOpenId(data[0].assetId);
-        }
+        // if (assetIdParam && data?.length) {
+        //   const exists = data.find((b: any) => b.assetId === assetIdParam);
+        //   setOpenId(exists ? assetIdParam : data[0]?.assetId || null);
+        // } else if (data?.length) {
+        //   setOpenId(data[0].assetId);
+        // }
       } catch (err: any) {
         setError(err.message || "Failed to load movement history");
       } finally {
@@ -240,21 +303,48 @@ export default function MovementHistoryPage() {
       )}
 
       {historyModalAsset && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
-          <div className="flex h-full max-h-[85vh] w-full max-w-7xl flex-col rounded-2xl bg-white shadow-2xl">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
+          onClick={() => setHistoryModalAsset(null)}   // ✅ outside click closes
+        >
+          <div
+            className="flex h-full max-h-[85vh] w-full max-w-7xl flex-col rounded-2xl bg-white shadow-2xl"
+            onClick={(e) => e.stopPropagation()}       // ✅ prevent close on inside click
+          >
+            {/* Header */}
             <div className="flex items-center justify-between border-b border-slate-100 p-5">
               <div>
-                <h3 className="text-lg font-bold text-slate-900">{historyModalAsset.assetName}</h3>
-                <p className="text-sm text-slate-500">History Log • {historyModalAsset.assetId}</p>
+                <h3 className="text-lg font-bold text-slate-900">
+                  {historyModalAsset.assetName}
+                </h3>
+                <p className="text-sm text-slate-500">
+                  History Log • {historyModalAsset.assetId}
+                </p>
               </div>
+
+              {/* Close Icon */}
               <button
                 onClick={() => setHistoryModalAsset(null)}
                 className="rounded-full bg-slate-100 p-2 text-slate-500 hover:bg-slate-200"
+                aria-label="Close"
               >
-                <span className="sr-only">Close</span>
-                <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
+                <svg
+                  className="h-5 w-5"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M6 18L18 6M6 6l12 12"
+                  />
+                </svg>
               </button>
             </div>
+
+            {/* Table */}
             <div className="flex-1 overflow-auto p-5">
               <div className="overflow-hidden rounded-xl border border-slate-200">
                 <table className="min-w-full text-sm">
@@ -266,39 +356,70 @@ export default function MovementHistoryPage() {
                       <th className="px-4 py-3 font-semibold">To</th>
                       <th className="px-4 py-3 font-semibold">Moved By</th>
                       <th className="px-4 py-3 font-semibold">Reason</th>
-                      {/* <th className="px-4 py-3 font-semibold">Status</th> */}
                       <th className="px-4 py-3 font-semibold">Level Details</th>
                     </tr>
                   </thead>
+
                   <tbody className="divide-y divide-slate-100 bg-white">
                     {historyModalAsset.log.length === 0 && (
                       <tr>
-                        <td colSpan={8} className="px-4 py-8 text-center text-slate-500">
+                        <td
+                          colSpan={7}
+                          className="px-4 py-8 text-center text-slate-500"
+                        >
                           No movements recorded.
                         </td>
                       </tr>
                     )}
+
                     {historyModalAsset.log.map((row, idx) => (
                       <tr key={idx} className="hover:bg-slate-50 text-slate-700">
-                        <td className="px-4 py-3 whitespace-nowrap">{formatDateTime(row.date)}</td>
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          {formatDateTime(row.date)}
+                        </td>
+
                         <td className="px-4 py-3">
                           <div className="flex flex-col text-xs">
-                            <span className="font-semibold text-slate-900">{historyModalAsset.assetName}</span>
-                            <span className="text-slate-500">{historyModalAsset.assetId}</span>
+                            <span className="font-semibold text-slate-900">
+                              {historyModalAsset.assetName}
+                            </span>
+                            <span className="text-slate-500">
+                              {historyModalAsset.assetId}
+                            </span>
                           </div>
                         </td>
+
                         <td className="px-4 py-3">{row.from}</td>
                         <td className="px-4 py-3">{row.to}</td>
                         <td className="px-4 py-3">{row.by}</td>
                         <td className="px-4 py-3">{row.reason}</td>
-                        {/* <td className="px-4 py-3">
-                          <Badge label={row.status} tone="low" />
-                        </td> */}
+
                         <td className="px-4 py-3 text-xs text-slate-500">
                           <div className="space-y-0.5">
-                            {row.state && <div className="flex items-center gap-1"><span className="w-16 font-medium text-slate-400">State:</span> {row.state}</div>}
-                            {row.district && <div className="flex items-center gap-1"><span className="w-16 font-medium text-slate-400">District:</span> {row.district}</div>}
-                            {row.block && <div className="flex items-center gap-1"><span className="w-16 font-medium text-slate-400">Block:</span> {row.block}</div>}
+                            {row.state && (
+                              <div>
+                                <span className="font-medium text-slate-400">
+                                  State:
+                                </span>{" "}
+                                {row.state}
+                              </div>
+                            )}
+                            {row.district && (
+                              <div>
+                                <span className="font-medium text-slate-400">
+                                  District:
+                                </span>{" "}
+                                {row.district}
+                              </div>
+                            )}
+                            {row.block && (
+                              <div>
+                                <span className="font-medium text-slate-400">
+                                  Block:
+                                </span>{" "}
+                                {row.block}
+                              </div>
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -307,12 +428,21 @@ export default function MovementHistoryPage() {
                 </table>
               </div>
             </div>
-            <div className="border-t border-slate-100 p-4 bg-slate-50 flex justify-end">
-              <button onClick={() => setHistoryModalAsset(null)} className="px-4 py-2 bg-white border border-slate-300 rounded-lg text-sm font-semibold text-slate-700 hover:bg-slate-50">Close</button>
+
+            <div className="flex justify-end gap-2 border-t border-slate-100 bg-slate-50 p-4">
+              <button
+                onClick={downloadHistoryPdf}
+                className="inline-flex items-center gap-2 rounded-lg bg-green-600 px-4 py-2 text-sm font-semibold text-white hover:bg-green-700 transition"
+              >
+                Download PDF
+              </button>
             </div>
+
+
           </div>
         </div>
       )}
+
       <div className="text-xs text-slate-500">
         <Link className="text-[#00133c] hover:underline" href="/admin/asset-list">
           Back to Asset List
