@@ -6,6 +6,9 @@ import PageHeader from "@/app/components/PageHeader";
 import { Card } from "@/app/components/Card";
 import { DateInput } from "@/app/components/DateInput";
 import { Info } from "lucide-react";
+import { Download } from "lucide-react";
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
 
 type PO = {
   id: string;
@@ -31,6 +34,83 @@ export default function PurchaseOrdersPage() {
   const router = useRouter();
 
   const [selectedPO, setSelectedPO] = useState<PO | null>(null);
+
+  const ITEMS_PER_PAGE = 10;
+  const [currentPage, setCurrentPage] = useState(1);
+  // 1️⃣ First, filtered useMemo
+  const filtered = useMemo(() => {
+    return list.filter((po) => {
+      const matchesSearch = !searchQuery.trim()
+        ? true
+        : po.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        po.item.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (po.to || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (po.from || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (po.createdBy || "").toLowerCase().includes(searchQuery.toLowerCase());
+
+      const created = new Date(po.createdAt).getTime();
+      const afterFrom = fromDate ? created >= new Date(fromDate).getTime() : true;
+      const beforeTo = toDate
+        ? created <= new Date(toDate + "T23:59:59").getTime()
+        : true;
+
+      return matchesSearch && afterFrom && beforeTo;
+    });
+  }, [list, searchQuery, fromDate, toDate]);
+
+  // 2️⃣ Then, pagination logic
+  const totalItems = filtered.length;
+  const totalPages = Math.ceil(totalItems / ITEMS_PER_PAGE);
+
+  const paginatedList = useMemo(() => {
+    const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
+    return filtered.slice(startIndex, startIndex + ITEMS_PER_PAGE);
+  }, [filtered, currentPage]);
+
+  const downloadPOPdf = (po: PO) => {
+    const doc = new jsPDF();
+
+    doc.setFontSize(16);
+    doc.text("Purchase Order Details", 14, 20);
+
+    // Table rows
+    const rows = [
+      ["PO ID", po.id],
+      ["Item", po.item],
+      ["Quantity", po.quantity.toString()],
+      ["To (Supplier)", po.to || "-"],
+      ["From", po.from || "-"],
+      ["Order Date", formatDate(po.date)],
+      ["Created", new Date(po.createdAt).toLocaleDateString()],
+      ["Created By", po.createdBy || "-"],
+      ["Current Stock", po.currentStock.toString()],
+      ["Min Required", po.minRequired.toString()],
+      ["Reorder Point", po.reorderPoint.toString()],
+    ];
+
+    autoTable(doc, {
+      startY: 30,
+      head: [["Field", "Value"]],
+      body: rows,
+      theme: "grid",
+      styles: { fontSize: 11 },
+      headStyles: { fillColor: [30, 30, 30], textColor: 255 },
+    });
+
+    doc.save(`${po.id}-purchase-order.pdf`);
+  };
+
+  // 3️⃣ Reset page on filters/search
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, fromDate, toDate]);
+
+
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, fromDate, toDate]);
+
 
   useEffect(() => {
     const load = async () => {
@@ -70,27 +150,6 @@ export default function PurchaseOrdersPage() {
 
     if (base) load();
   }, [base, router]);
-
-  // Search + Date Filter Logic
-  const filtered = useMemo(() => {
-    return list.filter((po) => {
-      // Search by PO ID, Item Name, To (Supplier), From (Requester), Created By
-      const matchesSearch = !searchQuery.trim()
-        ? true
-        : po.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        po.item.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        (po.to || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
-        (po.from || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
-        (po.createdBy || "").toLowerCase().includes(searchQuery.toLowerCase());
-
-      // Date filter on createdAt
-      const created = new Date(po.createdAt).getTime();
-      const afterFrom = fromDate ? created >= new Date(fromDate).getTime() : true;
-      const beforeTo = toDate ? created <= new Date(toDate + "T23:59:59").getTime() : true;
-
-      return matchesSearch && afterFrom && beforeTo;
-    });
-  }, [list, searchQuery, fromDate, toDate]);
 
   const formatDate = (dateStr: string) => {
     return new Date(dateStr).toLocaleDateString("en-US", {
@@ -211,8 +270,9 @@ export default function PurchaseOrdersPage() {
 
               <button
                 onClick={downloadCSV}
-                className="rounded-lg bg-green-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-green-700 transition"
+                className="rounded-lg bg-green-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-green-700 transition flex items-center gap-2"
               >
+                <Download className="h-4 w-4" />
                 Download CSV
               </button>
             </div>
@@ -235,6 +295,7 @@ export default function PurchaseOrdersPage() {
           <table className="min-w-full text-sm">
             <thead className="bg-slate-50 border-b border-slate-200">
               <tr className="text-left text-slate-600 font-medium">
+                <th className="px-3 py-2 w-12">S.No</th>
                 <th className="py-3 pl-4 pr-3">PO ID</th>
                 <th className="py-3 px-3">Item</th>
                 <th className="py-3 px-3">To (Supplier)</th>
@@ -254,8 +315,13 @@ export default function PurchaseOrdersPage() {
                   </td>
                 </tr>
               ) : (
-                filtered.map((po) => (
+                paginatedList.map((po, index) => (
+
                   <tr key={po.id} className="hover:bg-slate-50 transition">
+                    <td className="py-3 px-3">
+                      {(currentPage - 1) * ITEMS_PER_PAGE + index + 1}
+                    </td>
+
                     <td className="py-3 pl-4 pr-3 font-semibold text-slate-900">{po.id}</td>
                     <td className="py-3 px-3 font-medium text-slate-800">{po.item}</td>
                     <td className="py-3 px-3">
@@ -287,6 +353,52 @@ export default function PurchaseOrdersPage() {
             </tbody>
           </table>
         </div>
+
+        {totalItems > ITEMS_PER_PAGE && (
+          <div className="mt-4 flex flex-col items-center justify-between gap-3 sm:flex-row">
+            {/* Showing range */}
+            <span className="text-sm text-slate-600">
+              Showing {(currentPage - 1) * ITEMS_PER_PAGE + 1}
+              {" - "}
+              {Math.min(currentPage * ITEMS_PER_PAGE, totalItems)}
+              {" of "}
+              {totalItems} orders
+            </span>
+
+            {/* Page buttons */}
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))}
+                disabled={currentPage === 1}
+                className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm disabled:opacity-50"
+              >
+                Prev
+              </button>
+
+              {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
+                <button
+                  key={page}
+                  onClick={() => setCurrentPage(page)}
+                  className={`rounded-lg px-3 py-1.5 text-sm font-semibold ${page === currentPage
+                    ? "bg-slate-900 text-white"
+                    : "border border-slate-300 text-slate-700 hover:bg-slate-100"
+                    }`}
+                >
+                  {page}
+                </button>
+              ))}
+
+              <button
+                onClick={() => setCurrentPage((p) => Math.min(p + 1, totalPages))}
+                disabled={currentPage === totalPages}
+                className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm disabled:opacity-50"
+              >
+                Next
+              </button>
+            </div>
+          </div>
+        )}
+
       </Card>
 
       {/* Details Modal - unchanged */}
@@ -296,9 +408,18 @@ export default function PurchaseOrdersPage() {
           onClick={closeDetails}
         >
           <div
-            className="w-full max-w-md rounded-xl bg-white p-6 shadow-2xl"
+            className="relative w-full max-w-md rounded-xl bg-white p-6 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
+            {/* Cross button at top-right */}
+            <button
+              onClick={closeDetails}
+              className="absolute top-3 right-3 text-slate-500 hover:text-slate-900 transition"
+              title="Close"
+            >
+              &times;
+            </button>
+
             <h2 className="text-xl font-bold text-slate-900 mb-6 text-center">
               Purchase Order Details
             </h2>
@@ -367,12 +488,14 @@ export default function PurchaseOrdersPage() {
               </div>
             </div>
 
-            <div className="mt-8 flex justify-center">
+            {/* Download PDF button */}
+            <div className="mt-6 flex justify-center">
               <button
-                onClick={closeDetails}
-                className="rounded-lg bg-slate-900 px-8 py-2.5 text-sm font-medium text-white hover:bg-slate-800 transition"
+                onClick={() => downloadPOPdf(selectedPO)} // implement this function
+                className="rounded-lg bg-green-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-green-700 transition flex items-center gap-2"
               >
-                Close
+                <Download className="h-4 w-4" />
+                Download PDF
               </button>
             </div>
           </div>
