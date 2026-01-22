@@ -6,6 +6,11 @@ import { Badge } from "@/app/components/Badge";
 import PageHeader from "@/app/components/PageHeader";
 import { DateInput } from "@/app/components/DateInput";
 import { formatINR } from "@/app/lib/formatters";
+import * as XLSX from "xlsx";
+import jsPDF from "jspdf";
+import { X } from "lucide-react";
+
+
 
 type ScheduleEntry = {
   id: string;
@@ -41,6 +46,108 @@ export default function AmcListPage() {
   const [isIdLocked, setIsIdLocked] = useState(false);
   const [role, setRole] = useState("admin");
   const detailModalRef = useRef<HTMLDivElement>(null);
+  const [currentPage, setCurrentPage] = useState(1);
+
+  const downloadExcel = () => {
+    // AMC sheet
+    const amcSheetData = amcList.map((amc, index) => ({
+      "S.No": index + 1,
+      "Asset Name": amc.asset,
+      "Asset ID": amc.assetId,
+      "Vendor": amc.vendor,
+      "Start Date": amc.start,
+      "End Date": amc.end,
+      "Days Left": amc.daysLeft,
+      "Annual Cost": amc.cost,
+      "Status": amc.status,
+    }));
+
+    // Schedule sheet
+    const scheduleSheetData = schedule.map((s, index) => ({
+      "S.No": index + 1,
+      "Asset ID": s.assetId,
+      "Asset Name": s.assetName,
+      "Service Date": s.date,
+      "Priority": s.priority,
+      "Notes": s.notes,
+      "Created By": s.createdBy,
+    }));
+
+    const workbook = XLSX.utils.book_new();
+
+    const amcSheet = XLSX.utils.json_to_sheet(amcSheetData);
+    const scheduleSheet = XLSX.utils.json_to_sheet(scheduleSheetData);
+
+    XLSX.utils.book_append_sheet(workbook, amcSheet, "AMC List");
+    XLSX.utils.book_append_sheet(workbook, scheduleSheet, "Scheduled Services");
+
+    XLSX.writeFile(workbook, "AMC_And_Scheduled_Services.xlsx");
+  };
+
+  const downloadAmcPdf = () => {
+    const doc = new jsPDF();
+
+    doc.setFontSize(14);
+    doc.text("AMC Details", 14, 20);
+
+    doc.setFontSize(10);
+    doc.text(`Asset: ${detailAsset.asset}`, 14, 30);
+    doc.text(`Vendor: ${detailAsset.vendor}`, 14, 38);
+    doc.text(`Contact: ${detailAsset.contact || "N/A"}`, 14, 46);
+    doc.text(`Start Date: ${detailAsset.start}`, 14, 54);
+    doc.text(`End Date: ${detailAsset.end}`, 14, 62);
+    doc.text(`Annual Cost: ${formatINR(detailAsset.cost)}`, 14, 70);
+    doc.text(`Status: ${detailAsset.status}`, 14, 78);
+    doc.text(`Days Left: ${detailAsset.daysLeft}`, 14, 86);
+
+    doc.save(`AMC_${detailAsset.asset}.pdf`);
+  };
+
+  // 1. Filtered AMC list
+  const filteredAmc = useMemo(() => {
+    return amcList.filter((amc) => {
+      const matchesSearch = !searchQuery.trim()
+        ? true
+        : (amc.asset || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (amc.assetId || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (amc.vendor || "").toLowerCase().includes(searchQuery.toLowerCase());
+
+      const statusMatch = statusFilter
+        ? statusFilter === "active"
+          ? amc.status.includes("active")
+          : statusFilter === "expiring"
+            ? amc.status.includes("expiring")
+            : amc.status.includes("expired")
+        : true;
+
+      const startOk = fromDate ? new Date(amc.start).getTime() >= new Date(fromDate).getTime() : true;
+      const endOk = toDate ? new Date(amc.end).getTime() <= new Date(toDate).getTime() : true;
+
+      return matchesSearch && statusMatch && startOk && endOk;
+    });
+  }, [amcList, searchQuery, statusFilter, fromDate, toDate]);
+
+  // 2. Pagination variables
+  const itemsPerPage = 10;
+  const totalPages = Math.ceil(filteredAmc.length / itemsPerPage);
+
+  const paginatedAmc = useMemo(() => {
+    const startIndex = (currentPage - 1) * itemsPerPage;
+    return filteredAmc.slice(startIndex, startIndex + itemsPerPage);
+  }, [filteredAmc, currentPage]);
+
+  const [currentSchedulePage, setCurrentSchedulePage] = useState(1);
+  const SCHEDULES_PER_PAGE = 10;
+
+  // Calculate total pages
+  const totalSchedulePages = Math.ceil(schedule.length / SCHEDULES_PER_PAGE);
+
+  // Get paginated schedule entries
+  const paginatedSchedule = useMemo(() => {
+    const startIndex = (currentSchedulePage - 1) * SCHEDULES_PER_PAGE;
+    return schedule.slice(startIndex, startIndex + SCHEDULES_PER_PAGE);
+  }, [schedule, currentSchedulePage]);
+
 
   const base = (process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:4000/api").replace(/\/+$/g, "");
 
@@ -49,6 +156,11 @@ export default function AmcListPage() {
       setRole(sessionStorage.getItem("userRole") || "admin");
     }
   }, []);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, statusFilter, fromDate, toDate]);
+
 
   useEffect(() => {
     const load = async () => {
@@ -92,30 +204,6 @@ export default function AmcListPage() {
     };
     load();
   }, [base]);
-
-  // Search + Filter Logic
-  const filteredAmc = useMemo(() => {
-    return amcList.filter((amc) => {
-      const matchesSearch = !searchQuery.trim()
-        ? true
-        : (amc.asset || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
-        (amc.assetId || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
-        (amc.vendor || "").toLowerCase().includes(searchQuery.toLowerCase());
-
-      const statusMatch = statusFilter
-        ? statusFilter === "active"
-          ? amc.status.includes("active")
-          : statusFilter === "expiring"
-            ? amc.status.includes("expiring")
-            : amc.status.includes("expired")
-        : true;
-
-      const startOk = fromDate ? new Date(amc.start).getTime() >= new Date(fromDate).getTime() : true;
-      const endOk = toDate ? new Date(amc.end).getTime() <= new Date(toDate).getTime() : true;
-
-      return matchesSearch && statusMatch && startOk && endOk;
-    });
-  }, [amcList, searchQuery, statusFilter, fromDate, toDate]);
 
   const globalSummary = useMemo(() => ({
     total: amcList.length,
@@ -200,7 +288,21 @@ export default function AmcListPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="AMC List" subtitle="Annual Maintenance Contracts overview" backHref="/admin/dashboard" />
+      <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+        <PageHeader
+          title="AMC List"
+          subtitle="Annual Maintenance Contracts overview"
+          backHref="/admin/dashboard"
+        />
+
+        <button
+          onClick={downloadExcel}
+          className="mt-6 whitespace-nowrap rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
+        >
+          ⬇ Download Excel
+        </button>
+
+      </div>
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         {summary.map((item) => (
           <Card key={item.label} className="p-4">
@@ -262,6 +364,7 @@ export default function AmcListPage() {
           <table className="min-w-full text-sm">
             <thead>
               <tr className="text-left text-slate-500">
+                <th className="px-2 py-2">S.No</th>
                 <th className="px-2 py-2">Asset</th>
                 <th className="px-2 py-2">Asset ID</th>
                 <th className="px-2 py-2">Vendor</th>
@@ -274,8 +377,10 @@ export default function AmcListPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {filteredAmc.map((amc) => (
+              {paginatedAmc.map((amc) => (
+
                 <tr key={amc.assetId || amc.asset} className="text-slate-800">
+                  <td className="px-2 py-2 font-semibold">{filteredAmc.indexOf(amc) + 1}</td>
                   <td className="px-2 py-2">{amc.asset}</td>
                   <td className="px-2 py-2">{amc.assetId || "-"}</td>
                   <td className="px-2 py-2">{amc.vendor}</td>
@@ -313,6 +418,49 @@ export default function AmcListPage() {
             </tbody>
           </table>
         </div>
+
+        {totalPages > 1 && (
+          <div className="mt-4 flex flex-col md:flex-row md:items-center md:justify-between text-sm">
+            {/* Showing items info */}
+            <span className="text-slate-600 mb-2 md:mb-0">
+              Showing {(currentPage - 1) * itemsPerPage + 1} –
+              {Math.min(currentPage * itemsPerPage, filteredAmc.length)} of {filteredAmc.length} items
+            </span>
+
+            {/* Page numbers */}
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                disabled={currentPage === 1}
+                onClick={() => setCurrentPage((p) => p - 1)}
+                className="rounded-md border px-3 py-1 text-sm disabled:opacity-40 hover:bg-slate-100"
+              >
+                Prev
+              </button>
+
+              {Array.from({ length: totalPages }).map((_, i) => (
+                <button
+                  key={i}
+                  onClick={() => setCurrentPage(i + 1)}
+                  className={`rounded-md px-3 py-1 text-sm ${currentPage === i + 1
+                    ? "bg-slate-900 text-white"
+                    : "border hover:bg-slate-100"
+                    }`}
+                >
+                  {i + 1}
+                </button>
+              ))}
+
+              <button
+                disabled={currentPage === totalPages}
+                onClick={() => setCurrentPage((p) => p + 1)}
+                className="rounded-md border px-3 py-1 text-sm disabled:opacity-40 hover:bg-slate-100"
+              >
+                Next
+              </button>
+            </div>
+          </div>
+        )}
+
       </Card>
 
       {detailAsset && (
@@ -321,76 +469,117 @@ export default function AmcListPage() {
             ref={detailModalRef}
             className="w-full max-w-lg rounded-2xl bg-white p-5 shadow-xl"
           >
+            {/* Header */}
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm font-semibold text-slate-500">AMC Detail</p>
-                <p className="text-lg font-semibold text-slate-900">{detailAsset.asset}</p>
+                <p className="text-lg font-semibold text-slate-900">
+                  {detailAsset.asset}
+                </p>
               </div>
-              <button
-                onClick={() => setDetailAsset(null)}
-                className="rounded-full border border-slate-200 px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-              >
-                Close
-              </button>
+
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={downloadAmcPdf}
+                  className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+                >
+                  ⬇ Download PDF
+                </button>
+
+                <button
+                  onClick={() => setDetailAsset(null)}
+                  className="rounded-full border border-slate-200 p-2 text-slate-700 hover:bg-slate-50"
+                  aria-label="Close"
+                >
+                  <X size={14} />
+                </button>
+
+              </div>
             </div>
+
+            {/* Details */}
             <div className="mt-3 space-y-2 text-sm text-slate-700">
               <p><span className="font-semibold">Vendor:</span> {detailAsset.vendor}</p>
               <p><span className="font-semibold">Contact:</span> {detailAsset.contact || "N/A"}</p>
               <p>
-                <span className="font-semibold">Start:</span> {detailAsset.start} &nbsp; | &nbsp;
+                <span className="font-semibold">Start:</span> {detailAsset.start}
+                &nbsp; | &nbsp;
                 <span className="font-semibold">End:</span> {detailAsset.end}
               </p>
               <p><span className="font-semibold">Annual Cost:</span> {formatINR(detailAsset.cost)}</p>
               <p><span className="font-semibold">Status:</span> {detailAsset.status}</p>
               <p><span className="font-semibold">Days Left:</span> {detailAsset.daysLeft}</p>
-              {(() => {
-                const asset = allAssets.find(a => (detailAsset.assetId && a.id === detailAsset.assetId) || a.name === detailAsset.asset);
-                if (asset) {
-                  const val = asset.unit_cost_inr || asset.value;
-                  const qty = asset.quantity || 1;
-                  const total = val * qty;
 
-                  return (
-                    <>
-                      <p><span className="font-semibold">Asset Value (per unit):</span> {formatINR(val)}</p>
-                      {qty > 1 && (
-                        <>
-                          <p><span className="font-semibold">Quantity:</span> {qty}</p>
-                          <p><span className="font-semibold">Total Asset Value:</span> {formatINR(total)}</p>
-                        </>
-                      )}
-                    </>
-                  );
-                }
-                return null;
+              {(() => {
+                const asset = allAssets.find(
+                  a =>
+                    (detailAsset.assetId && a.id === detailAsset.assetId) ||
+                    a.name === detailAsset.asset
+                );
+
+                if (!asset) return null;
+
+                const val = asset.unit_cost_inr || asset.value;
+                const qty = asset.quantity || 1;
+                const total = val * qty;
+
+                return (
+                  <>
+                    <p>
+                      <span className="font-semibold">Asset Value (per unit):</span>{" "}
+                      {formatINR(val)}
+                    </p>
+
+                    {qty > 1 && (
+                      <>
+                        <p><span className="font-semibold">Quantity:</span> {qty}</p>
+                        <p>
+                          <span className="font-semibold">Total Asset Value:</span>{" "}
+                          {formatINR(total)}
+                        </p>
+                      </>
+                    )}
+                  </>
+                );
               })()}
             </div>
 
+            {/* Renew Section */}
             {detailAsset.status?.includes("expired") && role !== "auditor" && (
               <div className="mt-4 space-y-2 rounded-xl border border-slate-200 p-3">
                 <p className="text-sm font-semibold text-slate-800">Renew AMC</p>
-                <DateInput value={renewEnd} onChange={(e) => setRenewEnd(e.target.value)} />
+
+                <DateInput
+                  value={renewEnd}
+                  onChange={(e) => setRenewEnd(e.target.value)}
+                />
+
                 <input
                   className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
                   placeholder="Annual Cost (optional)"
                   value={renewCost}
                   onChange={(e) => setRenewCost(e.target.value)}
                 />
+
                 <button
                   disabled={renewing || !renewEnd}
                   onClick={async () => {
-                    // Renew logic placeholder
+                    // renew logic
                   }}
                   className="rounded-lg bg-[#00133c] px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:bg-slate-400"
                 >
                   {renewing ? "Saving..." : "Renew"}
                 </button>
-                {renewError && <p className="text-xs text-rose-600">{renewError}</p>}
+
+                {renewError && (
+                  <p className="text-xs text-rose-600">{renewError}</p>
+                )}
               </div>
             )}
           </div>
         </div>
       )}
+
 
       {showAddAmc && (
         <div
@@ -576,6 +765,7 @@ export default function AmcListPage() {
             <table className="min-w-full text-sm">
               <thead>
                 <tr className="text-left text-slate-500">
+                  <th className="px-2 py-2">S.No</th>
                   <th className="px-2 py-2">Asset ID</th>
                   <th className="px-2 py-2">Asset Name</th>
                   <th className="px-2 py-2">Date</th>
@@ -585,8 +775,10 @@ export default function AmcListPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {schedule.map((s) => (
+                {paginatedSchedule.map((s, index) => (
+
                   <tr key={s.id} className="text-slate-800">
+                    <td className="px-2 py-2 font-semibold">{schedule.indexOf(s) + 1}</td>
                     <td className="px-2 py-2 font-semibold">{s.assetId}</td>
                     <td className="px-2 py-2">{s.assetName || "-"}</td>
                     <td className="px-2 py-2">{s.date}</td>
@@ -599,6 +791,43 @@ export default function AmcListPage() {
                 ))}
               </tbody>
             </table>
+          </div>
+        )}
+
+        {totalSchedulePages > 1 && (
+          <div className="mt-4 flex items-center justify-between text-sm">
+            <span className="text-slate-600">
+              Showing {(currentSchedulePage - 1) * SCHEDULES_PER_PAGE + 1}–
+              {Math.min(currentSchedulePage * SCHEDULES_PER_PAGE, schedule.length)} of {schedule.length} items
+            </span>
+
+            <div className="flex items-center gap-1">
+              <button
+                disabled={currentSchedulePage === 1}
+                onClick={() => setCurrentSchedulePage(p => p - 1)}
+                className="rounded-md border px-3 py-1 text-sm disabled:opacity-40 hover:bg-slate-100"
+              >
+                Prev
+              </button>
+
+              {Array.from({ length: totalSchedulePages }).map((_, i) => (
+                <button
+                  key={i}
+                  onClick={() => setCurrentSchedulePage(i + 1)}
+                  className={`rounded-md px-3 py-1 text-sm ${currentSchedulePage === i + 1 ? "bg-slate-900 text-white" : "border hover:bg-slate-100"}`}
+                >
+                  {i + 1}
+                </button>
+              ))}
+
+              <button
+                disabled={currentSchedulePage === totalSchedulePages}
+                onClick={() => setCurrentSchedulePage(p => p + 1)}
+                className="rounded-md border px-3 py-1 text-sm disabled:opacity-40 hover:bg-slate-100"
+              >
+                Next
+              </button>
+            </div>
           </div>
         )}
       </Card>

@@ -4,6 +4,10 @@ import { useEffect, useState } from "react";
 import { Card } from "@/app/components/Card";
 import PageHeader from "@/app/components/PageHeader";
 import { useRouter } from "next/navigation";
+import * as XLSX from "xlsx";
+import { Download } from "lucide-react";
+
+
 
 export default function OverstockAlertsPage() {
   const base = process.env.NEXT_PUBLIC_BACKEND_URL || "";
@@ -29,6 +33,18 @@ export default function OverstockAlertsPage() {
   const [maxLimit, setMaxLimit] = useState("");
   const [remark, setRemark] = useState("");
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
+  const [enterLocation, setEnterLocation] = useState("");
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 10;
+
+  const totalPages = Math.ceil(filteredItems.length / itemsPerPage);
+
+  const paginatedItems = filteredItems.slice(
+    (currentPage - 1) * itemsPerPage,
+    currentPage * itemsPerPage
+  );
+
+
 
   // Odisha Districts (30) - Alphabetical
   const districts = [
@@ -76,6 +92,38 @@ export default function OverstockAlertsPage() {
   const getBlocks = (district: string): string[] => {
     return blocksByDistrict[district as keyof typeof blocksByDistrict] || ["No blocks available"];
   };
+
+  const handleDownloadExcel = () => {
+    if (!items.length) {
+      alert("No data available to download.");
+      return;
+    }
+
+    const excelData = items.map((item, index) => ({
+      "Sl No": index + 1,
+      "Item Name": item.name || "",
+      "Category": item.category || "",
+      "Current Stock": item.currentStock || 0,
+      "Max Limit": item.maxLimit || 0,
+      "Overstock Quantity":
+        (item.currentStock || 0) - (item.maxLimit || 0),
+      "Location": item.location || "",
+    }));
+
+    const worksheet = XLSX.utils.json_to_sheet(excelData);
+    const workbook = XLSX.utils.book_new();
+
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Overstock Items");
+
+    XLSX.writeFile(
+      workbook,
+      `overstock-alerts-${new Date().toISOString().split("T")[0]}.xlsx`
+    );
+  };
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery]);
 
   // Pre-fill initiatedBy with current user
   useEffect(() => {
@@ -215,14 +263,26 @@ export default function OverstockAlertsPage() {
       />
 
       <Card className="border-2 border-amber-100 bg-amber-50 p-6">
-        <div className="mb-4">
-          <h3 className="text-xl font-bold text-slate-900">
-            Overstock Items ({filteredItems.length})
-          </h3>
-          <p className="text-sm text-amber-700 mt-1">
-            Items above maximum recommended limit
-          </p>
+        <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+          <div>
+            <h3 className="text-xl font-bold text-slate-900">
+              Overstock Items ({filteredItems.length})
+            </h3>
+            <p className="text-sm text-amber-700 mt-1">
+              Items above maximum recommended limit
+            </p>
+          </div>
+
+          <button
+            onClick={handleDownloadExcel}
+            className="flex items-center gap-2 rounded-lg bg-green-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-green-700 transition"
+          >
+            <Download className="h-4 w-4" />
+            Download Excel
+          </button>
+
         </div>
+
 
         <div className="mb-4">
           <div className="relative max-w-md">
@@ -252,6 +312,7 @@ export default function OverstockAlertsPage() {
           <table className="min-w-full text-sm">
             <thead>
               <tr className="border-b-2 border-amber-200 text-left text-slate-600 font-medium">
+                <th className="px-3 py-2 w-12">S.No</th>
                 <th className="px-3 py-2.5">Item Name</th>
                 <th className="px-3 py-2.5">Category</th>
                 <th className="px-3 py-2.5">Current Quantity</th>
@@ -269,10 +330,12 @@ export default function OverstockAlertsPage() {
                   </td>
                 </tr>
               ) : (
-                filteredItems.map((item) => {
+                paginatedItems.map((item) => {
+
                   const overstockAmount = (item.currentStock || 0) - (item.maxLimit || 0);
                   return (
                     <tr key={item.name} className="hover:bg-amber-50/50">
+                      <td className="px-3 py-3">{(currentPage - 1) * itemsPerPage + filteredItems.indexOf(item) % itemsPerPage + 1}</td>
                       <td className="px-3 py-3 font-semibold text-slate-900">{item.name}</td>
                       <td className="px-3 py-3 text-slate-700">{item.category || "-"}</td>
                       <td className="px-3 py-3 font-bold text-slate-900">{item.currentStock || 0}</td>
@@ -296,178 +359,276 @@ export default function OverstockAlertsPage() {
             </tbody>
           </table>
         </div>
+
+        {totalPages > 1 && (
+          <div className="mt-4 flex items-center justify-between text-sm">
+            <span className="text-slate-600">
+              Showing {(currentPage - 1) * itemsPerPage + 1}
+              –
+              {Math.min(currentPage * itemsPerPage, filteredItems.length)}
+              {" "}of {filteredItems.length} items
+            </span>
+
+
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+
+
+              <div className="flex items-center gap-1">
+                <button
+                  disabled={currentPage === 1}
+                  onClick={() => setCurrentPage((p) => p - 1)}
+                  className="rounded-md border px-3 py-1 text-sm disabled:opacity-40 hover:bg-slate-100"
+                >
+                  Prev
+                </button>
+
+                {Array.from({ length: totalPages }).map((_, i) => (
+                  <button
+                    key={i}
+                    onClick={() => setCurrentPage(i + 1)}
+                    className={`rounded-md px-3 py-1 text-sm ${currentPage === i + 1
+                      ? "bg-slate-900 text-white"
+                      : "border hover:bg-slate-100"
+                      }`}
+                  >
+                    {i + 1}
+                  </button>
+                ))}
+
+                <button
+                  disabled={currentPage === totalPages}
+                  onClick={() => setCurrentPage((p) => p + 1)}
+                  className="rounded-md border px-3 py-1 text-sm disabled:opacity-40 hover:bg-slate-100"
+                >
+                  Next
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
       </Card>
 
       {/* Redistribution Modal with Auto-filled Category & Location */}
-{isModalOpen && selectedItem && (
-  <div
-    className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-2"
-    onClick={closeModal}
-  >
-    <div
-      className="w-full max-w-lg mx-4 rounded-xl bg-white p-3 shadow-2xl max-h-[90vh] overflow-y-auto"
-      onClick={(e) => e.stopPropagation()}
-    >
-      <h2 className="text-lg font-bold text-slate-900 mb-3 text-center">
-        Redistribute Item
-      </h2>
-
-      <div className="grid grid-cols-1 gap-2.5 text-xs">
-        {/* Item Name */}
-        <div>
-          <label className="block font-semibold text-slate-700 mb-0.5">Item Name</label>
-          <input
-            type="text"
-            value={itemName}
-            readOnly
-            className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-slate-50 cursor-not-allowed"
-          />
-        </div>
-
-        {/* Category */}
-        <div>
-          <label className="block font-semibold text-slate-700 mb-0.5">Category</label>
-          <input
-            type="text"
-            value={selectedItem.category || "N/A"}
-            readOnly
-            className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-slate-50 cursor-not-allowed"
-          />
-        </div>
-
-        {/* Current Location */}
-        <div>
-          <label className="block font-semibold text-slate-700 mb-0.5">Current Location</label>
-          <input
-            type="text"
-            value={fromLocation}
-            readOnly
-            className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-slate-50 cursor-not-allowed"
-          />
-        </div>
-
-        {/* To District */}
-        <div>
-          <label className="block font-semibold text-slate-700 mb-0.5">To District *</label>
-          <select
-            value={toDistrict}
-            onChange={(e) => {
-              setToDistrict(e.target.value);
-              setToBlock("");
-            }}
-            className="w-full px-2.5 py-1.5 rounded border border-slate-300 focus:ring-1 focus:ring-amber-500 bg-white"
-          >
-            <option value="">Select District</option>
-            {districts.map((dist) => (
-              <option key={dist} value={dist}>{dist}</option>
-            ))}
-          </select>
-        </div>
-
-        {/* To Block */}
-        <div>
-          <label className="block font-semibold text-slate-700 mb-0.5">To Block *</label>
-          <select
-            value={toBlock}
-            onChange={(e) => setToBlock(e.target.value)}
-            className="w-full px-2.5 py-1.5 rounded border border-slate-300 focus:ring-1 focus:ring-amber-500 bg-white"
-          >
-            <option value="">Select Block</option>
-            {toDistrict && getBlocks(toDistrict).map((block) => (
-              <option key={block} value={block}>{block}</option>
-            ))}
-          </select>
-        </div>
-
-        {/* Initiated By */}
-        <div>
-          <label className="block font-semibold text-slate-700 mb-0.5">Initiated By *</label>
-          <input
-            type="text"
-            value={initiatedBy}
-            onChange={(e) => setInitiatedBy(e.target.value)}
-            className="w-full px-2.5 py-1.5 rounded border border-slate-300 focus:ring-1 focus:ring-amber-500"
-          />
-        </div>
-
-        {/* Date */}
-        <div>
-          <label className="block font-semibold text-slate-700 mb-0.5">Date *</label>
-          <input
-            type="date"
-            value={date}
-            onChange={(e) => setDate(e.target.value)}
-            className="w-full px-2.5 py-1.5 rounded border border-slate-300 focus:ring-1 focus:ring-amber-500"
-          />
-        </div>
-
-        {/* Quantity */}
-        <div>
-          <label className="block font-semibold text-slate-700 mb-0.5">Quantity *</label>
-          <input
-            type="number"
-            value={quantity}
-            onChange={(e) => setQuantity(e.target.value)}
-            min="1"
-            max={selectedItem.currentStock - selectedItem.maxLimit}
-            className="w-full px-2.5 py-1.5 rounded border border-slate-300 focus:ring-1 focus:ring-amber-500"
-          />
-        </div>
-
-        {/* Max Limit */}
-        <div>
-          <label className="block font-semibold text-slate-700 mb-0.5">Max Limit</label>
-          <input
-            type="number"
-            value={maxLimit}
-            readOnly
-            className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-slate-50 cursor-not-allowed"
-          />
-        </div>
-
-        {/* Remark */}
-        <div>
-          <label className="block font-semibold text-slate-700 mb-0.5">Remark</label>
-          <textarea
-            rows={2}
-            value={remark}
-            onChange={(e) => setRemark(e.target.value)}
-            className="w-full px-2.5 py-1.5 rounded border border-slate-300 focus:ring-1 focus:ring-amber-500 resize-none"
-          />
-        </div>
-
-        {/* Attachment */}
-        <div>
-          <label className="block font-semibold text-slate-700 mb-0.5">Attachment</label>
-          <input
-            type="file"
-            accept="image/*,.pdf,.doc,.docx"
-            onChange={(e) => setUploadedFile(e.target.files?.[0] || null)}
-            className="w-full text-xs"
-          />
-          {uploadedFile && (
-            <p className="mt-1 text-xs text-green-700">✓ {uploadedFile.name}</p>
-          )}
-        </div>
-      </div>
-
-      <div className="mt-3 flex justify-end gap-2">
-        <button
+      {isModalOpen && selectedItem && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-2"
           onClick={closeModal}
-          className="px-4 py-1.5 text-xs border rounded"
         >
-          Cancel
-        </button>
-        <button
-          onClick={handleSave}
-          className="px-4 py-1.5 text-xs bg-amber-600 text-white rounded"
-        >
-          Save & Generate Challan
-        </button>
-      </div>
-    </div>
-  </div>
-)}
+          <div
+            className="relative w-full max-w-lg mx-4 rounded-xl bg-white p-3 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Close (X) Button */}
+            <button
+              onClick={closeModal}
+              className="absolute top-2.5 right-3 text-slate-500 text-lg font-bold"
+              aria-label="Close"
+            >
+              ✕
+            </button>
+
+            <h2 className="text-lg font-bold text-slate-900 mb-3 text-center">
+              Redistribute Item
+            </h2>
+
+            <div className="grid grid-cols-2 gap-3 text-xs">
+              {/* Item Name */}
+              <div>
+                <label className="block font-semibold text-slate-700 mb-0.5">
+                  Item Name
+                </label>
+                <input
+                  type="text"
+                  value={itemName}
+                  readOnly
+                  className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-slate-50 cursor-not-allowed"
+                />
+              </div>
+
+              {/* Category */}
+              <div>
+                <label className="block font-semibold text-slate-700 mb-0.5">
+                  Category
+                </label>
+                <input
+                  type="text"
+                  value={selectedItem.category || "N/A"}
+                  readOnly
+                  className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-slate-50 cursor-not-allowed"
+                />
+              </div>
+
+              {/* Current Location */}
+              <div>
+                <label className="block font-semibold text-slate-700 mb-0.5">
+                  Current Location
+                </label>
+                <input
+                  type="text"
+                  value={fromLocation}
+                  readOnly
+                  className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-slate-50 cursor-not-allowed"
+                />
+              </div>
+
+              {/* Enter Location */}
+              <div>
+                <label className="block font-semibold text-slate-700 mb-0.5">
+                  Enter Location
+                </label>
+                <input
+                  type="text"
+                  value={enterLocation}
+                  onChange={(e) => setEnterLocation(e.target.value)}
+                  placeholder="Enter specific location"
+                  className="w-full px-2.5 py-1.5 rounded border border-slate-300 focus:ring-1 focus:ring-amber-500"
+                />
+              </div>
+
+              {/* To District */}
+              <div>
+                <label className="block font-semibold text-slate-700 mb-0.5">
+                  To District *
+                </label>
+                <select
+                  value={toDistrict}
+                  onChange={(e) => {
+                    setToDistrict(e.target.value);
+                    setToBlock("");
+                  }}
+                  className="w-full px-2.5 py-1.5 rounded border border-slate-300 focus:ring-1 focus:ring-amber-500 bg-white"
+                >
+                  <option value="">Select District</option>
+                  {districts.map((dist) => (
+                    <option key={dist} value={dist}>
+                      {dist}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* To Block */}
+              <div>
+                <label className="block font-semibold text-slate-700 mb-0.5">
+                  To Block *
+                </label>
+                <select
+                  value={toBlock}
+                  onChange={(e) => setToBlock(e.target.value)}
+                  className="w-full px-2.5 py-1.5 rounded border border-slate-300 focus:ring-1 focus:ring-amber-500 bg-white"
+                >
+                  <option value="">Select Block</option>
+                  {toDistrict &&
+                    getBlocks(toDistrict).map((block) => (
+                      <option key={block} value={block}>
+                        {block}
+                      </option>
+                    ))}
+                </select>
+              </div>
+
+              {/* Initiated By */}
+              <div>
+                <label className="block font-semibold text-slate-700 mb-0.5">
+                  Initiated By *
+                </label>
+                <input
+                  type="text"
+                  value={initiatedBy}
+                  onChange={(e) => setInitiatedBy(e.target.value)}
+                  className="w-full px-2.5 py-1.5 rounded border border-slate-300 focus:ring-1 focus:ring-amber-500"
+                />
+              </div>
+
+              {/* Date */}
+              <div>
+                <label className="block font-semibold text-slate-700 mb-0.5">
+                  Date *
+                </label>
+                <input
+                  type="date"
+                  value={date}
+                  onChange={(e) => setDate(e.target.value)}
+                  className="w-full px-2.5 py-1.5 rounded border border-slate-300 focus:ring-1 focus:ring-amber-500"
+                />
+              </div>
+
+              {/* Quantity */}
+              <div>
+                <label className="block font-semibold text-slate-700 mb-0.5">
+                  Quantity *
+                </label>
+                <input
+                  type="number"
+                  value={quantity}
+                  onChange={(e) => setQuantity(e.target.value)}
+                  min="1"
+                  max={selectedItem.currentStock - selectedItem.maxLimit}
+                  className="w-full px-2.5 py-1.5 rounded border border-slate-300 focus:ring-1 focus:ring-amber-500"
+                />
+              </div>
+
+              {/* Max Limit */}
+              <div>
+                <label className="block font-semibold text-slate-700 mb-0.5">
+                  Max Limit
+                </label>
+                <input
+                  type="number"
+                  value={maxLimit}
+                  readOnly
+                  className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-slate-50 cursor-not-allowed"
+                />
+              </div>
+
+              {/* Remark (FULL WIDTH) */}
+              <div className="col-span-2">
+                <label className="block font-semibold text-slate-700 mb-0.5">
+                  Remark
+                </label>
+                <textarea
+                  rows={2}
+                  value={remark}
+                  onChange={(e) => setRemark(e.target.value)}
+                  className="w-full px-2.5 py-1.5 rounded border border-slate-300 focus:ring-1 focus:ring-amber-500 resize-none"
+                />
+              </div>
+
+              {/* Attachment */}
+              <div>
+                <label className="block font-semibold text-slate-700 mb-0.5">
+                  Attachment
+                </label>
+                <input
+                  type="file"
+                  accept="image/*,.pdf,.doc,.docx"
+                  onChange={(e) =>
+                    setUploadedFile(e.target.files?.[0] || null)
+                  }
+                  className="w-full text-xs"
+                />
+                {uploadedFile && (
+                  <p className="mt-1 text-xs text-green-700">
+                    ✓ {uploadedFile.name}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {/* Footer */}
+            <div className="mt-3 flex justify-end">
+              <button
+                onClick={handleSave}
+                className="px-4 py-1.5 text-xs bg-amber-600 text-white rounded"
+              >
+                Save & Generate Challan
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
 
     </div>
   );

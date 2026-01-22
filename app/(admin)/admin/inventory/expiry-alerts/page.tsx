@@ -37,8 +37,11 @@ export default function ExpiryAlertsPage() {
   const [remarks, setRemarks] = useState("");
   const [confirmed, setConfirmed] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 10;
   const disposalModalRef = useRef<HTMLDivElement>(null);
+  
+
 
   // Click outside to close modal
   useEffect(() => {
@@ -55,6 +58,8 @@ export default function ExpiryAlertsPage() {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [disposalItem]);
 
+
+
   const resetDisposalForm = () => {
     setDisposeQty("");
     setDisposalReason("");
@@ -63,6 +68,7 @@ export default function ExpiryAlertsPage() {
     setRemarks("");
     setConfirmed(false);
   };
+
 
   const handleTakeAction = (item: any) => {
     setDisposalItem(item);
@@ -272,11 +278,12 @@ export default function ExpiryAlertsPage() {
 
               <button
                 onClick={handleExportCSV}
-                className="flex items-center gap-2 rounded-lg bg-green-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-green-700 transition"
+                className="flex items-center gap-2 whitespace-nowrap rounded-lg bg-green-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-green-700 transition"
               >
                 <Download className="h-4 w-4" />
                 Export Report
               </button>
+
 
               <Link href="/admin/inventory/disposal-report">
                 <button className="rounded-lg border border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-100 transition">
@@ -298,6 +305,8 @@ export default function ExpiryAlertsPage() {
           <table className="min-w-full text-sm">
             <thead className="bg-slate-50 border-b border-slate-200">
               <tr className="text-left text-slate-600 font-medium">
+                                <th className="px-3 py-2 w-12">S.No</th>
+
                 <th className="px-4 py-3">Item Name</th>
                 <th className="px-4 py-3 text-center">Quantity</th>
                 <th className="px-4 py-3">Batch Number</th>
@@ -317,6 +326,7 @@ export default function ExpiryAlertsPage() {
               ) : (
                 filteredItems.map((item) => (
                   <tr key={`${item.name}-${item.batch}`} className="hover:bg-slate-50 transition">
+                    <td className="px-3 py-2">{items.indexOf(item) + 1}</td>
                     <td className="px-4 py-3 font-semibold text-slate-900">{item.name}</td>
                     <td className="px-4 py-3 text-center font-medium text-slate-900">{item.qty}</td>
                     <td className="px-4 py-3 text-slate-700">{item.batch}</td>
@@ -357,9 +367,22 @@ export default function ExpiryAlertsPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
           <div
             ref={disposalModalRef}
-            className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl"
+            className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl relative"
             onClick={(e) => e.stopPropagation()}
           >
+            {/* Close Icon */}
+            <button
+              onClick={() => {
+                setDisposalItem(null);
+                resetDisposalForm();
+              }}
+              className="absolute top-4 right-4 flex h-8 w-8 items-center justify-center rounded-full hover:bg-slate-100 text-slate-500 hover:text-slate-700"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+
             <h3 className="text-xl font-bold text-slate-900 mb-2">Record Disposal</h3>
             <p className="text-sm text-slate-600 mb-4">
               Item: <strong>{disposalItem.name}</strong> (Batch: {disposalItem.batch}) – Expires: {disposalItem.expiry}
@@ -456,17 +479,7 @@ export default function ExpiryAlertsPage() {
               </div>
             </div>
 
-            <div className="mt-6 flex justify-end gap-3">
-              <button
-                onClick={() => {
-                  setDisposalItem(null);
-                  resetDisposalForm();
-                }}
-                disabled={isSubmitting}
-                className="rounded-lg border border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
-              >
-                Cancel
-              </button>
+            <div className="mt-6 flex justify-end">
               <button
                 onClick={handleSubmitDisposal}
                 disabled={isSubmitting}
@@ -478,6 +491,7 @@ export default function ExpiryAlertsPage() {
           </div>
         </div>
       )}
+
     </div>
   );
 }
