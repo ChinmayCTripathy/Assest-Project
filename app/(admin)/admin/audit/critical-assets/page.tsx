@@ -41,6 +41,50 @@ export default function CriticalAssetsAuditPage() {
 
     return (
         <div className="space-y-6 max-w-5xl mx-auto">
+            <style jsx global>{`
+                @media print {
+                    aside,
+                    header {
+                        display: none !important;
+                    }
+                    main {
+                        padding: 0 !important;
+                    }
+                    body,
+                    html {
+                        background: #fff !important;
+                    }
+                    @page {
+                        margin: 12mm;
+                    }
+                    .printable-report {
+                        break-inside: auto;
+                        page-break-inside: auto;
+                        margin-top: 0 !important;
+                    }
+                    .printable-report > * {
+                        page-break-inside: avoid;
+                        break-inside: avoid;
+                    }
+                    .print-grid {
+                        page-break-inside: auto;
+                        break-inside: auto;
+                        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+                        gap: 12px !important;
+                    }
+                    .print-grid > * {
+                        page-break-inside: auto;
+                        break-inside: auto;
+                    }
+                    .print-hide {
+                        display: none !important;
+                    }
+                    * {
+                        -webkit-print-color-adjust: exact;
+                        print-color-adjust: exact;
+                    }
+                }
+            `}</style>
             <PageHeader
                 title="Critical Assets Audit"
                 subtitle="AI-Generated Independent Audit of Critical Infrastructure"
@@ -48,7 +92,7 @@ export default function CriticalAssetsAuditPage() {
                     <button
                         onClick={handleDownload}
                         disabled={loading || !report}
-                        className="flex items-center gap-2 px-4 py-2 bg-slate-900 text-white rounded-lg hover:bg-slate-800 disabled:opacity-50"
+                        className="print-hide flex items-center gap-2 px-4 py-2 bg-slate-900 text-white rounded-lg hover:bg-slate-800 disabled:opacity-50"
                     >
                         <Download size={16} /> Download Report
                     </button>
@@ -65,7 +109,7 @@ export default function CriticalAssetsAuditPage() {
             {!loading && report && (
                 <div className="space-y-6 printable-report">
                     {/* Summary Section */}
-                    <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm relative overflow-hidden">
+                    <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm relative overflow-hidden print-section">
                         <div className="absolute top-0 left-0 w-1 h-full bg-slate-900"></div>
                         <h2 className="text-lg font-bold text-slate-900 mb-4 flex items-center gap-2">
                             <FileText className="text-slate-700" size={20} /> Executive Summary
@@ -76,7 +120,7 @@ export default function CriticalAssetsAuditPage() {
                         <p className="text-xs text-slate-400 mt-4 text-right">Generated on: {new Date(report.generatedAt).toLocaleString()}</p>
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6 print-grid">
                         {/* Risks */}
                         <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
                             <h3 className="text-lg font-bold text-rose-700 mb-4 flex items-center gap-2">
