@@ -153,7 +153,7 @@ export default function TopbarAdmin({
           </button>
           <div className="flex flex-none items-center gap-2">
             <Image src={assetLogo} alt="OSMCL Logo" className="h-12 w-12 rounded-lg object-contain" />
-            <span className="text-xl font-semibold text-[#FF9933]">OSMCL</span>
+            <span className="text-xl font-semibold text-[#FF9933]">AI-AMS</span>
           </div>
 
           {/* Mobile Notification Bell */}

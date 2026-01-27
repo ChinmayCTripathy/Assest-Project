@@ -13,6 +13,8 @@ import { inventoryStatusColors, inventoryStatusLabels } from "@/app/lib/inventor
 import { Warehouse, LineChart, Wrench, FileText, Bot, Settings as SettingsIcon } from "lucide-react";
 import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, ArcElement, Tooltip, Legend, BarElement } from "chart.js";
 import { Bar, Line, Pie } from "react-chartjs-2";
+import ChatbotIcon from "@/app/components/chatbot.png";
+import AssistantChat from "@/app/components/AssistantChat";
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, BarElement, ArcElement, Tooltip, Legend);
 
@@ -639,6 +641,8 @@ export default function AdminDashboardPage() {
           </Card>
         </div>
       )}
+      <AssistantChat />
+
     </div>
   );
 }
