@@ -91,7 +91,6 @@ export default function LoginPage() {
           </div>
           <div className="pt-2 text-center">
             <h1 className="text-3xl font-bold text-indigo-600">AI-AMS</h1>
-            <p className="text-sm font-semibold text-slate-700">OSMCL (Odisha State Medical Corporation Limited)</p>
             <p className="mt-1 text-base text-slate-600">AI-Enabled Asset Management System</p>
           </div>
         </div>
