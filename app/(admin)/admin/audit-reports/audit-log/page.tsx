@@ -5,6 +5,10 @@ import { Card } from "@/app/components/Card";
 import PageHeader from "@/app/components/PageHeader";
 import { Filter, Info, Download, X } from "lucide-react";
 import { DateInput } from "@/app/components/DateInput";
+import jsPDF from "jspdf";
+import fs from 'fs';
+
+
 
 type AuditEntry = { timestamp: string; user: string; action: string; details: string; ip: string; meta?: any };
 
@@ -78,37 +82,13 @@ export default function AuditLogPage() {
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<AuditEntry | null>(null);
   const base = process.env.NEXT_PUBLIC_BACKEND_URL || "";
+  const [showReport, setShowReport] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10); // default 20 entries per page
 
-  useEffect(() => {
-    const load = async () => {
-      try {
-        setLoading(true);
-        const res = await fetch(`${base}/audit/log`, { headers: { "ngrok-skip-browser-warning": "true" } });
-        if (!res.ok) throw new Error("Failed to load audit log");
-        const data = await res.json();
-        setEntries(data || []);
-      } catch (err: any) {
-        setError(err.message || "Failed to load audit log");
-      } finally {
-        setLoading(false);
-      }
-    };
-    load();
-  }, [base]);
 
-  const hasActiveFilters = !!(search || user || action || ip || fromDate || toDate);
-
-  const handleClearFilters = () => {
-    setSearch("");
-    setUser("");
-    setAction("");
-    setIp("");
-    setFromDate("");
-    setToDate("");
-  };
-
+  // 1️⃣ Filtered entries
   const filtered = useMemo(() => {
-    // Split search by commas and trim each phrase
     const searchPhrases = search
       .split(",")
       .map((phrase) => phrase.trim().toLowerCase())
@@ -128,7 +108,6 @@ export default function AuditLogPage() {
 
       const fullText = `${userLower} ${actionLower} ${detailsLower} ${tsLocal} ${ipLower}`;
 
-      // If there are search phrases, match if ANY phrase is found (OR logic)
       const matchesSearch =
         searchPhrases.length === 0 ||
         searchPhrases.some((phrase) => fullText.includes(phrase));
@@ -143,13 +122,110 @@ export default function AuditLogPage() {
 
       const dateVal = parseAuditTimestampMs(entry.timestamp) ?? NaN;
       const afterFrom = fromDate ? dateVal >= new Date(fromDate).getTime() : true;
-      const beforeTo = toDate
-        ? dateVal <= new Date(toDate + "T23:59:59").getTime()
-        : true;
+      const beforeTo = toDate ? dateVal <= new Date(toDate + "T23:59:59").getTime() : true;
 
       return matchesSearch && matchesUser && matchesAction && matchesIp && afterFrom && beforeTo;
     });
   }, [entries, search, user, action, ip, fromDate, toDate]);
+
+  // 2️⃣ Total pages
+  const totalPages = Math.ceil(filtered.length / pageSize);
+
+  // 3️⃣ Paginated entries
+  const paginatedEntries = useMemo(() => {
+    const startIndex = (currentPage - 1) * pageSize;
+    const endIndex = startIndex + pageSize;
+    return filtered.slice(startIndex, endIndex);
+  }, [filtered, currentPage, pageSize]);
+
+
+
+  useEffect(() => {
+    const load = async () => {
+      try {
+        setLoading(true);
+        const res = await fetch(`${base}/audit/log`, { headers: { "ngrok-skip-browser-warning": "true" } });
+        if (!res.ok) throw new Error("Failed to load audit log");
+        const data = await res.json();
+        setEntries(data || []);
+      } catch (err: any) {
+        setError(err.message || "Failed to load audit log");
+      } finally {
+        setLoading(false);
+      }
+    };
+    load();
+  }, [base]);
+
+
+
+  const handleDownloadReportPDF = () => {
+    const pdf = new jsPDF("p", "mm", "a4");
+
+    let y = 15;
+
+    pdf.setFontSize(16);
+    pdf.text("Audit Report", 14, y);
+    y += 10;
+
+    pdf.setFontSize(10);
+    pdf.text(`Total Entries: ${filtered.length}`, 14, y);
+    y += 10;
+
+    filtered.forEach((entry, index) => {
+      if (y > 270) {
+        pdf.addPage();
+        y = 15;
+      }
+
+      pdf.setFontSize(11);
+      pdf.text(`${index + 1}. ${entry.action}`, 14, y);
+      y += 6;
+
+      pdf.setFontSize(9);
+      pdf.text(`Timestamp: ${formatIstTimestampForTable(entry.timestamp)}`, 14, y);
+      y += 5;
+      pdf.text(`User: ${entry.user}`, 14, y);
+      y += 5;
+      pdf.text(`IP: ${entry.ip}`, 14, y);
+      y += 5;
+
+      const details = pdf.splitTextToSize(`Details: ${entry.details}`, 180);
+      pdf.text(details, 14, y);
+      y += details.length * 5 + 4;
+
+      if (entry.meta && Object.keys(entry.meta).length > 0) {
+        Object.entries(entry.meta).forEach(([key, value]) => {
+          const metaText = `${key}: ${Array.isArray(value)
+            ? value.join(", ")
+            : typeof value === "object"
+              ? JSON.stringify(value)
+              : String(value)
+            }`;
+
+          const metaLines = pdf.splitTextToSize(metaText, 180);
+          pdf.text(metaLines, 14, y);
+          y += metaLines.length * 5 + 2;
+        });
+      }
+
+      y += 6;
+    });
+
+    pdf.save(`audit-report-${new Date().toISOString().slice(0, 10)}.pdf`);
+  };
+
+
+  const hasActiveFilters = !!(search || user || action || ip || fromDate || toDate);
+
+  const handleClearFilters = () => {
+    setSearch("");
+    setUser("");
+    setAction("");
+    setIp("");
+    setFromDate("");
+    setToDate("");
+  };
 
   const handleExportAllCSV = () => {
     const headers = ["Timestamp (IST)", "User", "Action", "Details", "IP Address"];
@@ -220,6 +296,18 @@ export default function AuditLogPage() {
         subtitle="Complete activity log for compliance and tracking"
         backHref="/admin/audit-reports/generate-report"
       />
+
+      <div className="fixed right-6 top-20 z-30">
+        <button
+          onClick={() => setShowReport(true)}
+          disabled={filtered.length === 0}
+          className="inline-flex items-center rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-lg hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-gray-400"
+        >
+          Generate Report
+        </button>
+
+      </div>
+
 
       <Card className="p-4 space-y-3">
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:gap-3">
@@ -302,6 +390,7 @@ export default function AuditLogPage() {
             <table className="min-w-full text-sm">
               <thead>
                 <tr className="text-left text-slate-500">
+                  <th className="px-2 py-2 whitespace-nowrap">Sl No.</th>
                   <th className="px-2 py-2">Timestamp</th>
                   <th className="px-2 py-2">User</th>
                   <th className="px-2 py-2">Action</th>
@@ -313,15 +402,17 @@ export default function AuditLogPage() {
               <tbody className="divide-y divide-slate-100">
                 {filtered.length === 0 && (
                   <tr>
-                    <td colSpan={6} className="px-2 py-4 text-center text-slate-500">
+                    <td colSpan={7} className="px-2 py-4 text-center text-slate-500">
                       No log entries match your search.
                     </td>
                   </tr>
                 )}
-                {filtered.map((entry) => {
+                {paginatedEntries.map((entry, index) => {
                   const tsDisplay = formatIstTimestampForTable(entry.timestamp);
+                  const slNo = (currentPage - 1) * pageSize + index + 1; // calculate serial number
                   return (
                     <tr key={entry.timestamp + entry.user} className="text-slate-800 hover:bg-slate-50">
+                      <td className="px-2 py-2">{slNo}</td>
                       <td className="px-2 py-2">{tsDisplay}</td>
                       <td className="px-2 py-2">{entry.user}</td>
                       <td className="px-2 py-2">{entry.action}</td>
@@ -341,8 +432,65 @@ export default function AuditLogPage() {
                 })}
               </tbody>
             </table>
+
+            {/* Pagination Controls */}
+            {filtered.length > pageSize && (
+              <div className="mt-4 flex items-center justify-between text-sm text-slate-700">
+                <div>
+                  Page {currentPage} of {totalPages}
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))}
+                    disabled={currentPage === 1}
+                    className="rounded border px-2 py-1 disabled:opacity-50"
+                  >
+                    Previous
+                  </button>
+
+                  {/* Page Numbers (3 sliding) */}
+                  {(() => {
+                    const maxVisible = 3;
+
+                    let startPage = Math.max(currentPage - 1, 1);
+                    let endPage = Math.min(startPage + maxVisible - 1, totalPages);
+
+                    if (endPage - startPage + 1 < maxVisible) {
+                      startPage = Math.max(endPage - maxVisible + 1, 1);
+                    }
+
+                    return Array.from(
+                      { length: endPage - startPage + 1 },
+                      (_, i) => startPage + i
+                    ).map((page) => (
+                      <button
+                        key={page}
+                        onClick={() => setCurrentPage(page)}
+                        className={`rounded border px-3 py-1 ${currentPage === page
+                            ? "bg-blue-600 text-white"
+                            : "bg-white hover:bg-slate-100"
+                          }`}
+                      >
+                        {page}
+                      </button>
+                    ));
+                  })()}
+
+                  <button
+                    onClick={() => setCurrentPage((p) => Math.min(p + 1, totalPages))}
+                    disabled={currentPage === totalPages}
+                    className="rounded border px-2 py-1 disabled:opacity-50"
+                  >
+                    Next
+                  </button>
+                </div>
+              </div>
+            )}
+
           </div>
         )}
+
       </Card>
 
       {/* Detail Modal */}
@@ -418,6 +566,97 @@ export default function AuditLogPage() {
           </div>
         </div>
       )}
+
+      {showReport && (
+        <div className="fixed inset-0 z-40 overflow-y-auto bg-slate-900/40 px-4 py-6">
+          <div className="mx-auto max-w-6xl rounded-2xl bg-white p-6 shadow-2xl">
+
+            {/* Header */}
+            <div className="sticky top-0 z-20 bg-white border-b border-slate-200 px-6 py-4 flex items-center justify-between">
+              <h2 className="text-lg font-semibold text-slate-900">
+                Audit Report ({filtered.length})
+              </h2>
+
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={handleDownloadReportPDF}
+                  className="rounded-lg bg-green-600 px-4 py-2 text-sm font-semibold text-white hover:bg-green-700"
+                >
+                  Download PDF
+                </button>
+
+                <button
+                  onClick={() => setShowReport(false)}
+                  className="rounded-full border border-slate-200 p-2 hover:bg-slate-100"
+                >
+                  ✕
+                </button>
+              </div>
+            </div>
+
+
+
+
+            {/* Report Content */}
+            <div className="overflow-y-auto px-6 py-4 max-h-[calc(90vh-88px)]">
+              <div className="space-y-4">
+                {filtered.map((entry, index) => (
+                  <div
+                    key={entry.timestamp + entry.user + index}
+                    className="rounded-xl border border-slate-200 bg-slate-50 p-4"
+                  >
+                    {/* Top Row */}
+                    <div className="mb-2 flex items-center justify-between">
+                      <p className="text-sm font-semibold text-slate-800">
+                        {entry.action}
+                      </p>
+                      <span className="text-xs font-mono text-slate-500">
+                        {formatIstTimestampForTable(entry.timestamp)}
+                      </span>
+                    </div>
+
+                    {/* Basic Info */}
+                    <div className="grid gap-2 text-sm text-slate-700 md:grid-cols-2">
+                      <p><span className="font-semibold">User:</span> {entry.user}</p>
+                      <p><span className="font-semibold">IP:</span> {entry.ip}</p>
+                    </div>
+
+                    {/* Details */}
+                    <div className="mt-3 rounded-lg bg-white p-3 text-sm text-slate-700">
+                      <span className="font-semibold">Details:</span> {entry.details}
+                    </div>
+
+                    {/* Meta */}
+                    {entry.meta && Object.keys(entry.meta).length > 0 && (
+                      <div className="mt-3 grid gap-2 md:grid-cols-2">
+                        {Object.entries(entry.meta).map(([key, value]) => (
+                          <div
+                            key={key}
+                            className="rounded-lg border border-slate-100 bg-white px-3 py-2"
+                          >
+                            <p className="text-xs font-semibold uppercase text-slate-500">
+                              {key}
+                            </p>
+                            <p className="text-sm text-slate-800 break-words whitespace-pre-wrap">
+                              {Array.isArray(value)
+                                ? value.join(", ")
+                                : typeof value === "object"
+                                  ? JSON.stringify(value, null, 2)
+                                  : String(value)}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+
+          </div>
+        </div>
+      )}
+
     </div>
   );
 }
