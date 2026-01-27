@@ -31,7 +31,7 @@ type SimpleAsset = {
   status: string;
   value: string;
   quantity?: number;
-  level?: "state" | "district" | "block";
+  // level?: "state" | "district" | "block";
   district?: string;
   block?: string;
   locations?: AssetLocation[];
@@ -134,9 +134,39 @@ export default function AssetListPage() {
   const [locationPopup, setLocationPopup] = useState<AssetLocation[] | null>(null);
 
 
+  const filteredAssets = assets.filter((asset) => {
+    const hasSearch = search.trim() !== "";
+    const hasLocation = levelFilter !== "";
+    const hasStatus = statusFilter !== "";
+    const hasType = typeFilter !== "";
+    const hasCategory = categoryFilter !== "";
+    const filtersActive = hasSearch || hasLocation || hasStatus || hasType || hasCategory;
+
+    if (asset.parentId && !filtersActive) {
+      return false;
+    }
+
+    const matchesCategory = categoryFilter ? asset.category === categoryFilter : true;
+    const matchesType = typeFilter ? asset.type === typeFilter : true;
+    const matchesStatus = statusFilter ? asset.status === statusFilter : true;
+
+    return matchesCategory && matchesType && matchesStatus;
+  });
+
   const usedQty = forwardItems.reduce((s, i) => s + (i.quantity ?? 0), 0);
   const remainingQty = totalQty - usedQty;
   const viewModalRef = useRef<HTMLDivElement>(null);
+
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 10;
+
+  const paginatedAssets = filteredAssets.slice(   // ← now this is SAFE
+    (currentPage - 1) * itemsPerPage,
+    currentPage * itemsPerPage
+  );
+
+  const totalPages = Math.ceil(filteredAssets.length / itemsPerPage);
+
 
 
   const updateItem = (index: number, data: Partial<ForwardItem>) => {
@@ -257,28 +287,6 @@ export default function AssetListPage() {
     };
     load();
   }, [backendBase, search, levelFilter, statusFilter, typeFilter, categoryFilter, refreshKey, userEmail, userLevel, userDistrict, userBlock, fromDate, toDate]);
-
-  const filteredAssets = assets.filter((asset) => {
-    // 1. Check if filters are active
-    const hasSearch = search.trim() !== "";
-    const hasLocation = levelFilter !== "";
-    const hasStatus = statusFilter !== "";
-    const hasType = typeFilter !== "";
-    const hasCategory = categoryFilter !== "";
-
-    const filtersActive = hasSearch || hasLocation || hasStatus || hasType || hasCategory;
-
-    // 2. Hide "Child" assets (forwarded copies) by default, unless searching/filtering
-    if (asset.parentId && !filtersActive) {
-      return false;
-    }
-
-    const matchesCategory = categoryFilter ? asset.category === categoryFilter : true;
-    const matchesType = typeFilter ? asset.type === typeFilter : true;
-    const matchesStatus = statusFilter ? asset.status === statusFilter : true;
-
-    return matchesCategory && matchesType && matchesStatus;
-  });
 
   const startForward = (asset: SimpleAsset) => {
     if (userLevel === "block") return;
@@ -453,7 +461,7 @@ export default function AssetListPage() {
         a.type || "",
         a.category || "",
         a.location || "",
-        a.level || "state",
+        // a.level || "state",
         a.district || "",
         a.block || "",
         a.status || "",
@@ -645,11 +653,13 @@ export default function AssetListPage() {
           <table className="min-w-full text-sm">
             <thead>
               <tr className="text-left text-slate-500">
+                <th className="px-2 py-2 whitespace-nowrap">Sl No.</th>
+                <th className="px-2 py-2">Asset ID</th>
                 <th className="px-2 py-2">Name</th>
                 <th className="px-2 py-2">Type</th>
                 <th className="px-2 py-2">Category</th>
                 <th className="px-2 py-2">Location</th>
-                <th className="px-2 py-2">Level</th>
+                <th className="px-2 py-2"></th>
                 <th className="px-2 py-2">Status</th>
                 <th className="px-2 py-2">Value</th>
                 <th className="px-2 py-2">Quantity</th>
@@ -672,8 +682,12 @@ export default function AssetListPage() {
                 </tr>
               )}
               {!loading &&
-                filteredAssets.map((asset) => (
-                  <tr key={asset.id} className="text-slate-800">
+                paginatedAssets.map((asset, idx) => (
+                  <tr key={asset.id} className="px-2 py-2 text-slate-600 font-semibold">
+                    <td className="px-3 py-3">
+                      {(currentPage - 1) * itemsPerPage + idx + 1}
+                    </td>
+                    <td className="px-2 py-2 font-semibold text-slate-600">{asset.id}</td>
                     <td className="px-2 py-3 font-semibold">{asset.name}</td>
                     <td className="px-2 py-2 text-slate-600">{asset.type}</td>
                     <td className="px-2 py-2 text-slate-600">{asset.category}</td>
@@ -692,7 +706,7 @@ export default function AssetListPage() {
                     </td>
 
                     <td className="px-2 py-2 text-slate-600">
-                      {(() => {
+                      {/* {(() => {
                         const locs = asset.locations || [];
                         if (locs.length <= 1) {
                           return (
@@ -714,7 +728,7 @@ export default function AssetListPage() {
                             <span className="text-[10px] text-slate-500">Hover for details</span>
                           </div>
                         );
-                      })()}
+                      })()} */}
                     </td>
                     <td className="px-2 py-2">
                       <Badge
@@ -788,6 +802,63 @@ export default function AssetListPage() {
             </tbody>
           </table>
         </div>
+        {!loading && filteredAssets.length > itemsPerPage && (
+          <div className="mt-4 flex items-center justify-between text-sm text-slate-700">
+            <div>
+              Page <span className="font-semibold">{currentPage}</span> of{" "}
+              <span className="font-semibold">{totalPages}</span>
+            </div>
+
+            <div className="flex items-center gap-2">
+              {/* Previous */}
+              <button
+                onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))}
+                disabled={currentPage === 1}
+                className="rounded border px-2 py-1 disabled:opacity-50"
+              >
+                Previous
+              </button>
+
+              {/* Sliding page numbers (3 max) */}
+              {(() => {
+                const maxVisible = 3;
+
+                let startPage = Math.max(currentPage - 1, 1);
+                let endPage = Math.min(startPage + maxVisible - 1, totalPages);
+
+                if (endPage - startPage + 1 < maxVisible) {
+                  startPage = Math.max(endPage - maxVisible + 1, 1);
+                }
+
+                return Array.from(
+                  { length: endPage - startPage + 1 },
+                  (_, i) => startPage + i
+                ).map((page) => (
+                  <button
+                    key={page}
+                    onClick={() => setCurrentPage(page)}
+                    className={`rounded border px-3 py-1 ${currentPage === page
+                        ? "bg-[#00133c] text-white"
+                        : "bg-white hover:bg-slate-100"
+                      }`}
+                  >
+                    {page}
+                  </button>
+                ));
+              })()}
+
+              {/* Next */}
+              <button
+                onClick={() => setCurrentPage((p) => Math.min(p + 1, totalPages))}
+                disabled={currentPage === totalPages}
+                className="rounded border px-2 py-1 disabled:opacity-50"
+              >
+                Next
+              </button>
+            </div>
+          </div>
+        )}
+
       </Card>
 
       {/* Forwarding Modal */}
@@ -1041,7 +1112,7 @@ export default function AssetListPage() {
               <p>Type: {viewAsset.type}</p>
               <p>Category: {viewAsset.category}</p>
               <p>Location: {viewAsset.location}</p>
-              <p>Level: {viewAsset.level || "state"}</p>
+              {/* <p>Level: {viewAsset.level || "state"}</p> */}
               {viewAsset.district && <p>District: {viewAsset.district}</p>}
               {viewAsset.block && <p>Block: {viewAsset.block}</p>}
               <p>Status: {viewAsset.status}</p>
