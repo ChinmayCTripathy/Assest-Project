@@ -63,7 +63,7 @@ export const navGroups: NavGroup[] = [
     label: "Audit & Reports",
     icon: FileText,
     items: [
-      { label: "Generate Report", href: "/admin/audit-reports/generate-report" },
+      // { label: "Generate Report", href: "/admin/audit-reports/generate-report" },
       { label: "Audit Log", href: "/admin/audit-reports/audit-log" },
       { label: "Critical Assets Audit", href: "/admin/audit/critical-assets" },
       { label: "Depreciation Calculator", href: "/admin/audit-reports/depreciation-calculator" },
