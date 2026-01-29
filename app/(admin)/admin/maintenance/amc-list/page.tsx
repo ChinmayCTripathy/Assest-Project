@@ -419,47 +419,60 @@ export default function AmcListPage() {
           </table>
         </div>
 
-        {totalPages > 1 && (
-          <div className="mt-4 flex flex-col md:flex-row md:items-center md:justify-between text-sm">
-            {/* Showing items info */}
-            <span className="text-slate-600 mb-2 md:mb-0">
-              Showing {(currentPage - 1) * itemsPerPage + 1} –
-              {Math.min(currentPage * itemsPerPage, filteredAmc.length)} of {filteredAmc.length} items
-            </span>
+        {filteredAmc.length > itemsPerPage && (
+          <div className="mt-4 flex items-center justify-between text-sm text-slate-700">
+            <div className="text-sm text-slate-700">
+              Showing{" "}
+              <span className="font-semibold">{(currentPage - 1) * itemsPerPage + 1}</span>–
+              <span className="font-semibold">
+                {Math.min(currentPage * itemsPerPage, filteredAmc.length)}
+              </span>{" "}
+              of <span className="font-semibold">{filteredAmc.length}</span> items
+            </div>
 
-            {/* Page numbers */}
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-2">
               <button
+                onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))}
                 disabled={currentPage === 1}
-                onClick={() => setCurrentPage((p) => p - 1)}
-                className="rounded-md border px-3 py-1 text-sm disabled:opacity-40 hover:bg-slate-100"
+                className="rounded border px-2 py-1 disabled:opacity-50"
               >
-                Prev
+                Previous
               </button>
 
-              {Array.from({ length: totalPages }).map((_, i) => (
-                <button
-                  key={i}
-                  onClick={() => setCurrentPage(i + 1)}
-                  className={`rounded-md px-3 py-1 text-sm ${currentPage === i + 1
-                    ? "bg-slate-900 text-white"
-                    : "border hover:bg-slate-100"
-                    }`}
-                >
-                  {i + 1}
-                </button>
-              ))}
+              {(() => {
+                const maxVisible = 3;
+                let startPage = Math.max(currentPage - 1, 1);
+                let endPage = Math.min(startPage + maxVisible - 1, totalPages);
+
+                if (endPage - startPage + 1 < maxVisible) {
+                  startPage = Math.max(endPage - maxVisible + 1, 1);
+                }
+
+                return Array.from({ length: endPage - startPage + 1 }, (_, i) => startPage + i).map((page) => (
+                  <button
+                    key={page}
+                    onClick={() => setCurrentPage(page)}
+                    className={`rounded border px-3 py-1 ${currentPage === page
+                      ? "bg-[#00133c] text-white"
+                      : "bg-white hover:bg-slate-100"
+                      }`}
+                  >
+                    {page}
+                  </button>
+                ));
+              })()}
 
               <button
+                onClick={() => setCurrentPage((p) => Math.min(p + 1, totalPages))}
                 disabled={currentPage === totalPages}
-                onClick={() => setCurrentPage((p) => p + 1)}
-                className="rounded-md border px-3 py-1 text-sm disabled:opacity-40 hover:bg-slate-100"
+                className="rounded border px-2 py-1 disabled:opacity-50"
               >
                 Next
               </button>
             </div>
           </div>
         )}
+
 
       </Card>
 

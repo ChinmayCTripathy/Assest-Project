@@ -355,49 +355,64 @@ export default function PurchaseOrdersPage() {
         </div>
 
         {totalItems > ITEMS_PER_PAGE && (
-          <div className="mt-4 flex flex-col items-center justify-between gap-3 sm:flex-row">
-            {/* Showing range */}
-            <span className="text-sm text-slate-600">
-              Showing {(currentPage - 1) * ITEMS_PER_PAGE + 1}
-              {" - "}
-              {Math.min(currentPage * ITEMS_PER_PAGE, totalItems)}
-              {" of "}
-              {totalItems} orders
-            </span>
+          <div className="mt-4 flex items-center justify-between text-sm text-slate-700">
+            {/* Showing X–Y of Z */}
+            <div className="text-sm text-slate-700">
+              Showing{" "}
+              <span className="font-semibold">{(currentPage - 1) * ITEMS_PER_PAGE + 1}</span>–
+              <span className="font-semibold">
+                {Math.min(currentPage * ITEMS_PER_PAGE, totalItems)}
+              </span>{" "}
+              of <span className="font-semibold">{totalItems}</span> orders
+            </div>
 
-            {/* Page buttons */}
+            {/* Pagination buttons */}
             <div className="flex items-center gap-2">
+              {/* Previous button */}
               <button
                 onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))}
                 disabled={currentPage === 1}
-                className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm disabled:opacity-50"
+                className="rounded border px-2 py-1 disabled:opacity-50"
               >
-                Prev
+                Previous
               </button>
 
-              {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
-                <button
-                  key={page}
-                  onClick={() => setCurrentPage(page)}
-                  className={`rounded-lg px-3 py-1.5 text-sm font-semibold ${page === currentPage
-                    ? "bg-slate-900 text-white"
-                    : "border border-slate-300 text-slate-700 hover:bg-slate-100"
-                    }`}
-                >
-                  {page}
-                </button>
-              ))}
+              {/* Sliding page numbers (max 3) */}
+              {(() => {
+                const maxVisible = 3;
+                let startPage = Math.max(currentPage - 1, 1);
+                let endPage = Math.min(startPage + maxVisible - 1, totalPages);
 
+                if (endPage - startPage + 1 < maxVisible) {
+                  startPage = Math.max(endPage - maxVisible + 1, 1);
+                }
+
+                return Array.from({ length: endPage - startPage + 1 }, (_, i) => startPage + i).map((page) => (
+                  <button
+                    key={page}
+                    onClick={() => setCurrentPage(page)}
+                    className={`rounded border px-3 py-1 ${currentPage === page
+                      ? "bg-[#00133c] text-white"
+                      : "bg-white hover:bg-slate-100"
+                      }`}
+                  >
+                    {page}
+                  </button>
+                ));
+              })()}
+
+              {/* Next button */}
               <button
                 onClick={() => setCurrentPage((p) => Math.min(p + 1, totalPages))}
                 disabled={currentPage === totalPages}
-                className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm disabled:opacity-50"
+                className="rounded border px-2 py-1 disabled:opacity-50"
               >
                 Next
               </button>
             </div>
           </div>
         )}
+
 
       </Card>
 
