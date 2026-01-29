@@ -167,6 +167,10 @@ export default function InventoryReceiptsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<Receipt | null>(null);
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 10;
+
+
 
   // Load categories
   useEffect(() => {
@@ -226,6 +230,8 @@ export default function InventoryReceiptsPage() {
     });
   }, [receipts]);
 
+
+
   const handleDownloadExcel = () => {
     if (!sortedReceipts.length) {
       alert("No receipts to export");
@@ -257,6 +263,15 @@ export default function InventoryReceiptsPage() {
       alert("Failed to generate Excel file");
     }
   };
+
+  const totalPages = Math.ceil(sortedReceipts.length / itemsPerPage);
+
+  const paginatedReceipts = useMemo(() => {
+    const start = (currentPage - 1) * itemsPerPage;
+    const end = start + itemsPerPage;
+    return sortedReceipts.slice(start, end);
+  }, [sortedReceipts, currentPage]);
+
 
   return (
     <div className="space-y-6 p-4 md:p-6">
@@ -333,6 +348,7 @@ export default function InventoryReceiptsPage() {
             <table className="min-w-full divide-y divide-slate-200 text-sm">
               <thead className="bg-slate-50">
                 <tr>
+                  <th className="px-2 py-2 whitespace-nowrap">Sl No.</th>
                   <th className="px-4 py-3 text-left font-medium text-slate-600">Type</th>
                   <th className="px-4 py-3 text-left font-medium text-slate-600">Receipt ID</th>
                   <th className="px-4 py-3 text-left font-medium text-slate-600">Created At</th>
@@ -344,10 +360,12 @@ export default function InventoryReceiptsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 bg-white">
-                {sortedReceipts.map((receipt) => {
+                {paginatedReceipts.map((receipt, index) => {
+
                   const totals = getReceiptTotals(receipt);
                   return (
                     <tr key={receipt.id} className="hover:bg-slate-50">
+                      <td className="whitespace-nowrap px-2 py-3 text-slate-600">{(currentPage - 1) * itemsPerPage + index + 1}</td>
                       <td className="whitespace-nowrap px-4 py-3">{formatReceiptType(receipt.type)}</td>
                       <td className="whitespace-nowrap px-4 py-3 font-medium text-slate-700">{receipt.id}</td>
                       <td className="whitespace-nowrap px-4 py-3 text-slate-600">{formatTimestamp(receipt.createdAt)}</td>
@@ -369,6 +387,78 @@ export default function InventoryReceiptsPage() {
                 })}
               </tbody>
             </table>
+
+            {!loading && sortedReceipts.length > itemsPerPage && (
+  <div className="mt-4 flex items-center justify-between text-sm text-slate-700">
+    {/* Showing text */}
+    <div className="text-sm text-slate-700">
+      Showing{" "}
+      <span className="font-semibold">
+        {(currentPage - 1) * itemsPerPage + 1}
+      </span>
+      –
+      <span className="font-semibold">
+        {Math.min(currentPage * itemsPerPage, sortedReceipts.length)}
+      </span>{" "}
+      of{" "}
+      <span className="font-semibold">
+        {sortedReceipts.length}
+      </span>{" "}
+      receipts
+    </div>
+
+    {/* Pagination buttons */}
+    <div className="flex items-center gap-2">
+      {/* Previous */}
+      <button
+        onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))}
+        disabled={currentPage === 1}
+        className="rounded border px-2 py-1 disabled:opacity-50"
+      >
+        Previous
+      </button>
+
+      {/* Sliding page numbers (max 3) */}
+      {(() => {
+        const maxVisible = 3;
+
+        let startPage = Math.max(currentPage - 1, 1);
+        let endPage = Math.min(startPage + maxVisible - 1, totalPages);
+
+        if (endPage - startPage + 1 < maxVisible) {
+          startPage = Math.max(endPage - maxVisible + 1, 1);
+        }
+
+        return Array.from(
+          { length: endPage - startPage + 1 },
+          (_, i) => startPage + i
+        ).map((page) => (
+          <button
+            key={page}
+            onClick={() => setCurrentPage(page)}
+            className={`rounded border px-3 py-1 ${
+              currentPage === page
+                ? "bg-emerald-600 text-white"
+                : "bg-white hover:bg-slate-100"
+            }`}
+          >
+            {page}
+          </button>
+        ));
+      })()}
+
+      {/* Next */}
+      <button
+        onClick={() => setCurrentPage((p) => Math.min(p + 1, totalPages))}
+        disabled={currentPage === totalPages}
+        className="rounded border px-2 py-1 disabled:opacity-50"
+      >
+        Next
+      </button>
+    </div>
+  </div>
+)}
+
           </div>
         )}
       </Card>
@@ -439,11 +529,11 @@ export default function InventoryReceiptsPage() {
                         </span>
                       </div>
 
-<p className="mb-3 text-xs text-slate-600">
-  Qty: <strong>{cleanNumber(item.quantity)}</strong> | 
-  Value: <strong>{formatValue(item.value)}</strong> | 
-  Unit: {item.unit || "—"}
-</p>
+                      <p className="mb-3 text-xs text-slate-600">
+                        Qty: <strong>{cleanNumber(item.quantity)}</strong> |
+                        Value: <strong>{formatValue(item.value)}</strong> |
+                        Unit: {item.unit || "—"}
+                      </p>
 
 
 

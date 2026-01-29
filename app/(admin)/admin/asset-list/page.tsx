@@ -167,6 +167,15 @@ export default function AssetListPage() {
 
   const totalPages = Math.ceil(filteredAssets.length / itemsPerPage);
 
+  const startItem =
+    filteredAssets.length === 0
+      ? 0
+      : (currentPage - 1) * itemsPerPage + 1;
+
+  const endItem = Math.min(
+    currentPage * itemsPerPage,
+    filteredAssets.length
+  );
 
 
   const updateItem = (index: number, data: Partial<ForwardItem>) => {
@@ -816,10 +825,14 @@ export default function AssetListPage() {
         </div>
         {!loading && filteredAssets.length > itemsPerPage && (
           <div className="mt-4 flex items-center justify-between text-sm text-slate-700">
-            <div>
-              Page <span className="font-semibold">{currentPage}</span> of{" "}
-              <span className="font-semibold">{totalPages}</span>
+            <div className="text-sm text-slate-700">
+              Showing{" "}
+              <span className="font-semibold">{startItem}</span>–
+              <span className="font-semibold">{endItem}</span>{" "}
+              of{" "}
+              <span className="font-semibold">{filteredAssets.length}</span> items
             </div>
+
 
             <div className="flex items-center gap-2">
               {/* Previous */}
@@ -858,6 +871,7 @@ export default function AssetListPage() {
                   </button>
                 ));
               })()}
+
 
               {/* Next */}
               <button

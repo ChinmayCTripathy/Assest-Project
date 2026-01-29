@@ -42,6 +42,14 @@ export default function LowStockAlertsPage() {
     status: "Active" as "Active" | "Inactive",
   });
 
+  const startItem = (currentPage - 1) * ITEMS_PER_PAGE + 1;
+
+  const endItem = Math.min(
+    currentPage * ITEMS_PER_PAGE,
+    filteredItems.length
+  );
+
+
   useEffect(() => {
     const load = async () => {
       try {
@@ -299,54 +307,73 @@ export default function LowStockAlertsPage() {
             </tbody>
           </table>
         </div>
+        {filteredItems.length > ITEMS_PER_PAGE && (
 
-        {totalPages > 1 && (
-          <div className="mt-4 flex items-center justify-between text-sm">
-            <span className="text-slate-600">
-              Showing {(currentPage - 1) * ITEMS_PER_PAGE + 1}
-              –
-              {Math.min(currentPage * ITEMS_PER_PAGE, filteredItems.length)}
-              {" "}of {filteredItems.length} items
-            </span>
+          <div className="mt-4 flex items-center justify-between text-sm text-slate-700">
+            {/* Showing text */}
+            <div className="text-sm text-slate-700">
+              Showing{" "}
+              <span className="font-semibold">{startItem}</span>–
+              <span className="font-semibold">{endItem}</span>{" "}
+              of{" "}
+              <span className="font-semibold">
+                {filteredItems.length}
+              </span>{" "}
+              items
+            </div>
 
+            {/* Pagination controls */}
+            <div className="flex items-center gap-2">
+              {/* Previous */}
+              <button
+                onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))}
+                disabled={currentPage === 1}
+                className="rounded border px-2 py-1 disabled:opacity-50"
+              >
+                Previous
+              </button>
 
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+              {/* Sliding page numbers (max 3) */}
+              {(() => {
+                const maxVisible = 3;
 
+                let startPage = Math.max(currentPage - 1, 1);
+                let endPage = Math.min(startPage + maxVisible - 1, totalPages);
 
-              <div className="flex items-center gap-1">
-                <button
-                  disabled={currentPage === 1}
-                  onClick={() => setCurrentPage((p) => p - 1)}
-                  className="rounded-md border px-3 py-1 text-sm disabled:opacity-40 hover:bg-slate-100"
-                >
-                  Prev
-                </button>
+                if (endPage - startPage + 1 < maxVisible) {
+                  startPage = Math.max(endPage - maxVisible + 1, 1);
+                }
 
-                {Array.from({ length: totalPages }).map((_, i) => (
+                return Array.from(
+                  { length: endPage - startPage + 1 },
+                  (_, i) => startPage + i
+                ).map((page) => (
                   <button
-                    key={i}
-                    onClick={() => setCurrentPage(i + 1)}
-                    className={`rounded-md px-3 py-1 text-sm ${currentPage === i + 1
-                      ? "bg-slate-900 text-white"
-                      : "border hover:bg-slate-100"
+                    key={page}
+                    onClick={() => setCurrentPage(page)}
+                    className={`rounded border px-3 py-1 ${currentPage === page
+                        ? "bg-slate-900 text-white"
+                        : "bg-white hover:bg-slate-100"
                       }`}
                   >
-                    {i + 1}
+                    {page}
                   </button>
-                ))}
+                ));
+              })()}
 
-                <button
-                  disabled={currentPage === totalPages}
-                  onClick={() => setCurrentPage((p) => p + 1)}
-                  className="rounded-md border px-3 py-1 text-sm disabled:opacity-40 hover:bg-slate-100"
-                >
-                  Next
-                </button>
-              </div>
+              {/* Next */}
+              <button
+                onClick={() =>
+                  setCurrentPage((p) => Math.min(p + 1, totalPages))
+                }
+                disabled={currentPage === totalPages}
+                className="rounded border px-2 py-1 disabled:opacity-50"
+              >
+                Next
+              </button>
             </div>
           </div>
         )}
-
 
       </Card>
 

@@ -38,6 +38,33 @@ export default function ChallanHistoryPage() {
   const [toDate, setToDate] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
 
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 10;
+
+  const totalPages = Math.ceil(filtered.length / itemsPerPage);
+
+  const startItem = (currentPage - 1) * itemsPerPage + 1;
+
+  const endItem = Math.min(
+    currentPage * itemsPerPage,
+    filtered.length
+  );
+
+  // Add this computed value for pagination
+const paginatedData = filtered.slice(
+  (currentPage - 1) * itemsPerPage,
+  currentPage * itemsPerPage
+);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, fromDate, toDate]);
+
+
+  const startSerial = (currentPage - 1) * itemsPerPage + 1;
+
+
+
   useEffect(() => {
     const load = async () => {
       setLoading(true);
@@ -270,13 +297,12 @@ export default function ChallanHistoryPage() {
               </div>
             </div>
           )}
-
-
           {/* Table */}
           <div className="overflow-x-auto">
             <table className="min-w-full text-sm">
               <thead className="bg-slate-50 border-b border-slate-200">
                 <tr className="text-left text-slate-600 font-medium">
+                  <th className="px-2 py-2">Sl No.</th>
                   <th className="px-4 py-3">Challan ID</th>
                   <th className="px-4 py-3">From</th>
                   <th className="px-4 py-3">To</th>
@@ -285,49 +311,45 @@ export default function ChallanHistoryPage() {
                   <th className="px-4 py-3 text-center">Action</th>
                 </tr>
               </thead>
+
               <tbody className="divide-y divide-slate-100">
-                {loading && (
-                  <tr>
-                    <td colSpan={6} className="py-12 text-center text-slate-500">
-                      Loading challans...
-                    </td>
-                  </tr>
-                )}
-                {!loading && filtered.length === 0 && (
-                  <tr>
-                    <td colSpan={6} className="py-12 text-center text-slate-500">
-                      {searchQuery || fromDate || toDate
-                        ? "No challans match your filters."
-                        : "No challans generated yet."}
-                    </td>
-                  </tr>
-                )}
                 {!loading &&
-                  filtered.map((c) => (
-                    <tr
-                      key={c.id}
-                      className={`transition ${highlightId === c.id
-                        ? "bg-amber-50 border-l-4 border-amber-500"
-                        : "hover:bg-slate-50"
-                        }`}
-                    >
-                      <td className="px-4 py-4 font-semibold text-slate-900">{c.id}</td>
+                  paginatedData.map((c, idx) => (
+                    <tr key={c.id} className="hover:bg-slate-50">
+
+                      {/* ✅ Serial Number */}
+                      <td className="px-2 py-4 font-semibold text-slate-700">
+                        {startSerial + idx}
+                      </td>
+
+                      <td className="px-4 py-4 font-semibold text-slate-900">
+                        {c.id}
+                      </td>
+
                       <td className="px-4 py-4 text-slate-700">
                         {c.from.level}
                         {c.from.district && ` / ${c.from.district}`}
                         {c.from.block && ` / ${c.from.block}`}
                       </td>
+
                       <td className="px-4 py-4 text-slate-700">
                         {c.to.level}
                         {c.to.district && ` / ${c.to.district}`}
                         {c.to.block && ` / ${c.to.block}`}
                       </td>
-                      <td className="px-4 py-4 text-slate-700">{c.initiatedBy}</td>
-                      <td className="px-4 py-4 text-slate-600">{formatDate(c.createdAt)}</td>
+
+                      <td className="px-4 py-4 text-slate-700">
+                        {c.initiatedBy}
+                      </td>
+
+                      <td className="px-4 py-4 text-slate-600">
+                        {formatDate(c.createdAt)}
+                      </td>
+
                       <td className="px-4 py-4 text-center">
                         <button
                           onClick={() => setSelected(c)}
-                          className="rounded-lg bg-slate-800 px-5 py-2.5 text-xs font-semibold text-white hover:bg-slate-700 transition"
+                          className="rounded-lg bg-slate-800 px-5 py-2.5 text-xs font-semibold text-white"
                         >
                           View Details
                         </button>
@@ -340,132 +362,193 @@ export default function ChallanHistoryPage() {
         </div>
       </Card>
       {/* Details Modal */}
-{selected && (
-  <div
-    className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4 overflow-y-auto"
-    onClick={() => setSelected(null)}
-  >
-    <div
-      className="w-full max-w-3xl my-4"
-      onClick={(e: React.MouseEvent) => e.stopPropagation()}
-    >
-      <Card className="p-0 shadow-2xl bg-white rounded-2xl overflow-hidden border border-slate-100 flex flex-col">
-
-        {/* Header */}
-        <div className="bg-slate-50 px-6 py-4 flex items-center justify-between border-b border-slate-100">
-          <div>
-            <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">
-              Challan Details
-            </p>
-            <p className="text-xl font-bold text-slate-900 mt-0.5">
-              {selected.id}
-            </p>
-          </div>
-
-          <button
-            onClick={() => setSelected(null)}
-            className="rounded-full bg-white p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 border border-slate-200 transition"
+      {selected && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4 overflow-y-auto"
+          onClick={() => setSelected(null)}
+        >
+          <div
+            className="w-full max-w-3xl my-4"
+            onClick={(e: React.MouseEvent) => e.stopPropagation()}
           >
-            <svg
-              width="20"
-              height="20"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M18 6L6 18M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
+            <Card className="p-0 shadow-2xl bg-white rounded-2xl overflow-hidden border border-slate-100 flex flex-col">
 
-        {/* Body (scrollable) */}
-        <div className="p-6 overflow-y-auto max-h-[60vh]">
+              {/* Header */}
+              <div className="bg-slate-50 px-6 py-4 flex items-center justify-between border-b border-slate-100">
+                <div>
+                  <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">
+                    Challan Details
+                  </p>
+                  <p className="text-xl font-bold text-slate-900 mt-0.5">
+                    {selected.id}
+                  </p>
+                </div>
 
-          {/* Info Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
-            <InfoBox
-              label="FROM"
-              value={`${selected.from.level}\n${selected.from.district || "-"}\n${selected.from.block || "-"}`}
-              icon={<div className="h-2 w-2 rounded-full bg-amber-500 mt-1.5" />}
-            />
+                <button
+                  onClick={() => setSelected(null)}
+                  className="rounded-full bg-white p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 border border-slate-200 transition"
+                >
+                  <svg
+                    width="20"
+                    height="20"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="M18 6L6 18M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
 
-            <InfoBox
-              label="TO"
-              value={`${selected.to.level}\n${selected.to.district || "-"}\n${selected.to.block || "-"}`}
-              icon={<div className="h-2 w-2 rounded-full bg-emerald-500 mt-1.5" />}
-            />
+              {/* Body (scrollable) */}
+              <div className="p-6 overflow-y-auto max-h-[60vh]">
 
-            <InfoBox label="INITIATED BY" value={selected.initiatedBy} />
-            <InfoBox label="DATE & TIME" value={formatDate(selected.createdAt)} />
+                {/* Info Grid */}
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
+                  <InfoBox
+                    label="FROM"
+                    value={`${selected.from.level}\n${selected.from.district || "-"}\n${selected.from.block || "-"}`}
+                    icon={<div className="h-2 w-2 rounded-full bg-amber-500 mt-1.5" />}
+                  />
 
-            <InfoBox
-              label="REMARK"
-              value={selected.remark || "No remarks"}
-              className="md:col-span-2 lg:col-span-2"
-            />
+                  <InfoBox
+                    label="TO"
+                    value={`${selected.to.level}\n${selected.to.district || "-"}\n${selected.to.block || "-"}`}
+                    icon={<div className="h-2 w-2 rounded-full bg-emerald-500 mt-1.5" />}
+                  />
+
+                  <InfoBox label="INITIATED BY" value={selected.initiatedBy} />
+                  <InfoBox label="DATE & TIME" value={formatDate(selected.createdAt)} />
+
+                  <InfoBox
+                    label="REMARK"
+                    value={selected.remark || "No remarks"}
+                    className="md:col-span-2 lg:col-span-2"
+                  />
+                </div>
+
+                {/* Items Table */}
+                <div className="border rounded-xl overflow-hidden">
+                  <table className="min-w-full text-sm">
+                    <thead className="bg-[#f8fafc] text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                      <tr>
+                        <th className="px-5 py-3 text-left">Asset Name / ID</th>
+                        <th className="px-5 py-3 text-right">Quantity</th>
+                        <th className="px-5 py-3 text-left">Unit</th>
+                        <th className="px-5 py-3 text-left">Line Remark</th>
+                      </tr>
+                    </thead>
+
+                    <tbody className="divide-y divide-slate-100 bg-white">
+                      {selected.lines.map((l, idx) => (
+                        <tr key={idx} className="hover:bg-slate-50/50 transition">
+                          <td className="px-5 py-3.5">
+                            <p className="font-semibold text-slate-800">
+                              {l.assetName || "Unknown Asset"}
+                            </p>
+                            <p className="text-xs text-slate-400 font-mono mt-0.5">
+                              {l.assetId}
+                            </p>
+                          </td>
+
+                          <td className="px-5 py-3.5 text-right font-bold text-slate-900">
+                            {l.quantity}
+                          </td>
+
+                          <td className="px-5 py-3.5 text-slate-500">
+                            {l.unit || "units"}
+                          </td>
+
+                          <td className="px-5 py-3.5 text-slate-500 italic">
+                            {l.remark || selected.remark || "-"}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {/* Footer */}
+              <div className="flex justify-end border-t border-slate-100 bg-slate-50 px-6 py-4">
+                <button
+                  onClick={() => downloadChallanPdf(selected)}
+                  className="inline-flex items-center gap-2 rounded-lg bg-green-600 px-4 py-2 text-sm font-semibold text-white hover:bg-green-700 transition"
+                >
+                  <Download className="h-4 w-4" />
+                  Download PDF
+                </button>
+              </div>
+
+            </Card>
           </div>
+        </div>
+      )}
+      {!loading && filtered.length
+        > itemsPerPage && (
+          <div className="mt-4 flex items-center justify-between text-sm text-slate-700">
+            <div className="text-sm text-slate-700">
+              Showing{" "}
+              <span className="font-semibold">{startItem}</span>–
+              <span className="font-semibold">{endItem}</span>{" "}
+              of{" "}
+              <span className="font-semibold">{filtered.length}</span> items
+            </div>
 
-          {/* Items Table */}
-          <div className="border rounded-xl overflow-hidden">
-            <table className="min-w-full text-sm">
-              <thead className="bg-[#f8fafc] text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                <tr>
-                  <th className="px-5 py-3 text-left">Asset Name / ID</th>
-                  <th className="px-5 py-3 text-right">Quantity</th>
-                  <th className="px-5 py-3 text-left">Unit</th>
-                  <th className="px-5 py-3 text-left">Line Remark</th>
-                </tr>
-              </thead>
 
-              <tbody className="divide-y divide-slate-100 bg-white">
-                {selected.lines.map((l, idx) => (
-                  <tr key={idx} className="hover:bg-slate-50/50 transition">
-                    <td className="px-5 py-3.5">
-                      <p className="font-semibold text-slate-800">
-                        {l.assetName || "Unknown Asset"}
-                      </p>
-                      <p className="text-xs text-slate-400 font-mono mt-0.5">
-                        {l.assetId}
-                      </p>
-                    </td>
+            <div className="flex items-center gap-2">
+              {/* Previous */}
+              <button
+                onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))}
+                disabled={currentPage === 1}
+                className="rounded border px-2 py-1 disabled:opacity-50"
+              >
+                Previous
+              </button>
 
-                    <td className="px-5 py-3.5 text-right font-bold text-slate-900">
-                      {l.quantity}
-                    </td>
+              {/* Sliding page numbers (3 max) */}
+              {(() => {
+                const maxVisible = 3;
 
-                    <td className="px-5 py-3.5 text-slate-500">
-                      {l.unit || "units"}
-                    </td>
+                let startPage = Math.max(currentPage - 1, 1);
+                let endPage = Math.min(startPage + maxVisible - 1, totalPages);
 
-                    <td className="px-5 py-3.5 text-slate-500 italic">
-                      {l.remark || selected.remark || "-"}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                if (endPage - startPage + 1 < maxVisible) {
+                  startPage = Math.max(endPage - maxVisible + 1, 1);
+                }
+
+                return Array.from(
+                  { length: endPage - startPage + 1 },
+                  (_, i) => startPage + i
+                ).map((page) => (
+                  <button
+                    key={page}
+                    onClick={() => setCurrentPage(page)}
+                    className={`rounded border px-3 py-1 ${currentPage === page
+                      ? "bg-[#00133c] text-white"
+                      : "bg-white hover:bg-slate-100"
+                      }`}
+                  >
+                    {page}
+                  </button>
+                ));
+              })()}
+
+
+              {/* Next */}
+              <button
+                onClick={() => setCurrentPage((p) => Math.min(p + 1, totalPages))}
+                disabled={currentPage === totalPages}
+                className="rounded border px-2 py-1 disabled:opacity-50"
+              >
+                Next
+              </button>
+            </div>
           </div>
-        </div>
-
-        {/* Footer */}
-        <div className="flex justify-end border-t border-slate-100 bg-slate-50 px-6 py-4">
-          <button
-            onClick={() => downloadChallanPdf(selected)}
-            className="inline-flex items-center gap-2 rounded-lg bg-green-600 px-4 py-2 text-sm font-semibold text-white hover:bg-green-700 transition"
-          >
-            <Download className="h-4 w-4" />
-            Download PDF
-          </button>
-        </div>
-
-      </Card>
-    </div>
-  </div>
-)}
-
+        )}
 
     </div>
   );

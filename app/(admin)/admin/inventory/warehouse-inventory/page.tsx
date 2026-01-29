@@ -60,6 +60,44 @@ export default function WarehouseInventoryPage() {
     return `₹${num.toLocaleString("en-IN")}`;
   };
 
+
+
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 10;
+
+
+  const filtered = useMemo(() => {
+    return items.filter((row) => {
+      const term = search.toLowerCase();
+      const totalQuantity = getInventoryTotalQuantity(row);
+      const statusLabel = inventoryStatusLabels[deriveInventoryStatus(row)];
+
+      const matchesSearch = term
+        ? [row.name, row.category, totalQuantity, row.unit, row.location, row.value, row.status, statusLabel]
+          .map((field) => String(field).toLowerCase())
+          .some((field) => field.includes(term))
+        : true;
+
+      const matchesCategory = category ? row.category === category : true;
+      const matchesStatus = status ? deriveInventoryStatus(row) === status : true;
+
+      return matchesSearch && matchesCategory && matchesStatus;
+    });
+  }, [items, search, category, status]);
+
+  const totalPages = Math.ceil(filtered.length / itemsPerPage);
+
+
+  const paginatedItems = useMemo(() => {
+    const start = (currentPage - 1) * itemsPerPage;
+    const end = start + itemsPerPage;
+    return filtered.slice(start, end);
+  }, [filtered, currentPage]);
+
+  const startItem = (currentPage - 1) * itemsPerPage + 1;
+  const endItem = Math.min(currentPage * itemsPerPage, filtered.length);
+
+
   const downloadBatchPdf = () => {
     if (!batchInfoItem) return;
 
@@ -88,6 +126,11 @@ export default function WarehouseInventoryPage() {
 
     doc.save(`${batchInfoItem.name}_batch_details.pdf`);
   };
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search, category, status]);
+
 
 
   useEffect(() => {
@@ -126,37 +169,6 @@ export default function WarehouseInventoryPage() {
     });
     return counts;
   }, [items]);
-
-  const filtered = useMemo(() => {
-    return items.filter((row) => {
-      const term = search.toLowerCase();
-      const totalQuantity = getInventoryTotalQuantity(row);
-      const statusLabel = inventoryStatusLabels[deriveInventoryStatus(row)];
-      const matchesSearch = term
-        ? [row.name, row.category, totalQuantity, row.unit, row.location, row.value, row.status, statusLabel]
-          .map((field) => String(field).toLowerCase())
-          .some((field) => field.includes(term))
-        : true;
-      const matchesCategory = category ? row.category === category : true;
-      const matchesStatus = status ? deriveInventoryStatus(row) === status : true;
-
-      // Date Range Filtering (Trend Chart Match)
-      // The Trend Chart is cumulative (Show state of all items existing at that time).
-      // So we filter by createdAt <= toDate. We ignore fromDate for the lower bound to include older items.
-      const toDate = searchParams.get("toDate");
-      let matchesDate = true;
-      if (toDate) {
-        const dateStr = (row as any).createdAt || (row as any).created_at;
-        if (dateStr) {
-          const d = new Date(dateStr).getTime();
-          const end = new Date(toDate).setHours(23, 59, 59, 999);
-          matchesDate = d <= end;
-        }
-      }
-
-      return matchesSearch && matchesCategory && matchesStatus && matchesDate;
-    });
-  }, [search, category, status, items, searchParams]);
 
   const exportCsv = () => {
     const headers = ["Item Name", "Category", "Quantity", "Unit", "Location", "Value", "Status"];
@@ -283,6 +295,7 @@ export default function WarehouseInventoryPage() {
           <table className="min-w-full text-sm">
             <thead>
               <tr className="text-left text-slate-500">
+                <th className="px-2 py-2 whitespace-nowrap">Sl No.</th>
                 <th className="px-2 py-2">Item Name</th>
                 <th className="px-2 py-2">Category</th>
                 <th className="px-2 py-2">Quantity</th>
@@ -318,8 +331,9 @@ export default function WarehouseInventoryPage() {
                 )}
               {!loading &&
                 !error &&
-                filtered.map((row) => (
+                paginatedItems.map((row, index) => (
                   <tr key={row.id} className="text-slate-800">
+                    <td className="px-2 py-2">{filtered.indexOf(row) + 1}</td>
                     <td className="px-2 py-2">{row.name}</td>
                     <td className="px-2 py-2 text-slate-600">{row.category}</td>
                     <td className="px-2 py-2">{getInventoryTotalQuantity(row)}</td>
@@ -346,6 +360,66 @@ export default function WarehouseInventoryPage() {
             </tbody>
           </table>
         </div>
+
+        {!loading && filtered.length > itemsPerPage && (
+          <div className="mt-4 flex items-center justify-between text-sm text-slate-700">
+            <div>
+              Showing{" "}
+              <span className="font-semibold">{startItem}</span>–
+              <span className="font-semibold">{endItem}</span>{" "}
+              of{" "}
+              <span className="font-semibold">{filtered.length}</span> items
+            </div>
+
+            <div className="flex items-center gap-2">
+              {/* Previous */}
+              <button
+                onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))}
+                disabled={currentPage === 1}
+                className="rounded border px-2 py-1 disabled:opacity-50"
+              >
+                Previous
+              </button>
+
+              {/* Page numbers */}
+              {(() => {
+                const maxVisible = 3;
+                let startPage = Math.max(currentPage - 1, 1);
+                let endPage = Math.min(startPage + maxVisible - 1, totalPages);
+
+                if (endPage - startPage + 1 < maxVisible) {
+                  startPage = Math.max(endPage - maxVisible + 1, 1);
+                }
+
+                return Array.from(
+                  { length: endPage - startPage + 1 },
+                  (_, i) => startPage + i
+                ).map((page) => (
+                  <button
+                    key={page}
+                    onClick={() => setCurrentPage(page)}
+                    className={`rounded border px-3 py-1 ${currentPage === page
+                        ? "bg-[#00133c] text-white"
+                        : "bg-white hover:bg-slate-100"
+                      }`}
+                  >
+                    {page}
+                  </button>
+                ));
+              })()}
+
+              {/* Next */}
+              <button
+                onClick={() => setCurrentPage((p) => Math.min(p + 1, totalPages))}
+                disabled={currentPage === totalPages}
+                className="rounded border px-2 py-1 disabled:opacity-50"
+              >
+                Next
+              </button>
+            </div>
+          </div>
+        )}
+
       </Card>
       {batchInfoItem && (
         <div
