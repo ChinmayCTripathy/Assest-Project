@@ -1,18 +1,25 @@
 "use client";
-
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import PageHeader from "@/app/components/PageHeader";
 import { Card } from "@/app/components/Card";
 import { Badge } from "@/app/components/Badge";
+import { useRouter } from "next/navigation";
+import { X } from "lucide-react";
+import { formatINR } from "@/app/lib/formatters";
 
 type BreakdownData = {
   kpis: { label: string; value: number }[];
-  risks: { asset: string; score: number; risk: string; department: string; action: string; reason: string; lastIncident: string }[];
+  risks: { assetId: string /* Added */; asset: string; score: number; risk: string; department: string; action: string; reason: string; lastIncident: string }[];
 };
 
 export default function BreakdownPredictionPage() {
   const base = process.env.NEXT_PUBLIC_BACKEND_URL || "";
+  const router = useRouter();
   const [data, setData] = useState<BreakdownData | null>(null);
+
+  // Modal State
+  const [detailAsset, setDetailAsset] = useState<any | null>(null);
+  const detailModalRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const load = async () => {
@@ -27,14 +34,56 @@ export default function BreakdownPredictionPage() {
     if (base) load();
   }, [base]);
 
-  if (!data) return <div className="p-8 text-center">Loading AI predictions...</div>;
+  // Click outside to close modal
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (detailModalRef.current && !detailModalRef.current.contains(event.target as Node)) {
+        setDetailAsset(null);
+      }
+    }
+    if (detailAsset) {
+      document.addEventListener("mousedown", handleClickOutside);
+    }
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, [detailAsset]);
+
+  const handleViewDetails = async (assetId: string, assetName: string) => {
+    try {
+      // Try fetching AMC details which contains asset info
+      // Support finding by ID or Name
+      const identifier = assetId || assetName;
+      const res = await fetch(`${base}/maintenance/amc/${identifier}`, { headers: { "ngrok-skip-browser-warning": "true" } });
+
+      if (res.ok) {
+        const json = await res.json();
+        setDetailAsset(json);
+      } else {
+        // If no AMC found, maybe fallback to basic details or show partial
+        setDetailAsset({
+          asset: assetName,
+          assetId: assetId,
+          vendor: "No Active AMC",
+          status: "Unknown",
+          cost: "0",
+          start: "-",
+          end: "-"
+        });
+      }
+    } catch (err) {
+      console.error(err);
+      alert("Failed to load details");
+    }
+  };
+
+  if (!data) return <div className="p-8 text-center text-slate-500">Loading AI predictions...</div>;
 
   // KPIs Mapping
-  const predictedFailures = data.kpis.find(k => k.label.includes("Predicted Failures"))?.value || 0;
-  const highRiskAssets = data.kpis.find(k => k.label.includes("High-Risk"))?.value || 0;
-  const criticalDepts = data.kpis.find(k => k.label.includes("Critical Departments"))?.value || 0;
+  const predictedFailures = data.kpis?.find(k => k.label.includes("Predicted Failures"))?.value || 0;
+  const highRiskAssets = data.kpis?.find(k => k.label.includes("High-Risk"))?.value || 0;
+  const criticalDepts = data.kpis?.find(k => k.label.includes("Critical Departments"))?.value || 0;
 
-  // Risks Mapping
   const risks = data.risks || [];
 
   return (
@@ -70,6 +119,7 @@ export default function BreakdownPredictionPage() {
                 <th className="py-3 px-4">Risk Score</th>
                 <th className="py-3 px-4">Last Incident</th>
                 <th className="py-3 px-4 w-1/4">Recommended Action</th>
+                <th className="py-3 px-4 text-center">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -78,8 +128,9 @@ export default function BreakdownPredictionPage() {
                   <td className="py-3 px-4">
                     <div className="font-semibold text-slate-800">{row.asset}</div>
                     <div className="text-xs text-slate-500">{row.department}</div>
+                    <div className="text-[10px] text-slate-400">{row.assetId}</div>
                   </td>
-                  <td className="py-3 px-4 text-slate-600">
+                  <td className="py-3 px-4 text-slate-600 max-w-xs">
                     <div className="text-xs text-slate-700 leading-relaxed font-medium">
                       {row.reason}
                     </div>
@@ -103,12 +154,123 @@ export default function BreakdownPredictionPage() {
                       💡 {row.action}
                     </p>
                   </td>
+                  {/* Action Buttons */}
+                  <td className="py-3 px-4">
+                    <div className="flex flex-col gap-2 items-center">
+                      <button
+                        onClick={() => handleViewDetails(row.assetId, row.asset)}
+                        className="w-full whitespace-nowrap rounded border border-slate-200 px-2 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                      >
+                        View Details
+                      </button>
+                      <button
+                        onClick={() => router.push(`/admin/maintenance/schedule-service?assetId=${row.assetId}&assetName=${encodeURIComponent(row.asset)}`)}
+                        className="w-full whitespace-nowrap rounded bg-[#00133c] px-2 py-1 text-xs font-semibold text-white hover:bg-[#102a63]"
+                      >
+                        Schedule Service
+                      </button>
+                    </div>
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       </Card>
+
+      {/* Asset/AMC Detail Modal */}
+      {detailAsset && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
+          <div
+            ref={detailModalRef}
+            className="w-full max-w-lg rounded-2xl bg-white p-5 shadow-xl animate-in fade-in zoom-in duration-200"
+          >
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-semibold text-slate-500">Asset Detail</p>
+                <p className="text-lg font-bold text-slate-900">{detailAsset.asset}</p>
+                <p className="text-xs text-slate-400">{detailAsset.assetId}</p>
+              </div>
+              <button
+                onClick={() => setDetailAsset(null)}
+                className="rounded-full p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="mt-4 space-y-4 text-sm text-slate-700">
+
+              {/* Asset Snapshot */}
+              <div className="grid grid-cols-2 gap-4">
+                <div className="bg-slate-50 p-3 rounded-lg border border-slate-100">
+                  <p className="text-xs font-semibold text-slate-500 uppercase mb-1">Asset Value</p>
+                  <p className="font-bold text-slate-900">{detailAsset.value ? formatINR(detailAsset.value) : "N/A"}</p>
+                </div>
+                <div className="bg-slate-50 p-3 rounded-lg border border-slate-100">
+                  <p className="text-xs font-semibold text-slate-500 uppercase mb-1">Location</p>
+                  <p className="font-bold text-slate-900">{detailAsset.location || "General"}</p>
+                </div>
+              </div>
+
+              {/* Quantities / Stats */}
+              {detailAsset.stats && (
+                <div className="bg-indigo-50 p-3 rounded-lg border border-indigo-100">
+                  <p className="font-semibold text-indigo-900 mb-2 border-b border-indigo-200 pb-1 flex justify-between">
+                    <span>Inventory Status</span>
+                    <span className="text-xs bg-indigo-200 px-2 py-0.5 rounded text-indigo-800">Total: {detailAsset.stats.total}</span>
+                  </p>
+                  <div className="grid grid-cols-3 gap-2 text-center">
+                    <div className="bg-white p-2 rounded shadow-sm">
+                      <span className="block text-xl font-bold text-emerald-600">{detailAsset.stats.active}</span>
+                      <span className="text-[10px] text-slate-500 uppercase tracking-wide">Active</span>
+                    </div>
+                    <div className="bg-white p-2 rounded shadow-sm">
+                      <span className="block text-xl font-bold text-amber-600">{detailAsset.stats.maintenance}</span>
+                      <span className="text-[10px] text-slate-500 uppercase tracking-wide">Maint.</span>
+                    </div>
+                    <div className="bg-white p-2 rounded shadow-sm">
+                      <span className="block text-xl font-bold text-slate-600">{detailAsset.stats.inStorage}</span>
+                      <span className="text-[10px] text-slate-500 uppercase tracking-wide">Storage</span>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* AMC Info */}
+              <div className="bg-slate-50 p-3 rounded-lg border border-slate-100">
+                <p className="font-semibold text-slate-900 mb-2 border-b border-slate-200 pb-1">AMC Information</p>
+                <div className="grid grid-cols-2 gap-y-2">
+                  <p><span className="text-slate-500">Vendor:</span> <br />{detailAsset.vendor}</p>
+                  <p><span className="text-slate-500">Contact:</span> <br />{detailAsset.contact || "N/A"}</p>
+                  <p><span className="text-slate-500">Start:</span> <br />{detailAsset.start}</p>
+                  <p><span className="text-slate-500">End:</span> <br />{detailAsset.end}</p>
+                </div>
+                <div className="mt-2 pt-2 border-t border-slate-200 flex justify-between">
+                  <div>
+                    <span className="text-slate-500">Annual Cost:</span>
+                    <p className="font-semibold">{formatINR(detailAsset.cost)}</p>
+                  </div>
+                  <div className="text-right">
+                    <span className="text-slate-500">AMC Status:</span>
+                    <p className="font-semibold capitalize text-emerald-700">{detailAsset.status}</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-5 flex justify-end">
+              <button
+                onClick={() => router.push(`/admin/maintenance/schedule-service?assetId=${detailAsset.assetId}&assetName=${encodeURIComponent(detailAsset.asset)}`)}
+                className="rounded-lg bg-[#00133c] px-4 py-2 text-sm font-semibold text-white shadow hover:bg-[#102a63]"
+              >
+                Schedule Service Now
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
     </div>
   );
 }

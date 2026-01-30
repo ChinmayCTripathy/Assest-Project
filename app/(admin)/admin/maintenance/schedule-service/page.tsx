@@ -1,14 +1,21 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useState, useEffect } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import PageHeader from "@/app/components/PageHeader";
 import { Card } from "@/app/components/Card";
 import { DateInput } from "@/app/components/DateInput";
 
 export default function ScheduleServicePage() {
   const router = useRouter();
-  const [form, setForm] = useState({ assetId: "", assetName: "", date: "", priority: "Medium", notes: "" });
+  const searchParams = useSearchParams();
+  const [form, setForm] = useState({
+    assetId: searchParams.get("assetId") || "",
+    assetName: searchParams.get("assetName") || "",
+    date: "",
+    priority: "Medium",
+    notes: ""
+  });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const backendBase = (process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:4000/api").replace(/\/+$/g, "");
@@ -22,17 +29,17 @@ export default function ScheduleServicePage() {
     setSaving(true);
     setError(null);
     try {
-        const res = await fetch(`${backendBase}/maintenance/schedule`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "ngrok-skip-browser-warning": "true",
+      const res = await fetch(`${backendBase}/maintenance/schedule`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "ngrok-skip-browser-warning": "true",
           ...(typeof window !== "undefined" && (sessionStorage.getItem("userEmail") || localStorage.getItem("userEmail"))
             ? { "x-user-email": (sessionStorage.getItem("userEmail") || localStorage.getItem("userEmail")) as string }
             : {}),
-          },
-          body: JSON.stringify(form),
-        });
+        },
+        body: JSON.stringify(form),
+      });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
         throw new Error(data.error || "Failed to schedule service");
