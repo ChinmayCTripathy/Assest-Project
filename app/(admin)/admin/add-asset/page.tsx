@@ -209,10 +209,18 @@ export default function AddAssetPage() {
           else if (key.includes("serial")) scannedData.serialNumber = value;
           else if (key.includes("location")) scannedData.location = value;
           else if (key.includes("status")) scannedData.status = value;
-          else if (key.includes("quantity") || key.includes("qty")) {
-            const num = parseInt(value);
-            if (!isNaN(num)) scannedData.quantity = String(num);
-          }
+          else if (
+  key.includes("value") ||
+  key.includes("price") ||
+  key.includes("amount")
+) {
+  // remove ₹ and commas
+  const cleanValue = value.replace(/[₹,]/g, "").trim();
+  if (!isNaN(Number(cleanValue))) {
+    scannedData.value = cleanValue;
+  }
+}
+
         });
       }
 

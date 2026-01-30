@@ -117,16 +117,37 @@ export default function RiskForecastingPage() {
                     type: "map",
                     map: "OSMCL_ODISHA",
                     roam: true,
-                    emphasis: {
-                        label: { show: true },
-                        itemStyle: { areaColor: "#fde047" } // Yellow highlight
+
+                    // ✅ SHOW ALL DISTRICT NAMES
+                    label: {
+                        show: true,
+                        color: "#1e293b",
+                        fontSize: 10,
+                        fontWeight: "bold"
                     },
-                    data: data.map((d: any) => ({ name: d.name, value: d.score })),
+
+                    emphasis: {
+                        label: {
+                            show: true,
+                            color: "#000",
+                            fontSize: 11
+                        },
+                        itemStyle: {
+                            areaColor: "#fde047" // Yellow highlight
+                        }
+                    },
+
                     select: {
                         itemStyle: { areaColor: "#fde047" }
-                    }
+                    },
+
+                    data: data.map((d: any) => ({
+                        name: d.name,
+                        value: d.score
+                    }))
                 }
             ]
+
         };
     }, [data]);
 
