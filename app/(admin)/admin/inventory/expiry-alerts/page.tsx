@@ -37,10 +37,50 @@ export default function ExpiryAlertsPage() {
   const [remarks, setRemarks] = useState("");
   const [confirmed, setConfirmed] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const disposalModalRef = useRef<HTMLDivElement>(null);
+
+
+  // 1️⃣ states
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
-  const disposalModalRef = useRef<HTMLDivElement>(null);
-  
+
+  // 2️⃣ FILTER FIRST
+  const filteredItems = useMemo(() => {
+    return items.filter((item) => {
+      const searchLower = searchQuery.toLowerCase().trim();
+
+      const matchesSearch =
+        !searchLower ||
+        item.name.toLowerCase().includes(searchLower) ||
+        String(item.qty).includes(searchLower) ||
+        item.batch.toLowerCase().includes(searchLower) ||
+        item.severity.toLowerCase().includes(searchLower);
+
+      const exp = new Date(item.expiry).getTime();
+      const afterFrom = fromDate ? exp >= new Date(fromDate).getTime() : true;
+      const beforeTo = toDate
+        ? exp <= new Date(toDate + "T23:59:59").getTime()
+        : true;
+
+      return matchesSearch && afterFrom && beforeTo;
+    });
+  }, [items, searchQuery, fromDate, toDate]);
+
+
+  // 3️⃣ PAGINATION AFTER FILTER
+  const totalPages = Math.ceil(filteredItems.length / itemsPerPage);
+
+  const startIndex = (currentPage - 1) * itemsPerPage;
+  const endIndex = startIndex + itemsPerPage;
+
+  const paginatedItems = filteredItems.slice(startIndex, endIndex);
+
+  const startItem = filteredItems.length === 0 ? 0 : startIndex + 1;
+  const endItem = Math.min(endIndex, filteredItems.length);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, fromDate, toDate]);
 
 
   // Click outside to close modal
@@ -164,26 +204,6 @@ export default function ExpiryAlertsPage() {
     if (base) load();
   }, [base]);
 
-  // Search includes Severity
-  const filteredItems = useMemo(() => {
-    return items.filter((item) => {
-      const searchLower = searchQuery.toLowerCase().trim();
-
-      const matchesSearch =
-        !searchLower ||
-        item.name.toLowerCase().includes(searchLower) ||
-        String(item.qty).includes(searchLower) ||
-        item.batch.toLowerCase().includes(searchLower) ||
-        item.severity.toLowerCase().includes(searchLower);
-
-      const exp = new Date(item.expiry).getTime();
-      const afterFrom = fromDate ? exp >= new Date(fromDate).getTime() : true;
-      const beforeTo = toDate ? exp <= new Date(toDate + "T23:59:59").getTime() : true;
-
-      return matchesSearch && afterFrom && beforeTo;
-    });
-  }, [items, searchQuery, fromDate, toDate]);
-
   // Helper for consistent CSV date formatting (DD-MM-YYYY)
   const formatCsvDate = (value: string) => {
     if (!value) return "";
@@ -305,7 +325,7 @@ export default function ExpiryAlertsPage() {
           <table className="min-w-full text-sm">
             <thead className="bg-slate-50 border-b border-slate-200">
               <tr className="text-left text-slate-600 font-medium">
-                                <th className="px-3 py-2 w-12">S.No</th>
+                <th className="px-3 py-2 w-12">S.No</th>
 
                 <th className="px-4 py-3">Item Name</th>
                 <th className="px-4 py-3 text-center">Quantity</th>
@@ -324,9 +344,12 @@ export default function ExpiryAlertsPage() {
                   </td>
                 </tr>
               ) : (
-                filteredItems.map((item) => (
+                paginatedItems.map((item, index) => (
+
                   <tr key={`${item.name}-${item.batch}`} className="hover:bg-slate-50 transition">
-                    <td className="px-3 py-2">{items.indexOf(item) + 1}</td>
+                    <td className="px-3 py-2">
+                      {(currentPage - 1) * itemsPerPage + index + 1}
+                    </td>
                     <td className="px-4 py-3 font-semibold text-slate-900">{item.name}</td>
                     <td className="px-4 py-3 text-center font-medium text-slate-900">{item.qty}</td>
                     <td className="px-4 py-3 text-slate-700">{item.batch}</td>
@@ -360,6 +383,66 @@ export default function ExpiryAlertsPage() {
             </tbody>
           </table>
         </div>
+        {filteredItems.length > itemsPerPage && (
+          <div className="mt-4 flex items-center justify-between text-sm text-slate-700">
+            <div>
+              Showing{" "}
+              <span className="font-semibold">{startItem}</span>–
+              <span className="font-semibold">{endItem}</span>{" "}
+              of{" "}
+              <span className="font-semibold">{filteredItems.length}</span> items
+            </div>
+
+            <div className="flex items-center gap-2">
+              {/* Previous */}
+              <button
+                onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))}
+                disabled={currentPage === 1}
+                className="rounded border px-2 py-1 disabled:opacity-50"
+              >
+                Previous
+              </button>
+
+              {/* Sliding page numbers */}
+              {(() => {
+                const maxVisible = 3;
+
+                let startPage = Math.max(currentPage - 1, 1);
+                let endPage = Math.min(startPage + maxVisible - 1, totalPages);
+
+                if (endPage - startPage + 1 < maxVisible) {
+                  startPage = Math.max(endPage - maxVisible + 1, 1);
+                }
+
+                return Array.from(
+                  { length: endPage - startPage + 1 },
+                  (_, i) => startPage + i
+                ).map((page) => (
+                  <button
+                    key={page}
+                    onClick={() => setCurrentPage(page)}
+                    className={`rounded border px-3 py-1 ${currentPage === page
+                      ? "bg-[#00133c] text-white"
+                      : "bg-white hover:bg-slate-100"
+                      }`}
+                  >
+                    {page}
+                  </button>
+                ));
+              })()}
+
+              {/* Next */}
+              <button
+                onClick={() => setCurrentPage((p) => Math.min(p + 1, totalPages))}
+                disabled={currentPage === totalPages}
+                className="rounded border px-2 py-1 disabled:opacity-50"
+              >
+                Next
+              </button>
+            </div>
+          </div>
+        )}
+
       </Card>
 
       {/* Disposal Modal */}

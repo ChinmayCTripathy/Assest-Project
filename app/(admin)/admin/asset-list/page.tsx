@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { Card } from "@/app/components/Card";
 import PageHeader from "@/app/components/PageHeader";
 import { Badge } from "@/app/components/Badge";
-import { Eye, Filter, Pencil, QrCode, Trash2, Download } from "lucide-react";
+import { Eye, Filter, Pencil, QrCode, Trash2, Download, History } from "lucide-react";
 import jsPDF from "jspdf";
 import { X } from "lucide-react";
 
@@ -167,6 +167,15 @@ export default function AssetListPage() {
 
   const totalPages = Math.ceil(filteredAssets.length / itemsPerPage);
 
+  const startItem =
+    filteredAssets.length === 0
+      ? 0
+      : (currentPage - 1) * itemsPerPage + 1;
+
+  const endItem = Math.min(
+    currentPage * itemsPerPage,
+    filteredAssets.length
+  );
 
 
   const updateItem = (index: number, data: Partial<ForwardItem>) => {
@@ -758,29 +767,43 @@ export default function AssetListPage() {
                     </td>
                     <td className="px-2 py-2">
                       <div className="flex items-center gap-2 whitespace-nowrap text-[#00133c] overflow-x-auto">
-                        <button aria-label="View" onClick={() => setViewAsset(asset)}>
+                        <button
+                          aria-label="View"
+                          title="View Details"
+                          onClick={() => setViewAsset(asset)}
+                        >
                           <Eye className="h-4 w-4" />
                         </button>
+
                         {role !== "auditor" && (
                           <>
-                            <button aria-label="Edit" onClick={() => setEditAsset(asset)}>
+                            <button
+                              aria-label="Edit"
+                              title="Edit"
+                              onClick={() => setEditAsset(asset)}
+                            >
                               <Pencil className="h-4 w-4" />
                             </button>
+
                             <button
                               aria-label="Delete"
+                              title="Delete"
                               className="text-rose-600 hover:text-rose-700"
                               onClick={() => deleteAsset(asset)}
                             >
                               <Trash2 className="h-4 w-4" />
                             </button>
+
                           </>
                         )}
                         <Link
                           href={`/admin/movement-history?assetId=${encodeURIComponent(asset.id)}`}
-                          className="rounded-md bg-[#00133c]/10 px-2 py-1 text-xs font-semibold text-[#00133c] hover:bg-[#00133c]/20"
+                          title="Movement History"
+                          className="inline-flex items-center justify-center rounded-md bg-[#00133c]/10 p-1.5 text-[#00133c] hover:bg-[#00133c]/20"
                         >
-                          History
+                          <History className="h-4 w-4" />
                         </Link>
+
                         {role !== "auditor" && (
                           <button
                             aria-label="Forward"
@@ -789,9 +812,7 @@ export default function AssetListPage() {
                             className={`rounded-md px-2 py-1 text-xs font-semibold ${userLevel === "block"
                               ? "bg-slate-100 text-slate-400 cursor-not-allowed"
                               : "bg-[#00133c]/10 text-[#00133c] hover:bg-[#00133c]/20"
-                              }`}
-                            title={userLevel === "block" ? "Forwarding not allowed at block level" : "Forward asset"}
-                          >
+                              }`}                          >
                             Forward to
                           </button>
                         )}
@@ -804,10 +825,14 @@ export default function AssetListPage() {
         </div>
         {!loading && filteredAssets.length > itemsPerPage && (
           <div className="mt-4 flex items-center justify-between text-sm text-slate-700">
-            <div>
-              Page <span className="font-semibold">{currentPage}</span> of{" "}
-              <span className="font-semibold">{totalPages}</span>
+            <div className="text-sm text-slate-700">
+              Showing{" "}
+              <span className="font-semibold">{startItem}</span>–
+              <span className="font-semibold">{endItem}</span>{" "}
+              of{" "}
+              <span className="font-semibold">{filteredAssets.length}</span> items
             </div>
+
 
             <div className="flex items-center gap-2">
               {/* Previous */}
@@ -838,14 +863,15 @@ export default function AssetListPage() {
                     key={page}
                     onClick={() => setCurrentPage(page)}
                     className={`rounded border px-3 py-1 ${currentPage === page
-                        ? "bg-[#00133c] text-white"
-                        : "bg-white hover:bg-slate-100"
+                      ? "bg-[#00133c] text-white"
+                      : "bg-white hover:bg-slate-100"
                       }`}
                   >
                     {page}
                   </button>
                 ));
               })()}
+
 
               {/* Next */}
               <button
