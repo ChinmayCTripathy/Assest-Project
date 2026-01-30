@@ -1,10 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import PageHeader from "@/app/components/PageHeader";
 import { Card } from "@/app/components/Card";
 import { DateInput } from "@/app/components/DateInput";
+
+
 
 export default function ScheduleServicePage() {
   const router = useRouter();
@@ -12,6 +14,9 @@ export default function ScheduleServicePage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const backendBase = (process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:4000/api").replace(/\/+$/g, "");
+  const [allAssets, setAllAssets] = useState<{ id: string; name: string }[]>([]);
+  
+
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -22,17 +27,17 @@ export default function ScheduleServicePage() {
     setSaving(true);
     setError(null);
     try {
-        const res = await fetch(`${backendBase}/maintenance/schedule`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "ngrok-skip-browser-warning": "true",
+      const res = await fetch(`${backendBase}/maintenance/schedule`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "ngrok-skip-browser-warning": "true",
           ...(typeof window !== "undefined" && (sessionStorage.getItem("userEmail") || localStorage.getItem("userEmail"))
             ? { "x-user-email": (sessionStorage.getItem("userEmail") || localStorage.getItem("userEmail")) as string }
             : {}),
-          },
-          body: JSON.stringify(form),
-        });
+        },
+        body: JSON.stringify(form),
+      });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
         throw new Error(data.error || "Failed to schedule service");
@@ -44,6 +49,25 @@ export default function ScheduleServicePage() {
       setSaving(false);
     }
   };
+
+  useEffect(() => {
+    const fetchAssets = async () => {
+      try {
+        const res = await fetch(`${backendBase}/assets`);
+        const assetsRaw = await res.json();
+        // Map assets and type properly
+        setAllAssets(
+          assetsRaw.map((a: { id?: string; name?: string; asset_id?: string; asset_name?: string }) => ({
+            id: a.id || a.asset_id || "",
+            name: a.name || a.asset_name || "",
+          }))
+        );
+      } catch (err) {
+        console.error("Failed to fetch assets", err);
+      }
+    };
+    fetchAssets();
+  }, []);
 
   return (
     <div className="space-y-4">
@@ -57,7 +81,14 @@ export default function ScheduleServicePage() {
                 className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
                 placeholder="e.g., AST-2025-1234"
                 value={form.assetId}
-                onChange={(e) => setForm({ ...form, assetId: e.target.value })}
+                onChange={(e) => {
+                  const newId = e.target.value;
+                  setForm({
+                    ...form,
+                    assetId: newId,
+                    assetName: allAssets.find(a => a.id === newId)?.name || "" // Auto-fill Asset Name
+                  });
+                }}
                 required
               />
             </div>
@@ -68,6 +99,7 @@ export default function ScheduleServicePage() {
                 placeholder="Asset display name"
                 value={form.assetName}
                 onChange={(e) => setForm({ ...form, assetName: e.target.value })}
+                required
               />
             </div>
             <div>
