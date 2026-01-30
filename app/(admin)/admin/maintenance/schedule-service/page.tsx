@@ -22,7 +22,7 @@ export default function ScheduleServicePage() {
   const [error, setError] = useState<string | null>(null);
   const backendBase = (process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:4000/api").replace(/\/+$/g, "");
   const [allAssets, setAllAssets] = useState<{ id: string; name: string }[]>([]);
-  
+
 
 
   const submit = async (e: React.FormEvent) => {
@@ -39,17 +39,9 @@ export default function ScheduleServicePage() {
         headers: {
           "Content-Type": "application/json",
           "ngrok-skip-browser-warning": "true",
-      const res = await fetch(`${backendBase}/maintenance/schedule`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "ngrok-skip-browser-warning": "true",
           ...(typeof window !== "undefined" && (sessionStorage.getItem("userEmail") || localStorage.getItem("userEmail"))
             ? { "x-user-email": (sessionStorage.getItem("userEmail") || localStorage.getItem("userEmail")) as string }
             : {}),
-        },
-        body: JSON.stringify(form),
-      });
         },
         body: JSON.stringify(form),
       });
@@ -70,9 +62,10 @@ export default function ScheduleServicePage() {
       try {
         const res = await fetch(`${backendBase}/assets`);
         const assetsRaw = await res.json();
+        const list = Array.isArray(assetsRaw) ? assetsRaw : (assetsRaw.data || []);
         // Map assets and type properly
         setAllAssets(
-          assetsRaw.map((a: { id?: string; name?: string; asset_id?: string; asset_name?: string }) => ({
+          list.map((a: { id?: string; name?: string; asset_id?: string; asset_name?: string }) => ({
             id: a.id || a.asset_id || "",
             name: a.name || a.asset_name || "",
           }))
