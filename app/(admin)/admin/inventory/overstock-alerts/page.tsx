@@ -358,6 +358,66 @@ export default function OverstockAlertsPage() {
               )}
             </tbody>
           </table>
+
+          {filteredItems.length > itemsPerPage && (
+            <div className="mt-4 flex items-center justify-between text-sm text-slate-700">
+              {/* Showing X–Y of Z */}
+              <div className="text-sm text-slate-700">
+                Showing{" "}
+                <span className="font-semibold">{(currentPage - 1) * itemsPerPage + 1}</span>–
+                <span className="font-semibold">
+                  {Math.min(currentPage * itemsPerPage, filteredItems.length)}
+                </span>{" "}
+                of <span className="font-semibold">{filteredItems.length}</span> items
+              </div>
+
+              {/* Pagination buttons */}
+              <div className="flex items-center gap-2">
+                {/* Previous button */}
+                <button
+                  onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))}
+                  disabled={currentPage === 1}
+                  className="rounded border px-2 py-1 disabled:opacity-50"
+                >
+                  Previous
+                </button>
+
+                {/* Sliding page numbers (max 3) */}
+                {(() => {
+                  const maxVisible = 3;
+                  let startPage = Math.max(currentPage - 1, 1);
+                  let endPage = Math.min(startPage + maxVisible - 1, totalPages);
+
+                  if (endPage - startPage + 1 < maxVisible) {
+                    startPage = Math.max(endPage - maxVisible + 1, 1);
+                  }
+
+                  return Array.from({ length: endPage - startPage + 1 }, (_, i) => startPage + i).map((page) => (
+                    <button
+                      key={page}
+                      onClick={() => setCurrentPage(page)}
+                      className={`rounded border px-3 py-1 ${currentPage === page
+                        ? "bg-[#00133c] text-white"
+                        : "bg-white hover:bg-slate-100"
+                        }`}
+                    >
+                      {page}
+                    </button>
+                  ));
+                })()}
+
+                {/* Next button */}
+                <button
+                  onClick={() => setCurrentPage((p) => Math.min(p + 1, totalPages))}
+                  disabled={currentPage === totalPages}
+                  className="rounded border px-2 py-1 disabled:opacity-50"
+                >
+                  Next
+                </button>
+              </div>
+            </div>
+          )}
+
         </div>
 
         {totalPages > 1 && (

@@ -22,7 +22,9 @@ const Scanner = dynamic(
 
 export default function AddAssetPage() {
   const router = useRouter();
-  const qrCanvasRef = useRef<HTMLCanvasElement>(null);
+  const qrPreviewRef = useRef<HTMLCanvasElement>(null); // For preview modal
+  const qrDownloadRef = useRef<HTMLCanvasElement>(null); // For download
+  const qrCanvasRef = useRef<HTMLCanvasElement>(null); // Single canvas for both preview and download
 
   const [form, setForm] = useState({
     assetId: "",
@@ -42,6 +44,18 @@ export default function AddAssetPage() {
   const [showScanner, setShowScanner] = useState(false);
   const [scannerError, setScannerError] = useState<string | null>(null);
   const [showQRModal, setShowQRModal] = useState(false);
+
+  const [showPreviewModal, setShowPreviewModal] = useState(false);
+  const [showSuccessModal, setShowSuccessModal] = useState(false);
+
+
+
+  const Scanner = dynamic(
+    () => import("@yudiel/react-qr-scanner").then((mod) => mod.Scanner),
+    { ssr: false }
+  );
+
+
 
   const [userMeta] = useState(() => {
     if (typeof window === "undefined")
@@ -75,6 +89,45 @@ export default function AddAssetPage() {
         .catch((err) => console.error("Failed to load metadata", err));
     }
   }, [backendBase]);
+
+  useEffect(() => {
+    if (showPreviewModal) {
+      const generateQR = async () => {
+        if (!form.assetId && !form.name) return;
+
+        const qrData = [
+          form.assetId ? `ID: ${form.assetId}` : "",
+          form.name ? `Name: ${form.name}` : "",
+          form.type ? `Type: ${form.type}` : "",
+          form.category ? `Category: ${form.category}` : "",
+          form.serialNumber ? `Serial: ${form.serialNumber}` : "",
+          form.location ? `Location: ${form.location}` : "",
+          form.status ? `Status: ${form.status}` : "",
+          form.value ? `Value per Unit: ₹${form.value}` : "",
+          form.quantity ? `Quantity: ${form.quantity}` : "",
+        ]
+          .filter(Boolean)
+          .join("\n");
+
+        const canvas = qrCanvasRef.current;
+        if (canvas) {
+          try {
+            await QRCode.toCanvas(canvas, qrData, {
+              width: 400,
+              margin: 4,
+              errorCorrectionLevel: "H",
+              color: { dark: "#000000", light: "#ffffff" },
+            });
+          } catch (err) {
+            console.error("QR generation failed:", err);
+          }
+        }
+      };
+
+      generateQR();
+    }
+  }, [showPreviewModal, form]);
+
 
   const districts = metadata ? Object.keys(metadata.districts) : [];
   const blocksByDistrict = metadata ? metadata.districts : {};
@@ -186,59 +239,50 @@ export default function AddAssetPage() {
   };
 
   // Generate QR Code
-  const generateQRCode = async () => {
-    if (!form.assetId && !form.name) {
-      alert("Please enter at least Asset ID or Name to generate QR code.");
-      return;
-    }
+const generateQRCode = async (targetCanvas?: HTMLCanvasElement | null) => {
+  const canvas = targetCanvas ?? qrCanvasRef.current;
+  if (!canvas) return;
 
-    const qrData = [
-      form.assetId ? `ID: ${form.assetId}` : "",
-      form.name ? `Name: ${form.name}` : "",
-      form.type ? `Type: ${form.type}` : "",
-      form.category ? `Category: ${form.category}` : "",
-      form.serialNumber ? `Serial: ${form.serialNumber}` : "",
-      form.location ? `Location: ${form.location}` : "",
-      form.status ? `Status: ${form.status}` : "",
-      form.quantity ? `Quantity: ${form.quantity}` : "",
-    ]
-      .filter(Boolean)
-      .join("\n");
+  const qrData = [
+    form.assetId ? `ID: ${form.assetId}` : "",
+    form.name ? `Name: ${form.name}` : "",
+    form.type ? `Type: ${form.type}` : "",
+    form.category ? `Category: ${form.category}` : "",
+    form.value ? `Value per Unit: ₹${form.value}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
 
-    try {
-      const canvas = qrCanvasRef.current;
-      if (canvas) {
-        await QRCode.toCanvas(canvas, qrData, {
-          width: 400,
-          margin: 4,
-          errorCorrectionLevel: "H",
-          color: { dark: "#000000", light: "#ffffff" },
-        });
-        setShowQRModal(true);
-      }
-    } catch (err) {
-      console.error(err);
-      alert("Failed to generate QR code.");
-    }
-  };
+  await QRCode.toCanvas(canvas, qrData, {
+    width: 400,
+    margin: 4,
+    errorCorrectionLevel: "H",
+  });
+};
 
-  const downloadQR = () => {
-    const canvas = qrCanvasRef.current;
-    if (canvas) {
-      const link = document.createElement("a");
-      link.download = `QR_${form.assetId || form.name || "asset"}.png`;
-      link.href = canvas.toDataURL("image/png");
-      link.click();
-    }
-  };
 
-  const submit = async (e: React.FormEvent) => {
+
+
+const downloadQR = () => {
+  const canvas = qrDownloadRef.current;
+  if (!canvas) return;
+
+  const link = document.createElement("a");
+  link.download = `QR_${form.assetId || form.name || "asset"}.png`;
+  link.href = canvas.toDataURL("image/png");
+  link.click();
+};
+
+
+  const submit = (e: React.FormEvent) => {
     e.preventDefault();
 
+    // validation
     if (!form.name.trim() || !form.type.trim() || !form.category.trim() || !form.location.trim()) {
       setError("Asset Name, Type, Category, and Location are required.");
       return;
     }
+
     if (!form.value.trim()) {
       setError("Asset Value is required.");
       return;
@@ -250,43 +294,58 @@ export default function AddAssetPage() {
       return;
     }
 
-    setSaving(true);
     setError(null);
 
-    try {
-      const res = await fetch(`${backendBase}/assets/admin-list`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "ngrok-skip-browser-warning": "true",
-          ...(userMeta.email ? { "x-user-email": userMeta.email } : {}),
-          ...(userMeta.level ? { "x-user-level": userMeta.level } : {}),
-          ...(userMeta.district ? { "x-user-district": userMeta.district } : {}),
-          ...(userMeta.block ? { "x-user-block": userMeta.block } : {}),
-        },
-        body: JSON.stringify({
-          ...form,
-          quantity: qty,
-          id: form.assetId || undefined,
-          serialNumber: form.serialNumber || undefined,
-          level: derivedLevel,
-          district: effectiveDistrict || undefined,
-          block: effectiveBlock || undefined,
-        }),
-      });
-
-      if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.error || "Failed to add asset");
-      }
-
-      router.push("/admin/asset-list");
-    } catch (err: any) {
-      setError(err.message || "Failed to add asset");
-    } finally {
-      setSaving(false);
-    }
+    //  Open preview modal first
+    setShowPreviewModal(true);
   };
+
+
+
+const handlePrintQrAndSave = async () => {
+  try {
+    setSaving(true);
+
+    // ✅ Generate QR on hidden canvas
+    await generateQRCode(qrDownloadRef.current);
+
+    // ✅ Download from hidden canvas
+    const canvas = qrDownloadRef.current;
+    if (canvas) {
+      const link = document.createElement("a");
+      link.download = `QR_${form.assetId || "asset"}.png`;
+      link.href = canvas.toDataURL("image/png");
+      link.click();
+    }
+
+    // ✅ Save asset
+    const res = await fetch(`${backendBase}/assets/admin-list`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(userMeta.email ? { "x-user-email": userMeta.email } : {}),
+      },
+      body: JSON.stringify({
+        ...form,
+        quantity: Number(form.quantity),
+      }),
+    });
+
+    if (!res.ok) throw new Error("Failed to save asset");
+
+    setShowPreviewModal(false);
+    setShowSuccessModal(true);
+
+    setTimeout(() => router.push("/admin/asset-list"), 2000);
+  } catch (err) {
+    alert("Something went wrong");
+    console.error(err);
+  } finally {
+    setSaving(false);
+  }
+};
+
+
 
   return (
     <div className="space-y-4">
@@ -326,18 +385,19 @@ export default function AddAssetPage() {
                   className="rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-[#00133c] hover:bg-slate-50 flex items-center gap-2 transition"
                 >
                   <Camera className="h-4 w-4" />
-                  Scan QR / Barcode
+                  Scan QR Code
                 </button>
 
                 <button
                   type="button"
-                  onClick={generateQRCode}
+                  onClick={() => generateQRCode()}
                   disabled={!form.assetId && !form.name}
                   className="hidden rounded-lg bg-[#00133c] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#102a63] disabled:opacity-50 items-center gap-2 transition"
                 >
                   <QrCode className="h-4 w-4" />
                   Generate QR
                 </button>
+
               </div>
             </div>
 
@@ -637,91 +697,94 @@ export default function AddAssetPage() {
         </div>
       )}
 
-      {/* QR Scanner Modal */}
-      {showScanner && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4">
-          <Card className="w-full max-w-lg overflow-hidden bg-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-200 p-5">
-              <h3 className="text-xl font-semibold text-slate-900">
-                Scan Asset QR Code
-              </h3>
-              <button
-                onClick={() => setShowScanner(false)}
-                className="text-slate-500 hover:text-slate-700"
-              >
-                <CameraOff className="h-6 w-6" />
-              </button>
+      {/* 🔍 PREVIEW MODAL WITH ONLY QR */}
+      {showPreviewModal && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 px-4">
+          <Card className="w-full max-w-sm p-6 text-center">
+            <h3 className="text-lg font-bold mb-4">Asset QR Code</h3>
+
+            {/* QR Code Canvas */}
+            <div className="flex justify-center mb-4">
+              <canvas
+                ref={qrCanvasRef}
+                className="border-4 border-slate-300 rounded-xl"
+              />
             </div>
 
-            <div className="p-4">
-              <div className="aspect-square overflow-hidden rounded-2xl bg-black">
-                <Scanner
-                  onScan={handleScan}
-                  onError={handleScannerError}
-                  formats={[
-                    "qr_code",
-                    "code_128",
-                    "code_39",
-                    "code_93",
-                    "codabar",
-                    "ean_13",
-                    "ean_8",
-                    "upc_a",
-                    "upc_e",
-                    "pdf417",
-                    "aztec",
-                    "data_matrix",
-                    "itf",
-                  ]}
-                  styles={{
-                    container: { width: "100%", height: "100%" },
-                    video: { objectFit: "cover" },
-                  }}
-                />
-              </div>
+            <p className="text-sm text-slate-600 mb-6">
+              {form.assetId || form.name || "New Asset"}
+            </p>
 
-              {scannerError && (
-                <div className="mt-4 rounded-lg bg-red-50 p-4 border border-red-200">
-                  <div className="flex gap-3">
-                    <AlertCircle className="h-5 w-5 text-red-600 flex-shrink-0" />
-                    <div>
-                      <p className="text-sm font-medium text-red-800">Camera Error</p>
-                      <p className="mt-1 text-sm text-red-700">{scannerError}</p>
-                    </div>
-                  </div>
-                </div>
-              )}
+            <div className="flex justify-center gap-3">
+              <button
+                onClick={() => setShowPreviewModal(false)}
+                className="px-4 py-2 border rounded-lg"
+              >
+                Cancel
+              </button>
 
-              <div className="mt-6 text-center space-y-3">
-                <p className="text-xs text-slate-600">
-                  Supported: ID:, Name:, Type:, Category:, Serial:, Location:, Status:, Quantity:
-                </p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setForm((prev) => ({
-                      ...prev,
-                      assetId: `TEST-${Date.now().toString().slice(-6)}`,
-                      name: "Dell Laptop Pro",
-                      type: "IT Hardware",
-                      category: "Laptops",
-                      serialNumber: "SN123XYZ",
-                      location: "IT Room - Floor 3",
-                      status: "In Use",
-                      quantity: "1",
-                    }));
-                    setScanFeedback(["Simulated scan completed"]);
-                    setShowScanner(false);
-                  }}
-                  className="text-sm font-medium text-[#00133c] hover:underline"
-                >
-                  Simulate Full Scan
-                </button>
-              </div>
+              {/* 🔹 REPLACE THE OLD BUTTON WITH THIS */}
+              <button
+                onClick={handlePrintQrAndSave}
+                disabled={saving}
+                className="px-4 py-2 bg-green-600 text-white rounded-lg disabled:opacity-60 flex items-center gap-2"
+              >
+                💾 Download QR & Save Asset
+              </button>
             </div>
           </Card>
         </div>
       )}
+
+
+      {/* ✅ SUCCESS MODAL */}
+      {showSuccessModal && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 px-4">
+          <Card className="w-full max-w-sm p-8 text-center">
+            <h3 className="text-xl font-bold text-green-700 mb-4">
+              ✅ Asset Saved Successfully
+            </h3>
+            <p className="text-sm text-slate-600">
+              Redirecting to Asset List...
+            </p>
+          </Card>
+        </div>
+      )}
+
+      {/* 📷 QR SCANNER MODAL */}
+      {showScanner && (
+        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/70 px-4">
+          <Card className="w-full max-w-md p-4 text-center">
+            <h3 className="text-lg font-bold mb-3">Scan QR Code</h3>
+
+            <div className="rounded-xl overflow-hidden">
+              <Scanner
+                onScan={handleScan}
+                onError={handleScannerError}
+                constraints={{ facingMode: "environment" }}
+              />
+            </div>
+
+            {scannerError && (
+              <p className="mt-3 text-sm text-red-600 flex items-center gap-2 justify-center">
+                <AlertCircle className="h-4 w-4" />
+                {scannerError}
+              </p>
+            )}
+
+            <button
+              onClick={() => setShowScanner(false)}
+              className="mt-4 w-full rounded-lg border px-4 py-2 text-sm font-semibold"
+            >
+              Close Scanner
+            </button>
+          </Card>
+        </div>
+      )}
+
+{/* 🔒 Hidden canvas ONLY for download */}
+<canvas ref={qrDownloadRef} style={{ display: "none" }} />
+
     </div>
   );
 }
