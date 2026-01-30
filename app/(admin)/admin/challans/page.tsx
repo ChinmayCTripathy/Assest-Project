@@ -51,10 +51,13 @@ export default function ChallanHistoryPage() {
   );
 
   // Add this computed value for pagination
-const paginatedData = filtered.slice(
-  (currentPage - 1) * itemsPerPage,
-  currentPage * itemsPerPage
-);
+const paginatedData = Array.isArray(filtered)
+  ? filtered.slice(
+      (currentPage - 1) * itemsPerPage,
+      currentPage * itemsPerPage
+    )
+  : [];
+
 
   useEffect(() => {
     setCurrentPage(1);

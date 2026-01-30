@@ -72,12 +72,12 @@ const downloadAssetPDF = (asset: any) => {
 
   // Clean the value
   const cleanedValue = (asset.value || "").replace(/[^\d.,]/g, "");
-  addLine("Value per Unit", `₹${cleanedValue}`);
+addLine("Value per Unit", `Rs. ${cleanedValue}`);
 
   const value = parseFloat(cleanedValue.replace(/,/g, "")) || 0;
   const qty = asset.quantity ?? 1;
   const total = value * qty;
-  addLine("Total Value", `₹${total.toFixed(2)}`);
+addLine("Total Value", `Rs. ${total.toFixed(2)}`);
 
   doc.save(`Asset_${asset.id}.pdf`);
 };
@@ -132,6 +132,20 @@ export default function AssetListPage() {
   const [forwardItems, setForwardItems] = useState<ForwardItem[]>([]);
   const [totalQty, setTotalQty] = useState(0);
   const [locationPopup, setLocationPopup] = useState<AssetLocation[] | null>(null);
+
+  const getStatusSummary = (asset: SimpleAsset) => {
+    let active = 0;
+    let maintenance = 0;
+    let inStorage = 0;
+
+    asset.locations?.forEach((loc) => {
+      active += loc.statusBreakdown?.active || 0;
+      maintenance += loc.statusBreakdown?.maintenance || 0;
+      inStorage += loc.statusBreakdown?.inStorage || 0;
+    });
+
+    return { active, maintenance, inStorage };
+  };
 
 
   const filteredAssets = assets.filter((asset) => {
@@ -670,8 +684,8 @@ export default function AssetListPage() {
                 <th className="px-2 py-2">Location</th>
                 <th className="px-2 py-2"></th>
                 <th className="px-2 py-2">Status</th>
-                <th className="px-2 py-2">Value</th>
-                <th className="px-2 py-2">Quantity</th>
+                <th className="px-2 py-2">Value per Unit</th>
+                <th className="px-2 py-2">Qty</th>
                 <th className="px-2 py-2">Actions</th>
               </tr>
             </thead>
@@ -715,41 +729,33 @@ export default function AssetListPage() {
                     </td>
 
                     <td className="px-2 py-2 text-slate-600">
-                      {/* {(() => {
-                        const locs = asset.locations || [];
-                        if (locs.length <= 1) {
-                          return (
-                            <div className="flex flex-col text-xs">
-                              <span className="font-semibold capitalize">{asset.level || "state"}</span>
-                              {asset.district && <span>District: {asset.district}</span>}
-                              {asset.block && <span>Block: {asset.block}</span>}
-                            </div>
-                          );
-                        }
-
-                        const tooltip = locs.map(x =>
-                          `${x.district} - ${x.block}: ${x.location}`
-                        ).join("\n");
+                    </td>
+                    <td className="px-2 py-2 text-xs">
+                      {(() => {
+                        const s = getStatusSummary(asset);
 
                         return (
-                          <div title={tooltip} className="cursor-help decoration-dashed underline decoration-slate-300 underline-offset-2 flex flex-col text-xs">
-                            <span className="font-semibold text-blue-600">Mixed Levels</span>
-                            <span className="text-[10px] text-slate-500">Hover for details</span>
+                          <div className="space-y-1">
+
+                            <div className="text-emerald-700 font-semibold">
+                              Active: {s.active}
+                            </div>
+
+                            {/* ✅ FIXED */}
+                            <div className="text-amber-700 font-semibold inline-flex items-center whitespace-nowrap">
+                              Maintenance: {s.maintenance}
+                            </div>
+
+                            <div className="text-slate-600 font-semibold">
+                              In Storage: {s.inStorage}
+                            </div>
+
                           </div>
                         );
-                      })()} */}
+                      })()}
                     </td>
-                    <td className="px-2 py-2">
-                      <Badge
-                        label={
-                          asset.status === "inStorage"
-                            ? "In storage"
-                            : capitalize(asset.status)
-                        }
-                        tone={asset.status === "Maintenance" ? "high" : "low"}
-                      />
 
-                    </td>
+
                     <td className="px-2 py-2 text-slate-900">{formatValue(asset.value)}</td>
                     <td className="px-2 py-2 text-slate-900">
                       {(() => {
@@ -813,7 +819,7 @@ export default function AssetListPage() {
                               ? "bg-slate-100 text-slate-400 cursor-not-allowed"
                               : "bg-[#00133c]/10 text-[#00133c] hover:bg-[#00133c]/20"
                               }`}                          >
-                            Forward to
+                            Forward
                           </button>
                         )}
                       </div>
@@ -1471,7 +1477,7 @@ function LocationSearchModal({ locations, onClose }: { locations: AssetLocation[
           </h3>
           <button
             onClick={onClose}
-            className="text-slate-500 hover:text-slate-700"
+            className="rounded-lg bg-slate-100 px-3 py-1 text-slate-500 hover:text-slate-700"
           >
             ✕
           </button>
@@ -1517,14 +1523,14 @@ function LocationSearchModal({ locations, onClose }: { locations: AssetLocation[
           )}
         </div>
 
-        <div className="pt-4 mt-2 border-t flex justify-end">
+        {/* <div className="pt-4 mt-2 border-t flex justify-end">
           <button
             onClick={onClose}
             className="rounded-lg bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-200"
           >
             Close
           </button>
-        </div>
+        </div> */}
       </div>
     </div>
   );

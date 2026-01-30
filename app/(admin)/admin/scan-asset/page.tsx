@@ -24,17 +24,33 @@ export default function ScanAssetPage() {
   const [manualCode, setManualCode] = useState("");
   const [scannedResult, setScannedResult] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [assetDetails, setAssetDetails] = useState<any>(null);
+
 
   const handleScan = (detectedCodes: any[]) => {
     if (detectedCodes?.length > 0) {
-      const code = detectedCodes[0].rawValue;
-      setScannedResult(code);
+      const raw = detectedCodes[0].rawValue;
+
+      const lines = raw.split("\n");
+
+      const parsed: any = {};
+
+      lines.forEach((line: string) => {
+        const [key, ...rest] = line.split(":");
+        if (!key || !rest.length) return;
+
+        parsed[key.trim()] = rest.join(":").trim();
+      });
+
+      setAssetDetails(parsed);
+      setScannedResult(raw);
       setIsScanning(false);
       setError(null);
-      console.log("Scanned code:", code);
-      // TODO: Fetch asset details from API
+
+      console.log("Parsed asset:", parsed);
     }
   };
+
 
   const handleError = (err: any) => {
     const message = err?.message || "Camera error";
@@ -155,7 +171,7 @@ export default function ScanAssetPage() {
                 onChange={(e) => setManualCode(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && handleManualSearch()}
                 className="flex-1 rounded-lg border border-slate-200 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#00133c]"
-                placeholder="Enter QR/Barcode"
+                placeholder="Enter QR Code value"
               />
               <button
                 onClick={handleManualSearch}
@@ -180,9 +196,14 @@ export default function ScanAssetPage() {
             <div className="w-full max-w-sm space-y-6">
               <div className="rounded-xl bg-green-50 p-6 border border-green-200">
                 <p className="text-lg font-semibold text-green-800">Scan Successful!</p>
-                <p className="mt-4 font-mono text-2xl font-bold text-green-900 break-all">
-                  {scannedResult}
-                </p>
+                <div className="mt-4 space-y-2 text-left text-sm text-green-900">
+                  <p><strong>ID:</strong> {assetDetails?.ID}</p>
+                  <p><strong>Name:</strong> {assetDetails?.Name}</p>
+                  <p><strong>Type:</strong> {assetDetails?.Type}</p>
+                  <p><strong>Category:</strong> {assetDetails?.Category}</p>
+                  <p><strong>Value per Unit:</strong> {assetDetails?.["Value per Unit"]}</p>
+                </div>
+
               </div>
               <p className="text-sm text-slate-600">
                 Asset details will appear here once API integration is complete.
