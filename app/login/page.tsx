@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { BadgeCheck, Eye, EyeOff, Lock, Mail } from "lucide-react";
 import Image from "next/image";
@@ -16,6 +16,7 @@ import CabinetImg from "./Cabinet_Minister.png";
 
 export default function LoginPage() {
   const router = useRouter();
+  
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -29,6 +30,13 @@ export default function LoginPage() {
     //{ src: DirectorImg, name: "Dr. Nilakantha Mishra", title: "Director of Public Health" },
   ];
   const visibleLeaders = leaders.filter(Boolean);
+
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -117,7 +125,7 @@ export default function LoginPage() {
                     onChange={(e) => setEmail(e.target.value)}
                     className="w-full bg-transparent text-sm text-slate-900 placeholder:text-slate-400 outline-none"
                     placeholder="Enter Email, Name or ID"
-                    suppressHydrationWarning
+                    suppressHydrationWarning={true}   // ← add this
                   />
                 </div>
               </div>
@@ -126,12 +134,12 @@ export default function LoginPage() {
                 <div className="mt-1 flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-3 shadow-sm">
                   <Lock className="h-5 w-5 text-slate-500 opacity-70" />
                   <input
-                    suppressHydrationWarning
                     type={showPwd ? "text" : "password"}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     className="w-full bg-transparent text-sm text-slate-900 placeholder:text-slate-400 outline-none"
                     placeholder="Enter your password"
+                    suppressHydrationWarning={true}   // ← add this
                   />
                   <button
                     type="button"
@@ -148,13 +156,13 @@ export default function LoginPage() {
               <div className="flex items-center justify-between text-sm text-slate-200">
                 <button
                   type="button"
-                  className="cursor-not-allowed font-semibold text-slate-400"
-                  disabled
-                  aria-disabled="true"
-                  title="Not available yet"
+                  onClick={() => router.push("/login/ForgotPassword")}
+                  className="font-semibold text-orange-400 hover:text-orange-500"
+                  suppressHydrationWarning={true}
                 >
                   Forgot password?
                 </button>
+
                 <span className="text-slate-300">AI-AMS Access</span>
               </div>
               <button
@@ -180,7 +188,7 @@ function LeaderCard({ leader, large = false }: { leader: any; large?: boolean })
       <div
         className={`overflow-hidden rounded-full border-4 border-orange-100 shadow-sm ${large ? "h-32 w-32 sm:h-36 sm:w-36" : "h-24 w-24 sm:h-28 sm:w-28"}`}
       >
-        <Image src={leader.src} alt={leader.name} className="h-full w-full object-cover" priority={large} />
+        <Image src={leader.src} alt={leader.name} className="h-full w-full object-cover" />
       </div>
       <p className="mt-2 text-sm font-semibold text-slate-900 text-center">{leader.name}</p>
       <p className="text-xs text-slate-600 text-center">{leader.title}</p>

@@ -37,7 +37,10 @@ export default function AmcListPage() {
   const [renewEnd, setRenewEnd] = useState("");
   const [renewCost, setRenewCost] = useState("");
   const [showAddAmc, setShowAddAmc] = useState(false);
-  const [newAmc, setNewAmc] = useState({ asset: "", assetId: "", vendor: "", contact: "", cost: "", start: "", end: "" });
+  const [newAmc, setNewAmc] = useState({
+    asset: "", assetId: "", vendor: "", contact: "", vendorAddress: "",  // new
+    vendorGST: "", cost: "", start: "", end: ""
+  });
   const [addAmcError, setAddAmcError] = useState<string | null>(null);
   const [renewError, setRenewError] = useState<string | null>(null);
   const [allAssets, setAllAssets] = useState<any[]>([]);
@@ -47,6 +50,9 @@ export default function AmcListPage() {
   const [role, setRole] = useState("admin");
   const detailModalRef = useRef<HTMLDivElement>(null);
   const [currentPage, setCurrentPage] = useState(1);
+  const [vendorDetail, setVendorDetail] = useState<any | null>(null);
+  
+
 
   const downloadExcel = () => {
     // AMC sheet
@@ -291,7 +297,7 @@ export default function AmcListPage() {
       <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
         <PageHeader
           title="AMC List"
-          subtitle="Annual Maintenance Contracts overview"
+          subtitle="Annual Maintenance Contracts of Assets"
           backHref="/admin/dashboard"
         />
 
@@ -367,7 +373,7 @@ export default function AmcListPage() {
                 <th className="px-2 py-2">S.No</th>
                 <th className="px-2 py-2">Asset</th>
                 <th className="px-2 py-2">Asset ID</th>
-                <th className="px-2 py-2">Vendor</th>
+                <th className="px-2 py-2">Vendor Name</th>
                 <th className="px-2 py-2">Start Date</th>
                 <th className="px-2 py-2">End Date</th>
                 <th className="px-2 py-2">Days Left</th>
@@ -383,7 +389,15 @@ export default function AmcListPage() {
                   <td className="px-2 py-2 font-semibold">{filteredAmc.indexOf(amc) + 1}</td>
                   <td className="px-2 py-2">{amc.asset}</td>
                   <td className="px-2 py-2">{amc.assetId || "-"}</td>
-                  <td className="px-2 py-2">{amc.vendor}</td>
+                  <td className="px-2 py-2">
+                    <button
+                      className="w-full text-left rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-blue-600 hover:bg-slate-100"
+                      onClick={() => setVendorDetail(amc)}
+                    >
+                      {amc.vendor}
+                    </button>
+                  </td>
+
                   <td className="px-2 py-2">{amc.start}</td>
                   <td className="px-2 py-2">{amc.end}</td>
                   <td className="px-2 py-2">{amc.daysLeft}</td>
@@ -600,7 +614,10 @@ export default function AmcListPage() {
           onClick={() => {
             setAddAmcError(null);
             setShowAddAmc(false);
-            setNewAmc({ asset: "", assetId: "", vendor: "", contact: "", cost: "", start: "", end: "" });
+            setNewAmc({
+              asset: "", assetId: "", vendor: "", contact: "", vendorAddress: "",  // new
+              vendorGST: "", cost: "", start: "", end: ""
+            });
             setShowSuggestions(false);
             setIsIdLocked(false);
           }}
@@ -616,7 +633,10 @@ export default function AmcListPage() {
                 onClick={() => {
                   setAddAmcError(null);
                   setShowAddAmc(false);
-                  setNewAmc({ asset: "", assetId: "", vendor: "", contact: "", cost: "", start: "", end: "" });
+                  setNewAmc({
+                    asset: "", assetId: "", vendor: "", contact: "", vendorAddress: "",  // new
+                    vendorGST: "", cost: "", start: "", end: ""
+                  });
                   setShowSuggestions(false);
                   setIsIdLocked(false);
                 }}
@@ -626,6 +646,8 @@ export default function AmcListPage() {
             </div>
 
             <div className="mt-3 grid gap-3 md:grid-cols-2">
+
+              {/* Asset Name */}
               <div className="md:col-span-2 relative">
                 <label className="text-sm font-semibold text-slate-800">Asset Name</label>
                 <input
@@ -659,6 +681,7 @@ export default function AmcListPage() {
                 )}
               </div>
 
+              {/* Asset ID */}
               <div>
                 <label className="text-sm font-semibold text-slate-800">Asset ID</label>
                 <input
@@ -670,6 +693,7 @@ export default function AmcListPage() {
                 />
               </div>
 
+              {/* Vendor Name */}
               <div>
                 <label className="text-sm font-semibold text-slate-800">Vendor</label>
                 <input
@@ -679,6 +703,7 @@ export default function AmcListPage() {
                 />
               </div>
 
+              {/* Vendor Contact */}
               <div>
                 <label className="text-sm font-semibold text-slate-800">Vendor Contact</label>
                 <input
@@ -688,6 +713,29 @@ export default function AmcListPage() {
                 />
               </div>
 
+              {/* Vendor Address ✅ new */}
+              <div>
+                <label className="text-sm font-semibold text-slate-800">Vendor Address</label>
+                <input
+                  className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                  value={newAmc.vendorAddress}
+                  onChange={(e) => setNewAmc({ ...newAmc, vendorAddress: e.target.value })}
+                  placeholder="Enter vendor address"
+                />
+              </div>
+
+              {/* Vendor GST Number ✅ new */}
+              <div>
+                <label className="text-sm font-semibold text-slate-800">GST Number</label>
+                <input
+                  className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                  value={newAmc.vendorGST}
+                  onChange={(e) => setNewAmc({ ...newAmc, vendorGST: e.target.value })}
+                  placeholder="Enter GST number"
+                />
+              </div>
+
+              {/* Annual Cost */}
               <div>
                 <label className="text-sm font-semibold text-slate-800">Annual Cost</label>
                 <input
@@ -697,16 +745,20 @@ export default function AmcListPage() {
                 />
               </div>
 
+              {/* Start Date */}
               <div>
                 <label className="text-sm font-semibold text-slate-800">Start Date</label>
                 <DateInput value={newAmc.start} onChange={(e) => setNewAmc({ ...newAmc, start: e.target.value })} />
               </div>
 
+              {/* End Date */}
               <div>
                 <label className="text-sm font-semibold text-slate-800">End Date</label>
                 <DateInput value={newAmc.end} onChange={(e) => setNewAmc({ ...newAmc, end: e.target.value })} />
               </div>
+
             </div>
+
 
             <div className="mt-4 flex justify-end gap-2">
               <button
@@ -714,7 +766,10 @@ export default function AmcListPage() {
                 onClick={() => {
                   setAddAmcError(null);
                   setShowAddAmc(false);
-                  setNewAmc({ asset: "", assetId: "", vendor: "", contact: "", cost: "", start: "", end: "" });
+                  setNewAmc({
+                    asset: "", assetId: "", vendor: "", contact: "", vendorAddress: "",  // new
+                    vendorGST: "", cost: "", start: "", end: ""
+                  });
                   setShowSuggestions(false);
                   setIsIdLocked(false);
                 }}
@@ -741,7 +796,10 @@ export default function AmcListPage() {
                       setAmcList((prev) => [data.amc, ...prev]);
                     }
                     // Success: close and reset
-                    setNewAmc({ asset: "", assetId: "", vendor: "", contact: "", cost: "", start: "", end: "" });
+                    setNewAmc({
+                      asset: "", assetId: "", vendor: "", contact: "", vendorAddress: "",  // new
+                      vendorGST: "", cost: "", start: "", end: ""
+                    });
                     setShowAddAmc(false);
                     setShowSuggestions(false);
                     setIsIdLocked(false);
@@ -843,6 +901,37 @@ export default function AmcListPage() {
             </div>
           </div>
         )}
+
+        {/* Vendor Details Modal */}
+        {vendorDetail && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4"
+            onClick={() => setVendorDetail(null)}
+          >
+            <div
+              className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl"
+              onClick={(e) => e.stopPropagation()} // prevent closing when clicking inside
+            >
+              <div className="flex items-center justify-between">
+                <h3 className="text-lg font-semibold text-slate-900">Vendor Details</h3>
+                <button
+                  className="text-sm text-slate-600 hover:text-slate-800"
+                  onClick={() => setVendorDetail(null)}
+                >
+                  ✕ Close
+                </button>
+              </div>
+
+              <div className="mt-3 space-y-2 text-sm text-slate-700">
+                <p><span className="font-semibold">Name:</span> {vendorDetail.vendor}</p>
+                <p><span className="font-semibold">Contact:</span> {vendorDetail.contact || "N/A"}</p>
+                <p><span className="font-semibold">Address:</span> {vendorDetail.vendorAddress || "N/A"}</p>
+                <p><span className="font-semibold">GST Number:</span> {vendorDetail.vendorGST || "N/A"}</p>
+              </div>
+            </div>
+          </div>
+        )}
+
       </Card>
     </div>
   );
