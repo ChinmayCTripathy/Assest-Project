@@ -14,8 +14,8 @@ import autoTable from "jspdf-autotable";
 
 type Challan = {
   id: string;
-  from: { level: string; district?: string; block?: string };
-  to: { level: string; district?: string; block?: string };
+  from: { level: string; district?: string; block?: string; location?: string };
+  to: { level: string; district?: string; block?: string; location?: string };
   initiatedBy: string;
   role?: string;
   remark?: string;
@@ -23,6 +23,8 @@ type Challan = {
   createdAt: string;
   lines: { assetId: string; assetName?: string; quantity: number; unit?: string; remark?: string }[];
 };
+
+
 
 export default function ChallanHistoryPage() {
   const base = process.env.NEXT_PUBLIC_BACKEND_URL || "";
@@ -51,12 +53,12 @@ export default function ChallanHistoryPage() {
   );
 
   // Add this computed value for pagination
-const paginatedData = Array.isArray(filtered)
-  ? filtered.slice(
+  const paginatedData = Array.isArray(filtered)
+    ? filtered.slice(
       (currentPage - 1) * itemsPerPage,
       currentPage * itemsPerPage
     )
-  : [];
+    : [];
 
 
   useEffect(() => {
@@ -330,15 +332,25 @@ const paginatedData = Array.isArray(filtered)
                       </td>
 
                       <td className="px-4 py-4 text-slate-700">
-                        {c.from.level}
-                        {c.from.district && ` / ${c.from.district}`}
-                        {c.from.block && ` / ${c.from.block}`}
+                        <div className="flex flex-col">
+                          <span className="font-medium text-slate-900">{c.from.location}</span>
+                          <span className="text-xs text-slate-500">
+                            {c.from.level}
+                            {c.from.district && ` / ${c.from.district}`}
+                            {c.from.block && ` / ${c.from.block}`}
+                          </span>
+                        </div>
                       </td>
 
                       <td className="px-4 py-4 text-slate-700">
-                        {c.to.level}
-                        {c.to.district && ` / ${c.to.district}`}
-                        {c.to.block && ` / ${c.to.block}`}
+                        <div className="flex flex-col">
+                          <span className="font-medium text-slate-900">{c.to.location}</span>
+                          <span className="text-xs text-slate-500">
+                            {c.to.level}
+                            {c.to.district && ` / ${c.to.district}`}
+                            {c.to.block && ` / ${c.to.block}`}
+                          </span>
+                        </div>
                       </td>
 
                       <td className="px-4 py-4 text-slate-700">
@@ -413,13 +425,13 @@ const paginatedData = Array.isArray(filtered)
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
                   <InfoBox
                     label="FROM"
-                    value={`${selected.from.level}\n${selected.from.district || "-"}\n${selected.from.block || "-"}`}
+                    value={`${selected.from.location ? selected.from.location + '\n' : ''}${selected.from.level}\n${selected.from.district || "-"}\n${selected.from.block || "-"}`}
                     icon={<div className="h-2 w-2 rounded-full bg-amber-500 mt-1.5" />}
                   />
 
                   <InfoBox
                     label="TO"
-                    value={`${selected.to.level}\n${selected.to.district || "-"}\n${selected.to.block || "-"}`}
+                    value={`${selected.to.location ? selected.to.location + '\n' : ''}${selected.to.level}\n${selected.to.district || "-"}\n${selected.to.block || "-"}`}
                     icon={<div className="h-2 w-2 rounded-full bg-emerald-500 mt-1.5" />}
                   />
 
