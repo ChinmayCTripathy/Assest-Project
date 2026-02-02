@@ -394,9 +394,10 @@ export default function ChallanHistoryPage() {
                   <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">
                     Challan Details
                   </p>
-                  <p className="text-xl font-bold text-slate-900 mt-0.5">
+                  <p className="text-xl font-bold text-slate-900 mt-0.5 break-words whitespace-normal">
                     {selected.id}
                   </p>
+
                 </div>
 
                 <button
@@ -419,7 +420,7 @@ export default function ChallanHistoryPage() {
               </div>
 
               {/* Body (scrollable) */}
-              <div className="p-6 overflow-y-auto max-h-[60vh]">
+              <div className="p-6 overflow-y-auto overflow-x-hidden max-h-[60vh]">
 
                 {/* Info Grid */}
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
@@ -435,7 +436,11 @@ export default function ChallanHistoryPage() {
                     icon={<div className="h-2 w-2 rounded-full bg-emerald-500 mt-1.5" />}
                   />
 
-                  <InfoBox label="INITIATED BY" value={selected.initiatedBy} />
+                  <InfoBox
+                    label="INITIATED BY"
+                    value={selected.initiatedBy}
+                    className="md:col-span-2 lg:col-span-2 min-w-[250px]"
+                  />
                   <InfoBox label="DATE & TIME" value={formatDate(selected.createdAt)} />
 
                   <InfoBox
@@ -446,8 +451,8 @@ export default function ChallanHistoryPage() {
                 </div>
 
                 {/* Items Table */}
-                <div className="border rounded-xl overflow-hidden">
-                  <table className="min-w-full text-sm">
+                <div className="border rounded-xl overflow-x-hidden overflow-y-hidden">
+                  <table className="w-full table-fixed text-sm">
                     <thead className="bg-[#f8fafc] text-xs font-semibold text-slate-500 uppercase tracking-wider">
                       <tr>
                         <th className="px-5 py-3 text-left">Asset Name / ID</th>
@@ -460,13 +465,14 @@ export default function ChallanHistoryPage() {
                     <tbody className="divide-y divide-slate-100 bg-white">
                       {selected.lines.map((l, idx) => (
                         <tr key={idx} className="hover:bg-slate-50/50 transition">
-                          <td className="px-5 py-3.5">
+                          <td className="px-5 py-3.5 break-words whitespace-normal">
                             <p className="font-semibold text-slate-800">
                               {l.assetName || "Unknown Asset"}
                             </p>
-                            <p className="text-xs text-slate-400 font-mono mt-0.5">
+                            <p className="text-xs text-slate-400 font-mono mt-0.5 break-words whitespace-normal">
                               {l.assetId}
                             </p>
+
                           </td>
 
                           <td className="px-5 py-3.5 text-right font-bold text-slate-900">
@@ -575,7 +581,14 @@ function InfoBox({ label, value, icon, className }: { label: string; value: stri
       {icon}
       <div>
         <p className="text-xs font-bold text-slate-400 uppercase tracking-widest leading-none mb-1.5">{label}</p>
-        <p className="text-sm font-medium text-slate-900 whitespace-pre-line leading-relaxed">{value.trim() || "-"}</p>
+        <p
+          title={value}
+          className="text-sm font-medium text-slate-900"
+        >
+          {value?.trim() || "-"}
+        </p>
+
+
       </div>
     </div>
   );
