@@ -24,6 +24,8 @@ type ScheduleEntry = {
 
 export default function AmcListPage() {
   const [schedule, setSchedule] = useState<ScheduleEntry[]>([]);
+  const [activeTab, setActiveTab] = useState<"amc" | "schedule">("amc");
+  const [scheduleEdit, setScheduleEdit] = useState<ScheduleEntry | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showFilters, setShowFilters] = useState(false);
@@ -41,6 +43,7 @@ export default function AmcListPage() {
     asset: "", assetId: "", vendor: "", contact: "", vendorAddress: "",  // new
     vendorGST: "", cost: "", start: "", end: ""
   });
+  const [isEditing, setIsEditing] = useState(false);
   const [addAmcError, setAddAmcError] = useState<string | null>(null);
   const [renewError, setRenewError] = useState<string | null>(null);
   const [allAssets, setAllAssets] = useState<any[]>([]);
@@ -282,6 +285,24 @@ export default function AmcListPage() {
     }
   };
 
+  const handleEditSchedule = (s: ScheduleEntry) => {
+    setScheduleEdit(s);
+  };
+
+  const handleDeleteSchedule = async (id: string) => {
+    if (!confirm("Are you sure you want to delete this schedule?")) return;
+    try {
+      const res = await fetch(`${base}/maintenance/schedule/${id}`, {
+        method: "DELETE",
+        headers: { "ngrok-skip-browser-warning": "true", "x-user-email": sessionStorage.getItem("userEmail") || "" }
+      });
+      if (!res.ok) throw new Error("Failed to delete");
+      setSchedule(prev => prev.filter(s => s.id !== id));
+    } catch (err: any) {
+      alert("Failed to delete schedule: " + err.message);
+    }
+  };
+
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
       if (detailModalRef.current && !detailModalRef.current.contains(event.target as Node)) {
@@ -323,138 +344,251 @@ export default function AmcListPage() {
         ))}
       </div>
       <Card className="p-4">
-        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-          <h3 className="text-lg font-semibold text-slate-900">AMC Contracts ({filteredAmc.length})</h3>
-          <div className="flex flex-col gap-3 md:flex-row md:items-center">
-            <input
-              type="text"
-              placeholder="Search by Asset Name, ID or Vendor..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full md:w-80 rounded-lg border border-slate-200 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#00133c]"
-            />
-            <div className="flex gap-2">
-              <button
-                onClick={() => setShowFilters((v) => !v)}
-                className="self-start rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
-              >
-                Filters
-              </button>
+        <div className="flex gap-4 border-b border-slate-200 mb-4">
+          <button
+            onClick={() => { setCurrentPage(1); setActiveTab("amc"); }}
+            className={`px-4 py-2 text-sm font-semibold border-b-2 transition-colors ${activeTab === "amc" ? "border-[#00133c] text-[#00133c]" : "border-transparent text-slate-500 hover:text-slate-700"}`}
+          >
+            AMC Contracts
+          </button>
+          <button
+            onClick={() => { setCurrentPage(1); setActiveTab("schedule"); }}
+            className={`px-4 py-2 text-sm font-semibold border-b-2 transition-colors ${activeTab === "schedule" ? "border-[#00133c] text-[#00133c]" : "border-transparent text-slate-500 hover:text-slate-700"}`}
+          >
+            Scheduled Services
+          </button>
+        </div>
+
+        {activeTab === "amc" ? (
+          <>
+            <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+              <h3 className="text-lg font-semibold text-slate-900">AMC Contracts ({filteredAmc.length})</h3>
+              <div className="flex flex-col gap-3 md:flex-row md:items-center">
+                <input
+                  type="text"
+                  placeholder="Search by Asset Name, ID or Vendor..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full md:w-80 rounded-lg border border-slate-200 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#00133c]"
+                />
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => setShowFilters((v) => !v)}
+                    className="self-start rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                  >
+                    Filters
+                  </button>
+                  {role !== "auditor" && (
+                    <button
+                      onClick={() => {
+                        setIsEditing(false);
+                        setAddAmcError(null);
+                        setShowAddAmc(true);
+                      }}
+                      className="self-start rounded-lg bg-[#00133c] px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-[#102a63]"
+                    >
+                      + Add New AMC
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+            {showFilters && (
+              <div className="mt-2 grid gap-2 rounded-xl border border-slate-100 bg-slate-50 p-3 md:grid-cols-2 lg:grid-cols-4">
+                <select
+                  className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value)}
+                >
+                  <option value="">All Status</option>
+                  <option value="active">Active</option>
+                  <option value="expiring">Expiring Soon</option>
+                  <option value="expired">Expired</option>
+                </select>
+                <DateInput value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
+                <DateInput value={toDate} onChange={(e) => setToDate(e.target.value)} />
+              </div>
+            )}
+
+          </>
+        ) : (
+          /* SCHEDULE LIST */
+          <>
+            <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between mb-4">
+              <h3 className="text-lg font-semibold text-slate-900">Scheduled Services ({schedule.length})</h3>
               {role !== "auditor" && (
                 <button
-                  onClick={() => {
-                    setAddAmcError(null);
-                    setShowAddAmc(true);
-                  }}
+                  onClick={() => window.location.href = "/admin/maintenance/schedule-service"}
                   className="self-start rounded-lg bg-[#00133c] px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-[#102a63]"
                 >
-                  + Add New AMC
+                  + Schedule Service
                 </button>
               )}
             </div>
-          </div>
-        </div>
-        {showFilters && (
-          <div className="mt-2 grid gap-2 rounded-xl border border-slate-100 bg-slate-50 p-3 md:grid-cols-2 lg:grid-cols-4">
-            <select
-              className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-            >
-              <option value="">All Status</option>
-              <option value="active">Active</option>
-              <option value="expiring">Expiring Soon</option>
-              <option value="expired">Expired</option>
-            </select>
-            <DateInput value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
-            <DateInput value={toDate} onChange={(e) => setToDate(e.target.value)} />
+            <div className="overflow-x-auto">
+              <table className="min-w-full text-sm">
+                <thead>
+                  <tr className="text-left text-slate-500 border-b border-slate-200">
+                    <th className="px-2 py-2">S.No</th>
+                    <th className="px-2 py-2">Asset ID</th>
+                    <th className="px-2 py-2">Asset Name</th>
+                    <th className="px-2 py-2">Service Date</th>
+                    <th className="px-2 py-2">Priority</th>
+                    <th className="px-2 py-2">Notes</th>
+                    <th className="px-2 py-2">Created By</th>
+                    <th className="px-2 py-2">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {paginatedSchedule.length === 0 ? (
+                    <tr><td colSpan={8} className="text-center py-4 text-slate-500">No scheduled services found</td></tr>
+                  ) : (
+                    paginatedSchedule.map((s, idx) => (
+                      <tr key={s.id} className="text-slate-800 hover:bg-slate-50">
+                        <td className="px-2 py-2 font-semibold">{(currentSchedulePage - 1) * SCHEDULES_PER_PAGE + idx + 1}</td>
+                        <td className="px-2 py-2 font-mono text-xs">{s.assetId}</td>
+                        <td className="px-2 py-2">{s.assetName}</td>
+                        <td className="px-2 py-2">{s.date}</td>
+                        <td className="px-2 py-2">
+                          <Badge
+                            label={s.priority}
+                            tone={s.priority.toLowerCase() === "high" ? "critical" : s.priority.toLowerCase() === "medium" ? "warning" : "low"}
+                          />
+                        </td>
+                        <td className="px-2 py-2 max-w-xs truncate" title={s.notes}>{s.notes || "-"}</td>
+                        <td className="px-2 py-2 text-xs text-slate-500">{s.createdBy?.split('@')[0]}</td>
+                        <td className="px-2 py-2">
+                          <div className="flex gap-2">
+                            <button
+                              onClick={() => handleEditSchedule(s)}
+                              className="text-blue-600 hover:underline text-xs font-semibold"
+                            >
+                              Edit
+                            </button>
+                            {role === "admin" && (
+                              <button
+                                onClick={() => handleDeleteSchedule(s.id)}
+                                className="text-rose-600 hover:underline text-xs font-semibold"
+                              >
+                                Delete
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+            {/* Pagination for Schedule */}
+            {schedule.length > SCHEDULES_PER_PAGE && (
+              <div className="mt-4 flex justify-end gap-2">
+                <button
+                  onClick={() => setCurrentSchedulePage(p => Math.max(1, p - 1))}
+                  disabled={currentSchedulePage === 1}
+                  className="rounded border px-2 py-1 disabled:opacity-50"
+                >
+                  Previous
+                </button>
+                <span className="text-sm self-center">Page {currentSchedulePage} of {totalSchedulePages}</span>
+                <button
+                  onClick={() => setCurrentSchedulePage(p => Math.min(totalSchedulePages, p + 1))}
+                  disabled={currentSchedulePage === totalSchedulePages}
+                  className="rounded border px-2 py-1 disabled:opacity-50"
+                >
+                  Next
+                </button>
+              </div>
+            )}
+          </>
+        )}
+
+        {/* Start of AMC Table (conditionally rendered by ternery above, but we need to verify structure) */}
+        {activeTab === "amc" && (
+          <div className="mt-0 overflow-x-auto">
+            <table className="min-w-full text-sm">
+              <thead>
+                <tr className="text-left text-slate-500">
+                  <th className="px-2 py-2">S.No</th>
+                  <th className="px-2 py-2">Asset</th>
+                  <th className="px-2 py-2">Asset ID</th>
+                  <th className="px-2 py-2">Vendor Name</th>
+                  <th className="px-2 py-2">Start Date</th>
+                  <th className="px-2 py-2">End Date</th>
+                  <th className="px-2 py-2">Days Left</th>
+                  <th className="px-2 py-2">Annual Cost</th>
+                  <th className="px-2 py-2">Status</th>
+                  <th className="px-2 py-2">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {paginatedAmc.map((amc) => (
+
+                  <tr key={amc.assetId || amc.asset} className="text-slate-800">
+                    <td className="px-2 py-2 font-semibold">{filteredAmc.indexOf(amc) + 1}</td>
+                    <td className="px-2 py-2">{amc.asset}</td>
+                    <td className="px-2 py-2">{amc.assetId || "-"}</td>
+                    <td className="px-2 py-2">
+                      <button
+                        className="w-full text-left rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-blue-600 hover:bg-slate-100"
+                        onClick={() => setVendorDetail(amc)}
+                      >
+                        {amc.vendor}
+                      </button>
+                    </td>
+
+                    <td className="px-2 py-2">{amc.start}</td>
+                    <td className="px-2 py-2">{amc.end}</td>
+                    <td className="px-2 py-2">{amc.daysLeft}</td>
+                    <td className="px-2 py-2">{formatINR(amc.cost)}</td>
+                    <td className="px-2 py-2">
+                      <Badge
+                        label={capitalizeFirst(amc.status)}
+                        tone={
+                          amc.status.includes("expired")
+                            ? "critical"
+                            : amc.status.includes("expiring")
+                              ? "high"
+                              : "low"
+                        }
+                      />
+                    </td>
+                    <td className="px-2 py-2">
+                      <div className="flex gap-2">
+                        <button
+                          onClick={() => {
+                            setDetailAsset(amc);
+                            setRenewEnd("");
+                            setRenewCost("");
+                          }}
+                          className="rounded-lg border border-slate-200 px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                        >
+                          {amc.status === "expired" && role !== "auditor" ? "Renew" : "View Details"}
+                        </button>
+                        {role === "admin" && (
+                          <button
+                            onClick={() => handleRemoveAmc(amc.assetId)}
+                            className="rounded-lg bg-rose-50 border border-rose-100 px-3 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-100"
+                          >
+                            Remove
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         )}
-        <div className="mt-3 overflow-x-auto">
-          <table className="min-w-full text-sm">
-            <thead>
-              <tr className="text-left text-slate-500">
-                <th className="px-2 py-2">S.No</th>
-                <th className="px-2 py-2">Asset</th>
-                <th className="px-2 py-2">Asset ID</th>
-                <th className="px-2 py-2">Vendor Name</th>
-                <th className="px-2 py-2">Start Date</th>
-                <th className="px-2 py-2">End Date</th>
-                <th className="px-2 py-2">Days Left</th>
-                <th className="px-2 py-2">Annual Cost</th>
-                <th className="px-2 py-2">Status</th>
-                <th className="px-2 py-2">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {paginatedAmc.map((amc) => (
 
-                <tr key={amc.assetId || amc.asset} className="text-slate-800">
-                  <td className="px-2 py-2 font-semibold">{filteredAmc.indexOf(amc) + 1}</td>
-                  <td className="px-2 py-2">{amc.asset}</td>
-                  <td className="px-2 py-2">{amc.assetId || "-"}</td>
-                  <td className="px-2 py-2">
-                    <button
-                      className="w-full text-left rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-blue-600 hover:bg-slate-100"
-                      onClick={() => setVendorDetail(amc)}
-                    >
-                      {amc.vendor}
-                    </button>
-                  </td>
-
-                  <td className="px-2 py-2">{amc.start}</td>
-                  <td className="px-2 py-2">{amc.end}</td>
-                  <td className="px-2 py-2">{amc.daysLeft}</td>
-                  <td className="px-2 py-2">{formatINR(amc.cost)}</td>
-                  <td className="px-2 py-2">
-                    <Badge
-                      label={capitalizeFirst(amc.status)}
-                      tone={
-                        amc.status.includes("expired")
-                          ? "critical"
-                          : amc.status.includes("expiring")
-                            ? "high"
-                            : "low"
-                      }
-                    />
-                  </td>
-                  <td className="px-2 py-2">
-                    <div className="flex gap-2">
-                      <button
-                        onClick={() => {
-                          setDetailAsset(amc);
-                          setRenewEnd("");
-                          setRenewCost("");
-                        }}
-                        className="rounded-lg border border-slate-200 px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                      >
-                        {amc.status === "expired" && role !== "auditor" ? "Renew" : "View Details"}
-                      </button>
-                      {role === "admin" && (
-                        <button
-                          onClick={() => handleRemoveAmc(amc.assetId)}
-                          className="rounded-lg bg-rose-50 border border-rose-100 px-3 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-100"
-                        >
-                          Remove
-                        </button>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        {filteredAmc.length > itemsPerPage && (
+        {filteredAmc.length > itemsPerPage && activeTab === "amc" && (
           <div className="mt-4 flex items-center justify-between text-sm text-slate-700">
             <div className="text-sm text-slate-700">
               Showing{" "}
               <span className="font-semibold">{(currentPage - 1) * itemsPerPage + 1}</span>–
-              <span className="font-semibold">
-                {Math.min(currentPage * itemsPerPage, filteredAmc.length)}
-              </span>{" "}
-              of <span className="font-semibold">{filteredAmc.length}</span> items
+              <span className="font-semibold">{Math.min(currentPage * itemsPerPage, filteredAmc.length)}</span> items
             </div>
 
             <div className="flex items-center gap-2">
@@ -499,8 +633,6 @@ export default function AmcListPage() {
             </div>
           </div>
         )}
-
-
       </Card>
 
       {detailAsset && (
@@ -582,6 +714,35 @@ export default function AmcListPage() {
                   </>
                 );
               })()}
+
+              {/* Edit Button for AMC */}
+              {role !== "auditor" && (
+                <button
+                  className="mt-2 w-full rounded-lg border border-slate-200 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                  onClick={() => {
+                    // Pre-fill Add Form for editing logic or simpler: Just use Add Modal with pre-filled values
+                    // For now, simpler implementation:
+                    setIsEditing(true);
+                    setNewAmc({
+                      asset: detailAsset.asset,
+                      assetId: detailAsset.assetId,
+                      vendor: detailAsset.vendor,
+                      contact: detailAsset.contact,
+                      vendorAddress: "", // missing in detail
+                      vendorGST: "",     // missing in detail
+                      cost: detailAsset.cost,
+                      start: detailAsset.start,
+                      end: detailAsset.end
+                    });
+                    setDetailAsset(null);
+                    setShowAddAmc(true);
+                    setIsIdLocked(true);
+                  }}
+                >
+                  Edit AMC Details
+                </button>
+              )}
+
             </div>
 
             {/* Renew Section */}
@@ -604,7 +765,15 @@ export default function AmcListPage() {
                 <button
                   disabled={renewing || !renewEnd}
                   onClick={async () => {
-                    // renew logic
+                    const res = await fetch(`${base}/maintenance/amc/${detailAsset.asset}/renew`, {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json", "ngrok-skip-browser-warning": "true", "x-user-email": sessionStorage.getItem("userEmail") || "" },
+                      body: JSON.stringify({ endDate: renewEnd, cost: renewCost })
+                    });
+                    if (res.ok) {
+                      alert("Renewed");
+                      window.location.reload();
+                    }
                   }}
                   className="rounded-lg bg-[#00133c] px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:bg-slate-400"
                 >
@@ -620,215 +789,295 @@ export default function AmcListPage() {
         </div>
       )}
 
-
-      {showAddAmc && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4"
-          onClick={() => {
-            setAddAmcError(null);
-            setShowAddAmc(false);
-            setNewAmc({
-              asset: "", assetId: "", vendor: "", contact: "", vendorAddress: "",  // new
-              vendorGST: "", cost: "", start: "", end: ""
-            });
-            setShowSuggestions(false);
-            setIsIdLocked(false);
-          }}
-        >
-          <div
-            className="w-full max-w-lg rounded-2xl bg-white p-5 shadow-xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between">
-              <h3 className="text-lg font-semibold text-slate-900">Add New AMC</h3>
-              <button
-                className="text-sm text-slate-600 hover:text-slate-800"
-                onClick={() => {
-                  setAddAmcError(null);
-                  setShowAddAmc(false);
-                  setNewAmc({
-                    asset: "", assetId: "", vendor: "", contact: "", vendorAddress: "",  // new
-                    vendorGST: "", cost: "", start: "", end: ""
-                  });
-                  setShowSuggestions(false);
-                  setIsIdLocked(false);
-                }}
-              >
-                ✕ Close
-              </button>
+      {/* Edit Schedule Modal */}
+      {scheduleEdit && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
+          <div className="w-full max-w-lg rounded-2xl bg-white p-5 shadow-xl">
+            <div className="flex justify-between items-center mb-4">
+              <h3 className="font-semibold text-lg">Edit Schedule</h3>
+              <button onClick={() => setScheduleEdit(null)}><X size={18} /></button>
             </div>
-
-            <div className="mt-3 grid gap-3 md:grid-cols-2">
-
-              {/* Asset Name */}
-              <div className="md:col-span-2 relative">
-                <label className="text-sm font-semibold text-slate-800">Asset Name</label>
-                <input
-                  className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
-                  value={newAmc.asset}
-                  onChange={(e) => handleAssetNameChange(e.target.value)}
-                  onFocus={() => {
-                    if (newAmc.asset) setShowSuggestions(true);
+            <div className="space-y-3">
+              <div>
+                <label className="block text-sm font-medium mb-1">Service Date</label>
+                <DateInput value={scheduleEdit.date} onChange={e => setScheduleEdit({ ...scheduleEdit, date: e.target.value })} />
+              </div>
+              <div>
+                <label className="block text-sm font-medium mb-1">Priority</label>
+                <select
+                  className="w-full border rounded p-2 text-sm"
+                  value={scheduleEdit.priority}
+                  onChange={e => setScheduleEdit({ ...scheduleEdit, priority: e.target.value })}
+                >
+                  <option>Low</option>
+                  <option>Medium</option>
+                  <option>High</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium mb-1">Notes</label>
+                <textarea
+                  className="w-full border rounded p-2 text-sm"
+                  value={scheduleEdit.notes}
+                  onChange={e => setScheduleEdit({ ...scheduleEdit, notes: e.target.value })}
+                />
+              </div>
+              <div className="flex justify-end gap-2 mt-4">
+                <button onClick={() => setScheduleEdit(null)} className="px-3 py-2 border rounded text-sm">Cancel</button>
+                <button
+                  onClick={async () => {
+                    try {
+                      const res = await fetch(`${base}/maintenance/schedule/${scheduleEdit.id}`, {
+                        method: "PUT",
+                        headers: { "Content-Type": "application/json", "ngrok-skip-browser-warning": "true", "x-user-email": sessionStorage.getItem("userEmail") || "" },
+                        body: JSON.stringify(scheduleEdit)
+                      });
+                      if (!res.ok) throw new Error("Failed");
+                      // update local
+                      setSchedule(prev => prev.map(s => s.id === scheduleEdit.id ? scheduleEdit : s));
+                      setScheduleEdit(null);
+                    } catch (e) { alert("Failed to update"); }
                   }}
-                  onBlur={() => setTimeout(() => setShowSuggestions(false), 200)}
-                  autoComplete="off"
-                  placeholder="Type to search assets..."
-                />
-                {showSuggestions && (
-                  <ul className="absolute z-[60] mt-1 max-h-48 w-full overflow-y-auto rounded-lg border border-slate-100 bg-white shadow-lg">
-                    {filteredAssets.length > 0 ? (
-                      filteredAssets.map((a) => (
-                        <li
-                          key={a.id}
-                          className="cursor-pointer px-4 py-2 text-sm hover:bg-slate-50 border-b border-slate-50 last:border-0"
-                          onMouseDown={() => handleAssetSelect(a)}
-                        >
-                          <div className="font-medium text-slate-900">{a.name}</div>
-                          <div className="text-xs text-slate-500">{a.id} • {a.location}</div>
-                        </li>
-                      ))
-                    ) : (
-                      <li className="px-4 py-2 text-sm text-slate-500 italic">No matches found</li>
-                    )}
-                  </ul>
-                )}
+                  className="px-3 py-2 bg-blue-900 text-white rounded text-sm"
+                >
+                  Save
+                </button>
               </div>
-
-              {/* Asset ID */}
-              <div>
-                <label className="text-sm font-semibold text-slate-800">Asset ID</label>
-                <input
-                  className={`mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm ${isIdLocked ? "bg-slate-100 text-slate-500" : "bg-white"}`}
-                  value={newAmc.assetId}
-                  onChange={(e) => handleAssetIdChange(e.target.value)}
-                  readOnly={isIdLocked}
-                  placeholder="Auto-fills from selection"
-                />
-              </div>
-
-              {/* Vendor Name */}
-              <div>
-                <label className="text-sm font-semibold text-slate-800">Vendor</label>
-                <input
-                  className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
-                  value={newAmc.vendor}
-                  onChange={(e) => setNewAmc({ ...newAmc, vendor: e.target.value })}
-                />
-              </div>
-
-              {/* Vendor Contact */}
-              <div>
-                <label className="text-sm font-semibold text-slate-800">Vendor Contact</label>
-                <input
-                  className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
-                  value={newAmc.contact}
-                  onChange={(e) => setNewAmc({ ...newAmc, contact: e.target.value })}
-                />
-              </div>
-
-              {/* Vendor Address ✅ new */}
-              <div>
-                <label className="text-sm font-semibold text-slate-800">Vendor Address</label>
-                <input
-                  className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
-                  value={newAmc.vendorAddress}
-                  onChange={(e) => setNewAmc({ ...newAmc, vendorAddress: e.target.value })}
-                  placeholder="Enter vendor address"
-                />
-              </div>
-
-              {/* Vendor GST Number ✅ new */}
-              <div>
-                <label className="text-sm font-semibold text-slate-800">GST Number</label>
-                <input
-                  className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
-                  value={newAmc.vendorGST}
-                  onChange={(e) => setNewAmc({ ...newAmc, vendorGST: e.target.value })}
-                  placeholder="Enter GST number"
-                />
-              </div>
-
-              {/* Annual Cost */}
-              <div>
-                <label className="text-sm font-semibold text-slate-800">Annual Cost</label>
-                <input
-                  className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
-                  value={newAmc.cost}
-                  onChange={(e) => setNewAmc({ ...newAmc, cost: e.target.value })}
-                />
-              </div>
-
-              {/* Start Date */}
-              <div>
-                <label className="text-sm font-semibold text-slate-800">Start Date</label>
-                <DateInput value={newAmc.start} onChange={(e) => setNewAmc({ ...newAmc, start: e.target.value })} />
-              </div>
-
-              {/* End Date */}
-              <div>
-                <label className="text-sm font-semibold text-slate-800">End Date</label>
-                <DateInput value={newAmc.end} onChange={(e) => setNewAmc({ ...newAmc, end: e.target.value })} />
-              </div>
-
             </div>
+          </div>
+        </div>
+      )}
 
 
-            <div className="mt-4 flex justify-end gap-2">
-              <button
-                className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700"
-                onClick={() => {
-                  setAddAmcError(null);
-                  setShowAddAmc(false);
-                  setNewAmc({
-                    asset: "", assetId: "", vendor: "", contact: "", vendorAddress: "",  // new
-                    vendorGST: "", cost: "", start: "", end: ""
-                  });
-                  setShowSuggestions(false);
-                  setIsIdLocked(false);
-                }}
-              >
-                Cancel
-              </button>
-              <button
-                className="rounded-lg bg-[#00133c] px-4 py-2 text-sm font-semibold text-white"
-                onClick={async () => {
-                  try {
+      {
+        showAddAmc && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4"
+            onClick={() => {
+              setAddAmcError(null);
+              setShowAddAmc(false);
+              setNewAmc({
+                asset: "", assetId: "", vendor: "", contact: "", vendorAddress: "",  // new
+                vendorGST: "", cost: "", start: "", end: ""
+              });
+              setShowSuggestions(false);
+              setIsIdLocked(false);
+            }}
+          >
+            <div
+              className="w-full max-w-lg rounded-2xl bg-white p-5 shadow-xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between">
+                <h3 className="text-lg font-semibold text-slate-900">Add New AMC</h3>
+                <button
+                  className="text-sm text-slate-600 hover:text-slate-800"
+                  onClick={() => {
+                    setIsEditing(false);
                     setAddAmcError(null);
-                    if (!newAmc.asset.trim() || !newAmc.assetId.trim() || !newAmc.vendor.trim() || !newAmc.contact.trim() || !newAmc.cost.trim() || !newAmc.start || !newAmc.end) {
-                      setAddAmcError("All fields are required.");
-                      return;
-                    }
-                    const res = await fetch(`${base}/maintenance/amc`, {
-                      method: "POST",
-                      headers: { "Content-Type": "application/json", "ngrok-skip-browser-warning": "true" },
-                      body: JSON.stringify(newAmc),
-                    });
-                    if (!res.ok) throw new Error("Failed to add AMC");
-                    const data = await res.json();
-                    if (data?.amc) {
-                      setAmcList((prev) => [data.amc, ...prev]);
-                    }
-                    // Success: close and reset
+                    setShowAddAmc(false);
                     setNewAmc({
                       asset: "", assetId: "", vendor: "", contact: "", vendorAddress: "",  // new
                       vendorGST: "", cost: "", start: "", end: ""
                     });
-                    setShowAddAmc(false);
                     setShowSuggestions(false);
                     setIsIdLocked(false);
-                  } catch (err) {
-                    setAddAmcError("Failed to add AMC");
-                  }
-                }}
-              >
-                Add AMC
-              </button>
-            </div>
+                  }}
+                >
+                  ✕ Close
+                </button>
+              </div>
 
-            {addAmcError && <p className="mt-2 text-xs text-rose-600">{addAmcError}</p>}
+              <div className="mt-3 grid gap-3 md:grid-cols-2">
+
+                {/* Asset Name */}
+                <div className="md:col-span-2 relative">
+                  <label className="text-sm font-semibold text-slate-800">Asset Name</label>
+                  <input
+                    className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                    value={newAmc.asset}
+                    onChange={(e) => handleAssetNameChange(e.target.value)}
+                    onFocus={() => {
+                      if (newAmc.asset) setShowSuggestions(true);
+                    }}
+                    onBlur={() => setTimeout(() => setShowSuggestions(false), 200)}
+                    autoComplete="off"
+                    placeholder="Type to search assets..."
+                  />
+                  {showSuggestions && (
+                    <ul className="absolute z-[60] mt-1 max-h-48 w-full overflow-y-auto rounded-lg border border-slate-100 bg-white shadow-lg">
+                      {filteredAssets.length > 0 ? (
+                        filteredAssets.map((a) => (
+                          <li
+                            key={a.id}
+                            className="cursor-pointer px-4 py-2 text-sm hover:bg-slate-50 border-b border-slate-50 last:border-0"
+                            onMouseDown={() => handleAssetSelect(a)}
+                          >
+                            <div className="font-medium text-slate-900">{a.name}</div>
+                            <div className="text-xs text-slate-500">{a.id} • {a.location}</div>
+                          </li>
+                        ))
+                      ) : (
+                        <li className="px-4 py-2 text-sm text-slate-500 italic">No matches found</li>
+                      )}
+                    </ul>
+                  )}
+                </div>
+
+                {/* Asset ID */}
+                <div>
+                  <label className="text-sm font-semibold text-slate-800">Asset ID</label>
+                  <input
+                    className={`mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm ${isIdLocked ? "bg-slate-100 text-slate-500" : "bg-white"}`}
+                    value={newAmc.assetId}
+                    onChange={(e) => handleAssetIdChange(e.target.value)}
+                    readOnly={isIdLocked}
+                    placeholder="Auto-fills from selection"
+                  />
+                </div>
+
+                {/* Vendor Name */}
+                <div>
+                  <label className="text-sm font-semibold text-slate-800">Vendor</label>
+                  <input
+                    className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                    value={newAmc.vendor}
+                    onChange={(e) => setNewAmc({ ...newAmc, vendor: e.target.value })}
+                  />
+                </div>
+
+                {/* Vendor Contact */}
+                <div>
+                  <label className="text-sm font-semibold text-slate-800">Vendor Contact</label>
+                  <input
+                    className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                    value={newAmc.contact}
+                    onChange={(e) => setNewAmc({ ...newAmc, contact: e.target.value })}
+                  />
+                </div>
+
+                {/* Vendor Address ✅ new */}
+                <div>
+                  <label className="text-sm font-semibold text-slate-800">Vendor Address</label>
+                  <input
+                    className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                    value={newAmc.vendorAddress}
+                    onChange={(e) => setNewAmc({ ...newAmc, vendorAddress: e.target.value })}
+                    placeholder="Enter vendor address"
+                  />
+                </div>
+
+                {/* Vendor GST Number ✅ new */}
+                <div>
+                  <label className="text-sm font-semibold text-slate-800">GST Number</label>
+                  <input
+                    className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                    value={newAmc.vendorGST}
+                    onChange={(e) => setNewAmc({ ...newAmc, vendorGST: e.target.value })}
+                    placeholder="Enter GST number"
+                  />
+                </div>
+
+                {/* Annual Cost */}
+                <div>
+                  <label className="text-sm font-semibold text-slate-800">Annual Cost</label>
+                  <input
+                    className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                    value={newAmc.cost}
+                    onChange={(e) => setNewAmc({ ...newAmc, cost: e.target.value })}
+                  />
+                </div>
+
+                {/* Start Date */}
+                <div>
+                  <label className="text-sm font-semibold text-slate-800">Start Date</label>
+                  <DateInput value={newAmc.start} onChange={(e) => setNewAmc({ ...newAmc, start: e.target.value })} />
+                </div>
+
+                {/* End Date */}
+                <div>
+                  <label className="text-sm font-semibold text-slate-800">End Date</label>
+                  <DateInput value={newAmc.end} onChange={(e) => setNewAmc({ ...newAmc, end: e.target.value })} />
+                </div>
+
+              </div>
+
+
+              <div className="mt-4 flex justify-end gap-2">
+                <button
+                  className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700"
+                  onClick={() => {
+                    setIsEditing(false);
+                    setAddAmcError(null);
+                    setShowAddAmc(false);
+                    setNewAmc({
+                      asset: "", assetId: "", vendor: "", contact: "", vendorAddress: "",  // new
+                      vendorGST: "", cost: "", start: "", end: ""
+                    });
+                    setShowSuggestions(false);
+                    setIsIdLocked(false);
+                  }}
+                >
+                  Cancel
+                </button>
+                <button
+                  className="rounded-lg bg-[#00133c] px-4 py-2 text-sm font-semibold text-white"
+                  onClick={async () => {
+                    try {
+                      setAddAmcError(null);
+                      if (!newAmc.asset.trim() || !newAmc.assetId.trim() || !newAmc.vendor.trim() || !newAmc.contact.trim() || !newAmc.cost.trim() || !newAmc.start || !newAmc.end) {
+                        setAddAmcError("All fields are required.");
+                        return;
+                      }
+                      let res;
+                      if (isEditing) {
+                        res = await fetch(`${base}/maintenance/amc/${newAmc.assetId}`, {
+                          method: "PUT",
+                          headers: { "Content-Type": "application/json", "ngrok-skip-browser-warning": "true", "x-user-email": sessionStorage.getItem("userEmail") || "" },
+                          body: JSON.stringify(newAmc),
+                        });
+                      } else {
+                        res = await fetch(`${base}/maintenance/amc`, {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json", "ngrok-skip-browser-warning": "true" },
+                          body: JSON.stringify(newAmc),
+                        });
+                      }
+
+                      if (!res.ok) throw new Error(isEditing ? "Failed to update AMC" : "Failed to add AMC");
+                      const data = await res.json();
+
+                      if (isEditing) {
+                        setAmcList(prev => prev.map(a => a.assetId === newAmc.assetId ? data : a));
+                      } else {
+                        if (data?.amc) {
+                          setAmcList((prev) => [data.amc, ...prev]);
+                        }
+                      }
+
+                      // Success: close and reset
+                      setIsEditing(false);
+                      setNewAmc({
+                        asset: "", assetId: "", vendor: "", contact: "", vendorAddress: "",  // new
+                        vendorGST: "", cost: "", start: "", end: ""
+                      });
+                      setShowAddAmc(false);
+                      setShowSuggestions(false);
+                      setIsIdLocked(false);
+                    } catch (err) {
+                      setAddAmcError("Failed to add AMC");
+                    }
+                  }}
+                >
+                  Add AMC
+                </button>
+              </div>
+
+              {addAmcError && <p className="mt-2 text-xs text-rose-600">{addAmcError}</p>}
+            </div>
           </div>
-        </div>
-      )}
+        )
+      }
 
       <Card className="p-4">
         <div className="flex items-center justify-between">
@@ -946,6 +1195,6 @@ export default function AmcListPage() {
         )}
 
       </Card>
-    </div>
+    </div >
   );
 }
