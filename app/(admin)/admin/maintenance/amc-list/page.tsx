@@ -51,7 +51,11 @@ export default function AmcListPage() {
   const detailModalRef = useRef<HTMLDivElement>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [vendorDetail, setVendorDetail] = useState<any | null>(null);
-  
+
+  const capitalizeFirst = (value?: string) => {
+    if (!value) return "";
+    return value.charAt(0).toUpperCase() + value.slice(1);
+  };
 
 
   const downloadExcel = () => {
@@ -403,7 +407,16 @@ export default function AmcListPage() {
                   <td className="px-2 py-2">{amc.daysLeft}</td>
                   <td className="px-2 py-2">{formatINR(amc.cost)}</td>
                   <td className="px-2 py-2">
-                    <Badge label={amc.status} tone={amc.status.includes("expired") ? "critical" : amc.status.includes("expiring") ? "high" : "low"} />
+                    <Badge
+                      label={capitalizeFirst(amc.status)}
+                      tone={
+                        amc.status.includes("expired")
+                          ? "critical"
+                          : amc.status.includes("expiring")
+                            ? "high"
+                            : "low"
+                      }
+                    />
                   </td>
                   <td className="px-2 py-2">
                     <div className="flex gap-2">

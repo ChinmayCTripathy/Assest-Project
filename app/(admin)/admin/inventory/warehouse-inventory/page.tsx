@@ -50,15 +50,16 @@ export default function WarehouseInventoryPage() {
   const [batchInfoItem, setBatchInfoItem] = useState<WarehouseRow | null>(null);
   const [role, setRole] = useState("admin"); // Default to admin, update in effect
   const base = process.env.NEXT_PUBLIC_BACKEND_URL || "";
-  const formatValue = (val: any) => {
-    const num = Number(val) || 0;
-    if (num === 0) return "₹0";
-    const crore = 10000000;
-    const lakh = 100000;
-    if (num >= crore) return `₹${(num / crore).toFixed(1)} Cr`;
-    if (num >= lakh) return `₹${(num / lakh).toFixed(1)} L`;
-    return `₹${num.toLocaleString("en-IN")}`;
-  };
+const formatValue = (val: any) => {
+  const num = Number(val) || 0;
+  if (num === 0) return "Rs. 0";
+  const crore = 10000000;
+  const lakh = 100000;
+  if (num >= crore) return `Rs. ${(num / crore).toFixed(1)} Cr`;
+  if (num >= lakh) return `Rs. ${(num / lakh).toFixed(1)} L`;
+  return `Rs. ${num.toLocaleString("en-IN")}`;
+};
+
 
 
 
