@@ -215,6 +215,7 @@ export default function OverstockAlertsPage() {
 
     try {
       const payload = {
+        itemId: selectedItem.id,
         name: itemName.trim(),
         quantity: qty,
         fromLocation: fromLocation.trim(),
