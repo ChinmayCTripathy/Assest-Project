@@ -140,11 +140,17 @@ const handleDownloadPDF = (receipt: Receipt) => {
 
 const formatReceiptType = (value: string) => (value === "stock-out" ? "Stock-Out" : "Stock-In");
 
-const formatTimestamp = (value: string) => {
-  const parsed = Date.parse(value);
-  if (Number.isNaN(parsed)) return value || "—";
-  return new Date(parsed).toLocaleString("en-GB", { timeZone: "Asia/Kolkata" });
+const formatTimestamp = (value?: string) => {
+  if (!value) return "—";
+
+  const date = new Date(value);
+  if (isNaN(date.getTime())) return "—";
+
+  return date.toLocaleString("en-GB", {
+    timeZone: "Asia/Kolkata",
+  });
 };
+
 
 const getReceiptTotals = (receipt: Receipt) => {
   const totalQty = receipt.items.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0);
@@ -169,8 +175,14 @@ export default function InventoryReceiptsPage() {
   const [selected, setSelected] = useState<Receipt | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
+  const [search, setSearch] = useState("");
 
 
+  const handleClearDates = () => {
+    setFromDate("");
+    setToDate("");
+    setCurrentPage(1);
+  };
 
   // Load categories
   useEffect(() => {
@@ -223,12 +235,25 @@ export default function InventoryReceiptsPage() {
   }, [base, typeFilter, categoryFilter, fromDate, toDate]);
 
   const sortedReceipts = useMemo(() => {
-    return [...receipts].sort((a, b) => {
-      const aMs = Date.parse(a.createdAt || "") || 0;
-      const bMs = Date.parse(b.createdAt || "") || 0;
-      return bMs - aMs;
-    });
-  }, [receipts]);
+    return receipts
+      .filter((r) => {
+        if (!search) return true;
+
+        const q = search.toLowerCase();
+
+        const id = r.id?.toLowerCase?.() || "";
+        const type = r.type?.toLowerCase?.() || "";
+
+        return id.includes(q) || type.includes(q);
+      })
+      .sort((a, b) => {
+        const aMs = Date.parse(a.createdAt || "") || 0;
+        const bMs = Date.parse(b.createdAt || "") || 0;
+        return bMs - aMs;
+      });
+  }, [receipts, search]);
+
+
 
 
 
@@ -317,6 +342,26 @@ export default function InventoryReceiptsPage() {
             onChange={(e) => setToDate(e.target.value)}
             placeholder="To Date"
           />
+
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setCurrentPage(1);
+            }}
+            placeholder="Search by Receipt ID or Type"
+            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+          />
+          <button
+            type="button"
+            onClick={handleClearDates}
+            disabled={!fromDate && !toDate}
+            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Clear Dates
+          </button>
+
         </div>
       </Card>
 
@@ -355,7 +400,6 @@ export default function InventoryReceiptsPage() {
                   <th className="px-4 py-3 text-left font-medium text-slate-600">Items</th>
                   <th className="px-4 py-3 text-left font-medium text-slate-600">Total Qty</th>
                   <th className="px-4 py-3 text-left font-medium text-slate-600">Total Value</th>
-                  <th className="px-4 py-3 text-left font-medium text-slate-600">Status</th>
                   <th className="px-4 py-3 text-center font-medium text-slate-600">Details</th>
                 </tr>
               </thead>
@@ -368,11 +412,12 @@ export default function InventoryReceiptsPage() {
                       <td className="whitespace-nowrap px-2 py-3 text-slate-600">{(currentPage - 1) * itemsPerPage + index + 1}</td>
                       <td className="whitespace-nowrap px-4 py-3">{formatReceiptType(receipt.type)}</td>
                       <td className="whitespace-nowrap px-4 py-3 font-medium text-slate-700">{receipt.id}</td>
-                      <td className="whitespace-nowrap px-4 py-3 text-slate-600">{formatTimestamp(receipt.createdAt)}</td>
+                      <td className="whitespace-nowrap px-4 py-3 text-slate-600">
+                        {receipt.createdAt ? formatTimestamp(receipt.createdAt) : "—"}
+                      </td>
                       <td className="whitespace-nowrap px-4 py-3 text-slate-600">{receipt.items.length}</td>
                       <td className="whitespace-nowrap px-4 py-3 text-slate-600">{totals.totalQty}</td>
                       <td className="whitespace-nowrap px-4 py-3 text-slate-700 font-medium">{formatValue(totals.totalValue)}</td>
-                      <td className="whitespace-nowrap px-4 py-3 text-slate-600">{receipt.status || "—"}</td>
                       <td className="whitespace-nowrap px-4 py-3 text-center">
                         <button
                           onClick={() => setSelected(receipt)}
@@ -389,75 +434,74 @@ export default function InventoryReceiptsPage() {
             </table>
 
             {!loading && sortedReceipts.length > itemsPerPage && (
-  <div className="mt-4 flex items-center justify-between text-sm text-slate-700">
-    {/* Showing text */}
-    <div className="text-sm text-slate-700">
-      Showing{" "}
-      <span className="font-semibold">
-        {(currentPage - 1) * itemsPerPage + 1}
-      </span>
-      –
-      <span className="font-semibold">
-        {Math.min(currentPage * itemsPerPage, sortedReceipts.length)}
-      </span>{" "}
-      of{" "}
-      <span className="font-semibold">
-        {sortedReceipts.length}
-      </span>{" "}
-      receipts
-    </div>
+              <div className="mt-4 flex items-center justify-between text-sm text-slate-700">
+                {/* Showing text */}
+                <div className="text-sm text-slate-700">
+                  Showing{" "}
+                  <span className="font-semibold">
+                    {(currentPage - 1) * itemsPerPage + 1}
+                  </span>
+                  –
+                  <span className="font-semibold">
+                    {Math.min(currentPage * itemsPerPage, sortedReceipts.length)}
+                  </span>{" "}
+                  of{" "}
+                  <span className="font-semibold">
+                    {sortedReceipts.length}
+                  </span>{" "}
+                  receipts
+                </div>
 
-    {/* Pagination buttons */}
-    <div className="flex items-center gap-2">
-      {/* Previous */}
-      <button
-        onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))}
-        disabled={currentPage === 1}
-        className="rounded border px-2 py-1 disabled:opacity-50"
-      >
-        Previous
-      </button>
+                {/* Pagination buttons */}
+                <div className="flex items-center gap-2">
+                  {/* Previous */}
+                  <button
+                    onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))}
+                    disabled={currentPage === 1}
+                    className="rounded border px-2 py-1 disabled:opacity-50"
+                  >
+                    Previous
+                  </button>
 
-      {/* Sliding page numbers (max 3) */}
-      {(() => {
-        const maxVisible = 3;
+                  {/* Sliding page numbers (max 3) */}
+                  {(() => {
+                    const maxVisible = 3;
 
-        let startPage = Math.max(currentPage - 1, 1);
-        let endPage = Math.min(startPage + maxVisible - 1, totalPages);
+                    let startPage = Math.max(currentPage - 1, 1);
+                    let endPage = Math.min(startPage + maxVisible - 1, totalPages);
 
-        if (endPage - startPage + 1 < maxVisible) {
-          startPage = Math.max(endPage - maxVisible + 1, 1);
-        }
+                    if (endPage - startPage + 1 < maxVisible) {
+                      startPage = Math.max(endPage - maxVisible + 1, 1);
+                    }
 
-        return Array.from(
-          { length: endPage - startPage + 1 },
-          (_, i) => startPage + i
-        ).map((page) => (
-          <button
-            key={page}
-            onClick={() => setCurrentPage(page)}
-            className={`rounded border px-3 py-1 ${
-              currentPage === page
-                ? "bg-emerald-600 text-white"
-                : "bg-white hover:bg-slate-100"
-            }`}
-          >
-            {page}
-          </button>
-        ));
-      })()}
+                    return Array.from(
+                      { length: endPage - startPage + 1 },
+                      (_, i) => startPage + i
+                    ).map((page) => (
+                      <button
+                        key={page}
+                        onClick={() => setCurrentPage(page)}
+                        className={`rounded border px-3 py-1 ${currentPage === page
+                          ? "bg-emerald-600 text-white"
+                          : "bg-white hover:bg-slate-100"
+                          }`}
+                      >
+                        {page}
+                      </button>
+                    ));
+                  })()}
 
-      {/* Next */}
-      <button
-        onClick={() => setCurrentPage((p) => Math.min(p + 1, totalPages))}
-        disabled={currentPage === totalPages}
-        className="rounded border px-2 py-1 disabled:opacity-50"
-      >
-        Next
-      </button>
-    </div>
-  </div>
-)}
+                  {/* Next */}
+                  <button
+                    onClick={() => setCurrentPage((p) => Math.min(p + 1, totalPages))}
+                    disabled={currentPage === totalPages}
+                    className="rounded border px-2 py-1 disabled:opacity-50"
+                  >
+                    Next
+                  </button>
+                </div>
+              </div>
+            )}
 
           </div>
         )}
@@ -470,30 +514,34 @@ export default function InventoryReceiptsPage() {
           onClick={() => setSelected(null)}
         >
           <div
-            className="w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl"
+            className="relative w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="mb-5 flex items-start justify-between">
+            {/* Cross button floating top-right independently */}
+            <button
+              onClick={() => setSelected(null)}
+              className="absolute top-4 right-4 rounded-full bg-slate-100 p-2 text-slate-600 hover:bg-slate-200"
+              aria-label="Close"
+            >
+              ×
+            </button>
+
+            {/* Modal Header */}
+            <div className="mb-5 flex items-center justify-between">
               <div>
                 <p className="text-sm font-medium text-slate-500">Receipt Details</p>
                 <h2 className="text-xl font-bold text-slate-900">{selected.id}</h2>
               </div>
-              <button
-                onClick={() => setSelected(null)}
-                className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-              >
-                Close
-              </button>
 
               <button
                 onClick={() => selected && handleDownloadPDF(selected)}
-                className="ml-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+                className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
               >
                 Download PDF
               </button>
-
             </div>
 
+            {/* Modal Body */}
             <div className="space-y-4 text-sm text-slate-700">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
@@ -534,8 +582,6 @@ export default function InventoryReceiptsPage() {
                         Value: <strong>{formatValue(item.value)}</strong> |
                         Unit: {item.unit || "—"}
                       </p>
-
-
 
                       {item.batches && item.batches.length > 0 ? (
                         <div className="mt-3 overflow-x-auto">

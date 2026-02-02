@@ -24,7 +24,6 @@ export const navGroups: NavGroup[] = [
     label: "Inventory Management",
     icon: Warehouse,
     items: [
-      { label: "Stock Dashboard", href: "/admin/inventory/stock-dashboard" },
       { label: "Warehouse Inventory", href: "/admin/inventory/warehouse-inventory" },
       { label: "Stock In", href: "/admin/inventory/stock-in" },
       { label: "Stock Out", href: "/admin/inventory/stock-out" },
