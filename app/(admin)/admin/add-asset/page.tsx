@@ -48,12 +48,24 @@ export default function AddAssetPage() {
   const [showPreviewModal, setShowPreviewModal] = useState(false);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
 
+  const [assetSuggestions, setAssetSuggestions] = useState<string[]>([]);
+  const [filteredSuggestions, setFilteredSuggestions] = useState<string[]>([]);
+  const [showSuggestions, setShowSuggestions] = useState(false);
+
+const [typeSuggestions, setTypeSuggestions] = useState<string[]>([]);
+const [filteredTypeSuggestions, setFilteredTypeSuggestions] = useState<string[]>([]);
+const [showTypeSuggestions, setShowTypeSuggestions] = useState(false);
+
+const [categorySuggestions, setCategorySuggestions] = useState<string[]>([]);
+const [filteredCategorySuggestions, setFilteredCategorySuggestions] = useState<string[]>([]);
+const [showCategorySuggestions, setShowCategorySuggestions] = useState(false);
 
 
-  const Scanner = dynamic(
-    () => import("@yudiel/react-qr-scanner").then((mod) => mod.Scanner),
-    { ssr: false }
-  );
+
+  // const Scanner = dynamic(
+  //   () => import("@yudiel/react-qr-scanner").then((mod) => mod.Scanner),
+  //   { ssr: false }
+  // );
 
 
 
@@ -127,6 +139,34 @@ export default function AddAssetPage() {
       generateQR();
     }
   }, [showPreviewModal, form]);
+
+useEffect(() => {
+  fetch(`${backendBase}/assets/admin-list`)
+    .then((res) => res.json())
+    .then((data) => {
+      console.log("Asset list API raw:", data);
+
+      const list = Array.isArray(data)
+        ? data
+        : Array.isArray(data?.data)
+        ? data.data
+        : [];
+
+      const names = list
+        .map((item: any) => item?.name)
+        .filter((n: any) => typeof n === "string" && n.trim() !== "");
+
+      setAssetSuggestions(names);
+    })
+    .catch((err) => {
+      console.error("Failed to load asset list", err);
+      setAssetSuggestions([]);
+    });
+}, [backendBase]);
+
+
+console.log("assetSuggestions:", assetSuggestions);
+
 
 
   const districts = metadata ? Object.keys(metadata.districts) : [];
@@ -210,16 +250,16 @@ export default function AddAssetPage() {
           else if (key.includes("location")) scannedData.location = value;
           else if (key.includes("status")) scannedData.status = value;
           else if (
-  key.includes("value") ||
-  key.includes("price") ||
-  key.includes("amount")
-) {
-  // remove ₹ and commas
-  const cleanValue = value.replace(/[₹,]/g, "").trim();
-  if (!isNaN(Number(cleanValue))) {
-    scannedData.value = cleanValue;
-  }
-}
+            key.includes("value") ||
+            key.includes("price") ||
+            key.includes("amount")
+          ) {
+            // remove ₹ and commas
+            const cleanValue = value.replace(/[₹,]/g, "").trim();
+            if (!isNaN(Number(cleanValue))) {
+              scannedData.value = cleanValue;
+            }
+          }
 
         });
       }
@@ -247,39 +287,39 @@ export default function AddAssetPage() {
   };
 
   // Generate QR Code
-const generateQRCode = async (targetCanvas?: HTMLCanvasElement | null) => {
-  const canvas = targetCanvas ?? qrCanvasRef.current;
-  if (!canvas) return;
+  const generateQRCode = async (targetCanvas?: HTMLCanvasElement | null) => {
+    const canvas = targetCanvas ?? qrCanvasRef.current;
+    if (!canvas) return;
 
-  const qrData = [
-    form.assetId ? `ID: ${form.assetId}` : "",
-    form.name ? `Name: ${form.name}` : "",
-    form.type ? `Type: ${form.type}` : "",
-    form.category ? `Category: ${form.category}` : "",
-    form.value ? `Value per Unit: ₹${form.value}` : "",
-  ]
-    .filter(Boolean)
-    .join("\n");
+    const qrData = [
+      form.assetId ? `ID: ${form.assetId}` : "",
+      form.name ? `Name: ${form.name}` : "",
+      form.type ? `Type: ${form.type}` : "",
+      form.category ? `Category: ${form.category}` : "",
+      form.value ? `Value per Unit: ₹${form.value}` : "",
+    ]
+      .filter(Boolean)
+      .join("\n");
 
-  await QRCode.toCanvas(canvas, qrData, {
-    width: 400,
-    margin: 4,
-    errorCorrectionLevel: "H",
-  });
-};
-
-
+    await QRCode.toCanvas(canvas, qrData, {
+      width: 400,
+      margin: 4,
+      errorCorrectionLevel: "H",
+    });
+  };
 
 
-const downloadQR = () => {
-  const canvas = qrDownloadRef.current;
-  if (!canvas) return;
 
-  const link = document.createElement("a");
-  link.download = `QR_${form.assetId || form.name || "asset"}.png`;
-  link.href = canvas.toDataURL("image/png");
-  link.click();
-};
+
+  const downloadQR = () => {
+    const canvas = qrDownloadRef.current;
+    if (!canvas) return;
+
+    const link = document.createElement("a");
+    link.download = `QR_${form.assetId || form.name || "asset"}.png`;
+    link.href = canvas.toDataURL("image/png");
+    link.click();
+  };
 
 
   const submit = (e: React.FormEvent) => {
@@ -310,48 +350,48 @@ const downloadQR = () => {
 
 
 
-const handlePrintQrAndSave = async () => {
-  try {
-    setSaving(true);
+  const handlePrintQrAndSave = async () => {
+    try {
+      setSaving(true);
 
-    // ✅ Generate QR on hidden canvas
-    await generateQRCode(qrDownloadRef.current);
+      // ✅ Generate QR on hidden canvas
+      await generateQRCode(qrDownloadRef.current);
 
-    // ✅ Download from hidden canvas
-    const canvas = qrDownloadRef.current;
-    if (canvas) {
-      const link = document.createElement("a");
-      link.download = `QR_${form.assetId || "asset"}.png`;
-      link.href = canvas.toDataURL("image/png");
-      link.click();
+      // ✅ Download from hidden canvas
+      const canvas = qrDownloadRef.current;
+      if (canvas) {
+        const link = document.createElement("a");
+        link.download = `QR_${form.assetId || "asset"}.png`;
+        link.href = canvas.toDataURL("image/png");
+        link.click();
+      }
+
+      // ✅ Save asset
+      const res = await fetch(`${backendBase}/assets/admin-list`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(userMeta.email ? { "x-user-email": userMeta.email } : {}),
+        },
+        body: JSON.stringify({
+          ...form,
+          quantity: Number(form.quantity),
+        }),
+      });
+
+      if (!res.ok) throw new Error("Failed to save asset");
+
+      setShowPreviewModal(false);
+      setShowSuccessModal(true);
+
+      setTimeout(() => router.push("/admin/asset-list"), 2000);
+    } catch (err) {
+      alert("Something went wrong");
+      console.error(err);
+    } finally {
+      setSaving(false);
     }
-
-    // ✅ Save asset
-    const res = await fetch(`${backendBase}/assets/admin-list`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        ...(userMeta.email ? { "x-user-email": userMeta.email } : {}),
-      },
-      body: JSON.stringify({
-        ...form,
-        quantity: Number(form.quantity),
-      }),
-    });
-
-    if (!res.ok) throw new Error("Failed to save asset");
-
-    setShowPreviewModal(false);
-    setShowSuccessModal(true);
-
-    setTimeout(() => router.push("/admin/asset-list"), 2000);
-  } catch (err) {
-    alert("Something went wrong");
-    console.error(err);
-  } finally {
-    setSaving(false);
-  }
-};
+  };
 
 
 
@@ -409,18 +449,64 @@ const handlePrintQrAndSave = async () => {
               </div>
             </div>
 
-            <div>
-              <label className="text-sm font-semibold text-slate-800">
-                Name / Description *
-              </label>
-              <input
-                required
-                className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm"
-                placeholder="Enter Asset Name"
-                value={form.name}
-                onChange={(e) => setForm({ ...form, name: e.target.value })}
-              />
-            </div>
+            <div className="relative">
+  <label className="text-sm font-semibold text-slate-800">
+    Name / Description *
+  </label>
+
+  <input
+    required
+    className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm"
+    placeholder="Enter Asset Name"
+    value={form.name}
+  onChange={(e) => {
+  const value = e.target.value;
+  setForm({ ...form, name: value });
+
+  if (value.trim()) {
+    const matches = assetSuggestions
+      .filter((item) =>
+        item.toLowerCase().includes(value.toLowerCase())
+      )
+      .slice(0, 10); // ✅ limit to 10 suggestions
+
+    setFilteredSuggestions(matches);
+    setShowSuggestions(matches.length > 0);
+  } else {
+    setFilteredSuggestions([]);
+    setShowSuggestions(false);
+  }
+}}
+
+    onFocus={() => {
+      if (filteredSuggestions.length > 0) {
+        setShowSuggestions(true);
+      }
+    }}
+    onBlur={() => {
+      setTimeout(() => setShowSuggestions(false), 300);
+    }}
+  />
+
+  {showSuggestions && filteredSuggestions.length > 0 && (
+    <ul className="absolute z-[9999] mt-1 w-full max-h-40 overflow-y-auto rounded-lg border bg-white shadow-lg">
+      {filteredSuggestions.map((item, index) => (
+        <li
+          key={index}
+          onMouseDown={() => {
+            setForm({ ...form, name: item });
+            setShowSuggestions(false);
+          }}
+          className="cursor-pointer px-3 py-2 text-sm hover:bg-slate-100"
+        >
+          {item}
+        </li>
+      ))}
+    </ul>
+  )}
+</div>
+
+
 
             <div className="flex gap-3">
               {/* Procured By - wide */}
@@ -790,8 +876,8 @@ const handlePrintQrAndSave = async () => {
         </div>
       )}
 
-{/* 🔒 Hidden canvas ONLY for download */}
-<canvas ref={qrDownloadRef} style={{ display: "none" }} />
+      {/* 🔒 Hidden canvas ONLY for download */}
+      <canvas ref={qrDownloadRef} style={{ display: "none" }} />
 
     </div>
   );

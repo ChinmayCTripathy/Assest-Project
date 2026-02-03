@@ -531,7 +531,7 @@ const handleStockInClick = async () => {
       <PageHeader title="Stock In" subtitle="Record incoming inventory" backHref="/admin/inventory/stock-dashboard" />
       <div className="grid gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2 p-4">
-          <h3 className="text-lg font-semibold text-slate-900">Move Item / Item Details</h3>
+          <h3 className="text-lg font-semibold text-slate-900">Item Details</h3>
           <div className="mt-3 space-y-3">
             {items.map((item, idx) => (
               <div key={idx} className="rounded-xl border border-slate-200 bg-slate-50 p-3">
