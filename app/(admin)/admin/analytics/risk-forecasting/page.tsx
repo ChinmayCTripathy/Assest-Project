@@ -23,6 +23,7 @@ export default function RiskForecastingPage() {
     const [selectedDistrict, setSelectedDistrict] = useState<string | null>(null);
     const [view, setView] = useState<"map" | "detail">("map");
     const [detailData, setDetailData] = useState<any>(null);
+    const [selectedBlock, setSelectedBlock] = useState<any>(null); // For Drilldown Modal
 
     // Register Map
     useEffect(() => {
@@ -216,6 +217,7 @@ export default function RiskForecastingPage() {
                                         <th className="px-6 py-4 font-semibold text-center">Risk Score</th>
                                         <th className="px-6 py-4 font-semibold text-center">Risk Level</th>
                                         <th className="px-6 py-4 font-semibold">Key Facilities Status</th>
+                                        <th className="px-6 py-4 font-semibold text-right">Action</th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-slate-100">
@@ -265,6 +267,14 @@ export default function RiskForecastingPage() {
                                                         </div>
                                                     ))}
                                                 </div>
+                                            </td>
+                                            <td className="px-6 py-4 text-right">
+                                                <button
+                                                    onClick={() => setSelectedBlock(block)}
+                                                    className="px-3 py-1.5 text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 rounded-lg border border-blue-200"
+                                                >
+                                                    View Details
+                                                </button>
                                             </td>
                                         </tr>
                                     ))}
@@ -369,6 +379,67 @@ export default function RiskForecastingPage() {
                                         ))}
                                     </tbody>
                                 </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {selectedBlock && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4" onClick={() => setSelectedBlock(null)}>
+                    <div className="bg-white rounded-2xl shadow-xl max-w-2xl w-full max-h-[80vh] overflow-hidden flex flex-col" onClick={e => e.stopPropagation()}>
+                        <div className="p-6 border-b border-slate-100 flex justify-between items-center bg-slate-50">
+                            <div>
+                                <h3 className="text-xl font-bold text-slate-800">{selectedBlock.name} Block</h3>
+                                <p className="text-sm text-slate-500">Risk Assessment & Issues List</p>
+                            </div>
+                            <button onClick={() => setSelectedBlock(null)} className="p-2 hover:bg-slate-200 rounded-full">
+                                <span className="text-xl font-bold text-slate-500">×</span>
+                            </button>
+                        </div>
+                        <div className="p-6 overflow-y-auto">
+                            <div className="flex items-center gap-4 mb-6">
+                                <div className="flex-1 p-4 bg-slate-50 rounded-xl border border-slate-100 text-center">
+                                    <div className="text-sm text-slate-500 mb-1">Risk Score</div>
+                                    <div className="text-3xl font-bold text-slate-800">{selectedBlock.score}</div>
+                                </div>
+                                <div className="flex-1 p-4 bg-slate-50 rounded-xl border border-slate-100 text-center">
+                                    <div className="text-sm text-slate-500 mb-1">Risk Level</div>
+                                    <div className={`text-lg font-bold ${selectedBlock.level === 'Critical' ? 'text-red-600' :
+                                            selectedBlock.level === 'High' ? 'text-orange-600' :
+                                                selectedBlock.level === 'Medium' ? 'text-yellow-600' : 'text-emerald-600'
+                                        }`}>{selectedBlock.level}</div>
+                                </div>
+                            </div>
+
+                            <h4 className="font-semibold text-slate-800 mb-3">Facility Status & Issues</h4>
+                            <div className="space-y-3">
+                                {selectedBlock.facilities?.map((fac: any, idx: number) => (
+                                    <div key={idx} className="p-4 border border-slate-200 rounded-xl hover:bg-slate-50 transition-colors">
+                                        <div className="flex justify-between items-start mb-2">
+                                            <div className="font-semibold text-slate-900">{fac.name}</div>
+                                            <span className={`px-2 py-0.5 rounded text-xs font-medium ${fac.status.includes('Critical') ? 'bg-red-100 text-red-700' :
+                                                    fac.status.includes('Low') ? 'bg-amber-100 text-amber-700' :
+                                                        fac.status.includes('Maint') ? 'bg-orange-100 text-orange-700' :
+                                                            'bg-emerald-100 text-emerald-700'
+                                                }`}>
+                                                {fac.status}
+                                            </span>
+                                        </div>
+                                        {fac.issues && fac.issues.length > 0 ? (
+                                            <ul className="list-disc list-inside text-sm text-slate-600 space-y-1">
+                                                {fac.issues.map((issue: string, i: number) => (
+                                                    <li key={i}>{issue}</li>
+                                                ))}
+                                            </ul>
+                                        ) : (
+                                            <p className="text-xs text-slate-400 italic">No critical issues reported.</p>
+                                        )}
+                                    </div>
+                                ))}
+                                {(!selectedBlock.facilities || selectedBlock.facilities.length === 0) && (
+                                    <p className="text-sm text-slate-500 text-center py-4">No facilities data available for this block.</p>
+                                )}
                             </div>
                         </div>
                     </div>
