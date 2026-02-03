@@ -120,10 +120,8 @@ export default function SidebarAdmin({ open = true, onLogout, role = "admin" }: 
       className={`fixed left-0 top-[132px] z-30 flex h-[calc(100vh-132px)] w-64 flex-col bg-[#00133c] px-3 py-6 shadow-xl transition-transform duration-200 md:top-[72px] md:h-[calc(100vh-72px)] ${open ? "translate-x-0" : "-translate-x-full md:translate-x-0"
         }`}
     >
-      <nav
-        className="mt-2 flex-1 space-y-2 overflow-y-auto pr-2 text-sm"
-        style={{ scrollbarWidth: "thin", scrollbarColor: "#4b5563 #00133c" }}
-      >
+      <nav className="mt-2 flex-1 space-y-2 pr-2 text-sm">
+
         {filteredGroups
           .map((group) => {
             const Icon = group.icon;
@@ -151,10 +149,11 @@ export default function SidebarAdmin({ open = true, onLogout, role = "admin" }: 
                     className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-sm font-semibold text-slate-100 hover:bg-white/10"
                     suppressHydrationWarning
                   >
-                    <span className="flex items-center gap-2">
+                    <span className="flex items-center gap-2 whitespace-nowrap">
                       {Icon && <Icon className="h-4 w-4" />}
                       {label}
                     </span>
+
                   </Link>
                 ) : (
                   <>
