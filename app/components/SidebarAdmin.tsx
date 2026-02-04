@@ -127,6 +127,12 @@ export default function SidebarAdmin({ open = true, onLogout, role = "admin" }: 
             const Icon = group.icon;
             const isLinkGroup = !!group.href;
             const groupOpen = openGroups[group.label] ?? false;
+            const isActiveGroup =
+              isLinkGroup &&
+              typeof group.href === "string" &&
+              (pathname === group.href ||
+                (group.href !== "/" && pathname.startsWith(group.href)));
+
             const items =
               role === "warehouse"
                 ? group.items.filter((item) => {
@@ -146,7 +152,11 @@ export default function SidebarAdmin({ open = true, onLogout, role = "admin" }: 
                 {isLinkGroup ? (
                   <Link
                     href={group.href as string}
-                    className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-sm font-semibold text-slate-100 hover:bg-white/10"
+                    className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-sm font-semibold transition-colors
+  ${isActiveGroup
+                        ? "bg-[#FF9933] text-[#00133c] shadow-sm"
+                        : "text-slate-100 hover:bg-white/10"
+                      }`}
                     suppressHydrationWarning
                   >
                     <span className="flex items-center gap-2 whitespace-nowrap">

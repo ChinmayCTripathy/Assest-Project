@@ -47,6 +47,10 @@ export default function ChallanHistoryPage() {
 
   const startItem = (currentPage - 1) * itemsPerPage + 1;
 
+  const capitalize = (text?: string) =>
+    text ? text.charAt(0).toUpperCase() + text.slice(1) : "";
+
+
   const endItem = Math.min(
     currentPage * itemsPerPage,
     filtered.length
@@ -151,35 +155,102 @@ export default function ChallanHistoryPage() {
   const downloadChallanPdf = (challan: Challan) => {
     const doc = new jsPDF("p", "pt", "a4");
 
-    doc.setFontSize(16);
-    doc.text("Challan Details", 40, 40);
+    /* ======== COMMON Y POSITIONS ======== */
+    const TITLE_Y = 40;
+    const INFO_START_Y = 90;
+    const TABLE_START_Y = 400;
+    const SIGNATURE_START_Y = 500;
 
+    /* ================= TITLE ================= */
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(18);
+    doc.text("Challan Report", 40, TITLE_Y);
+
+    /* ================= INFO BOX ================= */
+    doc.setFont("helvetica", "normal");
     doc.setFontSize(11);
-    doc.text(`Challan ID: ${challan.id}`, 40, 65);
-    doc.text(`From: ${challan.from.level} ${challan.from.district || ""} ${challan.from.block || ""}`, 40, 85);
-    doc.text(`To: ${challan.to.level} ${challan.to.district || ""} ${challan.to.block || ""}`, 40, 105);
-    doc.text(`Initiated By: ${challan.initiatedBy}`, 40, 125);
-    doc.text(`Created: ${formatDate(challan.createdAt)}`, 40, 145);
 
-    const tableBody = challan.lines.map((l) => [
-      l.assetName || l.assetId,
-      l.assetId,
-      String(l.quantity),
-      l.unit || "units",
-      l.remark || challan.remark || "-",
-    ]);
+    doc.text(`Challan ID: ${challan.id}`, 40, INFO_START_Y);
+    doc.text(
+      `Date & Time: ${formatDate(challan.createdAt)}`,
+      320,
+      INFO_START_Y
+    );
 
+    doc.text(
+      `FROM: Block ${challan.from.district || ""} ${challan.from.block || ""}`,
+      40,
+      INFO_START_Y + 25
+    );
+
+    doc.text(
+      `TO: Block ${challan.to.district || ""} ${challan.to.block || ""}`,
+      40,
+      INFO_START_Y + 45
+    );
+
+    doc.text(
+      `Initiated By: ${challan.initiatedBy}`,
+      40,
+      INFO_START_Y + 65
+    );
+
+    doc.text(
+      `Remark: ${challan.remark || "-"}`,
+      40,
+      INFO_START_Y + 85
+    );
+
+    /* Border for info box */
+    doc.rect(35, INFO_START_Y - 20, 525, 115);
+
+    /* ================= ITEMS TABLE ================= */
     autoTable(doc, {
-      startY: 170,
+      startY: TABLE_START_Y,
       head: [["Asset Name", "Asset ID", "Quantity", "Unit", "Remark"]],
-      body: tableBody,
-      styles: { fontSize: 10, cellPadding: 6 },
-      headStyles: { fillColor: [15, 23, 42], textColor: 255 },
-      alternateRowStyles: { fillColor: [248, 250, 252] },
+      body: challan.lines.map((l) => [
+        l.assetName || "Unknown Asset",
+        l.assetId || "-",
+        String(l.quantity),
+        l.unit || "units",
+        l.remark || challan.remark || "-",
+      ]),
+      styles: {
+        fontSize: 10,
+        cellPadding: 6,
+      },
+      headStyles: {
+        fillColor: [0, 19, 60],
+        textColor: 255,
+        fontStyle: "bold",
+      },
+      alternateRowStyles: {
+        fillColor: [248, 250, 252],
+      },
     });
 
-    doc.save(`challan-${challan.id}.pdf`);
+    /* ================= SIGNATURE SECTION ================= */
+    doc.setFontSize(10);
+
+    // Signature boxes
+    doc.rect(40, SIGNATURE_START_Y, 160, 60);   // Sender
+    doc.rect(220, SIGNATURE_START_Y, 160, 60);  // Driver
+    doc.rect(400, SIGNATURE_START_Y, 160, 60);  // Receiver
+
+    // Labels
+    doc.text("Authorized Signatory", 55, SIGNATURE_START_Y + 75);
+    doc.text("(Sender)", 95, SIGNATURE_START_Y + 88);
+
+    doc.text("Vehicle Driver Signature", 245, SIGNATURE_START_Y + 75);
+
+    doc.text("Receiver Signature", 430, SIGNATURE_START_Y + 75);
+    doc.text("(Store In-charge)", 415, SIGNATURE_START_Y + 88);
+
+    /* ================= SAVE ================= */
+    doc.save(`Challan_${challan.id}.pdf`);
   };
+
+
 
   // Combined filtering: date + search
   useEffect(() => {
@@ -455,7 +526,8 @@ export default function ChallanHistoryPage() {
                   <table className="w-full table-fixed text-sm">
                     <thead className="bg-[#f8fafc] text-xs font-semibold text-slate-500 uppercase tracking-wider">
                       <tr>
-                        <th className="px-5 py-3 text-left">Asset Name / ID</th>
+                        <th className="px-5 py-3 text-left">Asset Name</th>
+                        <th className="px-5 py-3 text-left">Asset ID</th>
                         <th className="px-5 py-3 text-right">Quantity</th>
                         <th className="px-5 py-3 text-left">Unit</th>
                         <th className="px-5 py-3 text-left">Line Remark</th>
@@ -465,30 +537,36 @@ export default function ChallanHistoryPage() {
                     <tbody className="divide-y divide-slate-100 bg-white">
                       {selected.lines.map((l, idx) => (
                         <tr key={idx} className="hover:bg-slate-50/50 transition">
-                          <td className="px-5 py-3.5 break-words whitespace-normal">
-                            <p className="font-semibold text-slate-800">
-                              {l.assetName || "Unknown Asset"}
-                            </p>
-                            <p className="text-xs text-slate-400 font-mono mt-0.5 break-words whitespace-normal">
-                              {l.assetId}
-                            </p>
 
+                          {/* Asset Name */}
+                          <td className="px-5 py-3.5 font-semibold text-slate-800 break-words">
+                            {l.assetName || "Unknown Asset"}
                           </td>
 
+                          {/* Asset ID */}
+                          <td className="px-5 py-3.5 text-xs font-mono text-slate-500 break-words">
+                            {l.assetId}
+                          </td>
+
+                          {/* Quantity */}
                           <td className="px-5 py-3.5 text-right font-bold text-slate-900">
                             {l.quantity}
                           </td>
 
+                          {/* Unit */}
                           <td className="px-5 py-3.5 text-slate-500">
                             {l.unit || "units"}
                           </td>
 
+                          {/* Line Remark */}
                           <td className="px-5 py-3.5 text-slate-500 italic">
                             {l.remark || selected.remark || "-"}
                           </td>
+
                         </tr>
                       ))}
                     </tbody>
+
                   </table>
                 </div>
               </div>
@@ -587,8 +665,6 @@ function InfoBox({ label, value, icon, className }: { label: string; value: stri
         >
           {value?.trim() || "-"}
         </p>
-
-
       </div>
     </div>
   );
