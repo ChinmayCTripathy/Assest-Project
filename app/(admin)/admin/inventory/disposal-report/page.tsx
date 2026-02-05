@@ -4,12 +4,105 @@ import { useEffect, useState } from "react";
 import { Card } from "@/app/components/Card";
 import PageHeader from "@/app/components/PageHeader";
 import { Download } from "lucide-react";
+import { DateInput } from "@/app/components/DateInput";
+import jsPDF from "jspdf";
 
 export default function DisposalReportPage() {
   const base = process.env.NEXT_PUBLIC_BACKEND_URL || "";
   const [disposals, setDisposals] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedRecord, setSelectedRecord] = useState<any | null>(null);
+
+  const [search, setSearch] = useState("");
+  const [showFilters, setShowFilters] = useState(false);
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
+
+  const [expiryFrom, setExpiryFrom] = useState("");
+  const [expiryTo, setExpiryTo] = useState("");
+
+  const [disposalFrom, setDisposalFrom] = useState("");
+  const [disposalTo, setDisposalTo] = useState("");
+
+  const [showPOModal, setShowPOModal] = useState(false);
+  const [poRecord, setPoRecord] = useState<any | null>(null);
+
+  const [poDate, setPoDate] = useState(new Date().toISOString().split("T")[0]);
+
+
+  const filteredDisposals = disposals.filter((d) => {
+    const searchText = search.toLowerCase();
+
+    /* ---------- TEXT SEARCH ---------- */
+    const matchesSearch =
+      d.name?.toLowerCase().includes(searchText) ||
+      d.batch?.toLowerCase().includes(searchText) ||
+      d.method?.toLowerCase().includes(searchText) ||
+      d.disposedBy?.toLowerCase().includes(searchText) ||
+      d.severity?.toLowerCase().includes(searchText);
+
+    /* ---------- EXPIRY DATE FILTER ---------- */
+    const expiryDate = d.expiry ? new Date(d.expiry) : null;
+
+    const matchesExpiryFrom =
+      !expiryFrom || (expiryDate && expiryDate >= new Date(expiryFrom));
+
+    const matchesExpiryTo =
+      !expiryTo || (expiryDate && expiryDate <= new Date(expiryTo));
+
+    /* ---------- DISPOSAL DATE FILTER ---------- */
+    const disposalDate = d.disposalDate ? new Date(d.disposalDate) : null;
+
+    const matchesDisposalFrom =
+      !disposalFrom || (disposalDate && disposalDate >= new Date(disposalFrom));
+
+    const matchesDisposalTo =
+      !disposalTo || (disposalDate && disposalDate <= new Date(disposalTo));
+
+    return (
+      matchesSearch &&
+      matchesExpiryFrom &&
+      matchesExpiryTo &&
+      matchesDisposalFrom &&
+      matchesDisposalTo
+    );
+  });
+
+const downloadDisposalPdf = (record: any) => {
+  const doc = new jsPDF("p", "pt", "a4");
+  const margin = 40;
+  let y = margin;
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(18);
+  doc.text("Disposal Details", margin, y);
+  y += 30;
+
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(12);
+
+  const addLine = (label: string, value: string | number) => {
+    doc.text(`${label}: ${value}`, margin, y);
+    y += 20;
+  };
+
+  addLine("Item Name", record.name || "-");
+  addLine("Batch", record.batch || "-");
+  addLine("Quantity Disposed", record.quantityDisposed || "-");
+  addLine("Original Quantity", record.originalQuantity || "-");
+  addLine("Reason", record.reason || "-");
+  addLine("Method", record.method || "-");
+  addLine("Disposal Date", record.disposalDate || "-");
+  addLine("Expiry Date", record.expiry || "-");
+  addLine("Disposed By", record.disposedBy || "-");
+  addLine("Severity", record.severity || "-");
+  addLine("Remarks", record.remarks || "-");
+
+  // Trigger download
+  doc.save(`disposal-${record.name || "record"}.pdf`);
+};
+
+
 
   useEffect(() => {
     const fetchDisposals = async () => {
@@ -136,6 +229,89 @@ export default function DisposalReportPage() {
           </button>
         </div>
 
+        <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+          {/* Search */}
+          <input
+            type="text"
+            placeholder="Search by Item, Batch, Method, Disposed By, Severity"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="w-full md:max-w-md rounded-lg border border-slate-300 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-500"
+          />
+
+          {/* Filter toggle */}
+          <button
+            onClick={() => setShowFilters((p) => !p)}
+            className="w-fit rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
+          >
+            {showFilters ? "Hide Filters" : "Show Filters"}
+          </button>
+        </div>
+
+        {showFilters && (
+          <div className="mb-6 space-y-4 rounded-lg border border-slate-100 bg-slate-50 p-4">
+
+            {/* -------- Expiry Date Row -------- */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+              <DateInput
+                label="Expiry From"
+                value={expiryFrom}
+                onChange={(e) => setExpiryFrom(e.target.value)}
+              />
+
+              <DateInput
+                label="Expiry To"
+                value={expiryTo}
+                onChange={(e) => setExpiryTo(e.target.value)}
+              />
+
+              <div className="flex items-end">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setExpiryFrom("");
+                    setExpiryTo("");
+                  }}
+                  disabled={!expiryFrom && !expiryTo}
+                  className="h-10 rounded-md border border-slate-300 bg-white px-4 text-sm font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+                >
+                  Clear Expiry
+                </button>
+              </div>
+            </div>
+
+            {/* -------- Disposal Date Row -------- */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+              <DateInput
+                label="Disposal From"
+                value={disposalFrom}
+                onChange={(e) => setDisposalFrom(e.target.value)}
+              />
+
+              <DateInput
+                label="Disposal To"
+                value={disposalTo}
+                onChange={(e) => setDisposalTo(e.target.value)}
+              />
+
+              <div className="flex items-end">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDisposalFrom("");
+                    setDisposalTo("");
+                  }}
+                  disabled={!disposalFrom && !disposalTo}
+                  className="h-10 rounded-md border border-slate-300 bg-white px-4 text-sm font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+                >
+                  Clear Disposal
+                </button>
+              </div>
+            </div>
+
+          </div>
+        )}
+
         {loading ? (
           <div className="text-center py-12 text-slate-500">
             Loading disposal records...
@@ -154,7 +330,6 @@ export default function DisposalReportPage() {
                   <th className="px-4 py-3 text-center">Qty Disposed</th>
                   <th className="px-4 py-3 text-center">Original Qty</th>
                   <th className="px-4 py-3">Reason</th>
-                  <th className="px-4 py-3">Method</th>
                   <th className="px-4 py-3">Disposal Date</th>
                   <th className="px-4 py-3">Disposed By</th>
                   <th className="px-4 py-3">Expiry</th>
@@ -177,7 +352,6 @@ export default function DisposalReportPage() {
                       {record.originalQuantity}
                     </td>
                     <td className="px-4 py-3 text-slate-700">{record.reason}</td>
-                    <td className="px-4 py-3 text-slate-700">{record.method}</td>
                     <td className="px-4 py-3 text-slate-700 whitespace-nowrap">
                       {formatDate(record.disposalDate)}
                     </td>
@@ -202,17 +376,37 @@ export default function DisposalReportPage() {
                     <td className="px-4 py-3 text-slate-600 italic">
                       {record.remarks || "-"}
                     </td>
-                    <td className="px-4 py-3 text-center">
+                    <td className="px-4 py-3 text-center flex items-center justify-center gap-2">
+                      {/* View button */}
                       <button
                         onClick={() => setSelectedRecord(record)}
                         className="rounded-full hover:bg-slate-200 p-1 text-slate-600 transition"
                         title="View Details"
                       >
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-5 h-5">
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z" />
+                        <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" fill="none"
+                          viewBox="0 0 24 24" stroke="currentColor">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5}
+                            d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                      </button>
+
+                      {/* Purchase Order button */}
+                      <button
+                        onClick={() => {
+                          setPoRecord(record);
+                          setShowPOModal(true);
+                        }}
+                        title="Purchase Order"
+                        className="rounded-full hover:bg-green-100 p-1 text-green-600 transition"
+                      >
+                        <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" fill="none"
+                          viewBox="0 0 24 24" stroke="currentColor">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5}
+                            d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13l-1.5 6M17 13l1.5 6M6 21h12" />
                         </svg>
                       </button>
                     </td>
+
                   </tr>
                 ))}
               </tbody>
@@ -309,11 +503,157 @@ export default function DisposalReportPage() {
                   {selectedRecord.remarks || "No remarks provided."}
                 </p>
               </div>
+  
+  <div className="mt-4 flex justify-end gap-3">
+        <button
+          onClick={() => setSelectedRecord(null)}
+          className="px-4 py-2 text-sm rounded-md border"
+        >
+          Close
+        </button>
 
+        <button
+          onClick={() => downloadDisposalPdf(selectedRecord)}
+          className="px-4 py-2 text-sm rounded-md bg-blue-600 text-white hover:bg-blue-700"
+        >
+          Download PDF
+        </button>
+      </div>
             </div>
           </div>
         </div>
       )}
+      {showPOModal && poRecord && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4"
+          onClick={() => setShowPOModal(false)}
+        >
+          <div
+            className="w-full max-w-lg rounded-xl bg-white p-6 shadow-xl relative"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Close button */}
+            <button
+              onClick={() => setShowPOModal(false)}
+              className="absolute top-3 right-3 text-slate-500 hover:text-slate-700"
+            >
+              ✕
+            </button>
+
+            <h3 className="text-lg font-bold text-slate-900 mb-6">Create Purchase Order</h3>
+
+            <div className="grid grid-cols-2 gap-4">
+              {/* Supplier */}
+              <div className="col-span-2 md:col-span-1">
+                <label className="text-xs font-semibold text-slate-500">To (Supplier) *</label>
+                <input
+                  type="text"
+                  placeholder="Supplier name/address"
+                  className="w-full rounded-md border px-3 py-2 text-sm"
+                />
+              </div>
+
+              {/* From */}
+              <div className="col-span-2 md:col-span-1">
+                <label className="text-xs font-semibold text-slate-500">From (Your Company)</label>
+                <input
+                  type="text"
+                  value="Warehouse Admin"
+                  disabled
+                  className="w-full rounded-md border px-3 py-2 text-sm bg-slate-100"
+                />
+              </div>
+
+              {/* Item Name */}
+              <div className="col-span-2">
+                <label className="text-xs font-semibold text-slate-500">Item Name</label>
+                <input
+                  type="text"
+                  value={poRecord.name}
+                  disabled
+                  className="w-full rounded-md border px-3 py-2 text-sm bg-slate-100"
+                />
+              </div>
+
+              {/* Current Stock */}
+              <div>
+                <label className="text-xs font-semibold text-slate-500">Current Stock</label>
+                <input
+                  type="number"
+                  value={poRecord.currentStock || 0}
+                  disabled
+                  className="w-full rounded-md border px-3 py-2 text-sm bg-slate-100"
+                />
+              </div>
+
+              {/* Min Required */}
+              <div>
+                <label className="text-xs font-semibold text-slate-500">Min Required</label>
+                <input
+                  type="number"
+                  value={poRecord.minRequired || 0}
+                  disabled
+                  className="w-full rounded-md border px-3 py-2 text-sm bg-slate-100"
+                />
+              </div>
+
+              {/* Reorder Point */}
+              <div>
+                <label className="text-xs font-semibold text-slate-500">Reorder Point</label>
+                <input
+                  type="number"
+                  value={poRecord.reorderPoint || 0}
+                  disabled
+                  className="w-full rounded-md border px-3 py-2 text-sm bg-slate-100"
+                />
+              </div>
+
+              {/* Date */}
+              <div>
+                <label className="text-xs font-semibold text-slate-500">Date</label>
+                <input
+                  type="date"
+                  value={poDate}
+                  onChange={(e) => setPoDate(e.target.value)}
+                  className="w-full rounded-md border px-3 py-2 text-sm"
+                />
+              </div>
+
+
+              {/* Quantity */}
+              <div className="col-span-2">
+                <label className="text-xs font-semibold text-slate-500">Quantity *</label>
+                <input
+                  type="number"
+                  placeholder="How many to order"
+                  className="w-full rounded-md border px-3 py-2 text-sm"
+                />
+              </div>
+            </div>
+
+            {/* Buttons */}
+            <div className="mt-6 flex justify-end gap-3">
+              <button
+                onClick={() => setShowPOModal(false)}
+                className="px-4 py-2 text-sm rounded-md border"
+              >
+                Cancel
+              </button>
+
+              <button
+                onClick={() => {
+                  setShowPOModal(false);
+                  window.location.href = "/admin/purchase-orders/create";
+                }}
+                className="px-4 py-2 text-sm rounded-md bg-green-600 text-white hover:bg-green-700"
+              >
+                Create PO
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
     </div>
   );
 }
