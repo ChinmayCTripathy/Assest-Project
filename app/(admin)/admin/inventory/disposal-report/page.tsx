@@ -9,6 +9,7 @@ export default function DisposalReportPage() {
   const base = process.env.NEXT_PUBLIC_BACKEND_URL || "";
   const [disposals, setDisposals] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [selectedRecord, setSelectedRecord] = useState<any | null>(null);
 
   useEffect(() => {
     const fetchDisposals = async () => {
@@ -50,9 +51,9 @@ export default function DisposalReportPage() {
     if (base) fetchDisposals();
   }, [base]);
 
-  // Helper for consistent CSV date formatting (DD-MM-YYYY)
-  const formatCsvDate = (value: string) => {
-    if (!value) return "";
+  // Helper for consistent date formatting (DD-MM-YYYY)
+  const formatDate = (value: string) => {
+    if (!value || value === "N/A") return "N/A";
     const date = new Date(value);
     if (isNaN(date.getTime())) return value; // Return original if invalid
     const dd = String(date.getDate()).padStart(2, "0");
@@ -83,9 +84,9 @@ export default function DisposalReportPage() {
       d.originalQuantity || "",
       d.reason || "",
       d.method || "",
-      formatCsvDate(d.disposalDate),
+      formatDate(d.disposalDate),
       d.disposedBy || "",
-      formatCsvDate(d.expiry),
+      formatDate(d.expiry),
       d.severity || "",
       d.remarks || "",
     ]);
@@ -159,6 +160,7 @@ export default function DisposalReportPage() {
                   <th className="px-4 py-3">Expiry</th>
                   <th className="px-4 py-3">Severity</th>
                   <th className="px-4 py-3">Remarks</th>
+                  <th className="px-4 py-3 text-center">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -177,12 +179,12 @@ export default function DisposalReportPage() {
                     <td className="px-4 py-3 text-slate-700">{record.reason}</td>
                     <td className="px-4 py-3 text-slate-700">{record.method}</td>
                     <td className="px-4 py-3 text-slate-700">
-                      {record.disposalDate}
+                      {formatDate(record.disposalDate)}
                     </td>
                     <td className="px-4 py-3 text-slate-700">
                       {record.disposedBy}
                     </td>
-                    <td className="px-4 py-3 text-slate-700">{record.expiry}</td>
+                    <td className="px-4 py-3 text-slate-700">{formatDate(record.expiry)}</td>
                     <td className="px-4 py-3">
                       <span
                         className={`inline-block px-2 py-1 text-xs font-medium rounded-full ${record.severity?.toLowerCase() === "critical"
@@ -200,6 +202,17 @@ export default function DisposalReportPage() {
                     <td className="px-4 py-3 text-slate-600 italic">
                       {record.remarks || "-"}
                     </td>
+                    <td className="px-4 py-3 text-center">
+                      <button
+                        onClick={() => setSelectedRecord(record)}
+                        className="rounded-full hover:bg-slate-200 p-1 text-slate-600 transition"
+                        title="View Details"
+                      >
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-5 h-5">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z" />
+                        </svg>
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -207,6 +220,100 @@ export default function DisposalReportPage() {
           </div>
         )}
       </Card>
+
+      {/* Details Modal */}
+      {selectedRecord && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
+          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl relative" onClick={(e) => e.stopPropagation()}>
+            <button
+              onClick={() => setSelectedRecord(null)}
+              className="absolute top-4 right-4 flex h-8 w-8 items-center justify-center rounded-full hover:bg-slate-100 text-slate-500 hover:text-slate-700"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+
+            <h3 className="text-xl font-bold text-slate-900 mb-6">Disposal Details</h3>
+
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-500 uppercase">Item Name</label>
+                  <p className="text-sm font-semibold text-slate-900">{selectedRecord.name}</p>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-500 uppercase">Batch</label>
+                  <p className="text-sm font-medium text-slate-900">{selectedRecord.batch}</p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-500 uppercase">Qty Disposed</label>
+                  <p className="text-sm font-medium text-slate-900">{selectedRecord.quantityDisposed}</p>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-500 uppercase">Original Qty</label>
+                  <p className="text-sm font-medium text-slate-900">{selectedRecord.originalQuantity}</p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-500 uppercase">Reason</label>
+                  <p className="text-sm font-medium text-slate-900">{selectedRecord.reason}</p>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-500 uppercase">Method</label>
+                  <p className="text-sm font-medium text-slate-900">{selectedRecord.method}</p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-500 uppercase">Date of Disposal</label>
+                  <p className="text-sm font-medium text-slate-900">{formatDate(selectedRecord.disposalDate)}</p>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-500 uppercase">Expiry Date</label>
+                  <p className="text-sm font-medium text-slate-900">{formatDate(selectedRecord.expiry)}</p>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-500 uppercase">Disposed By</label>
+                <p className="text-sm font-medium text-slate-900 break-all">{selectedRecord.disposedBy}</p>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-500 uppercase">Severity</label>
+                <span
+                  className={`inline-block mt-1 px-2 py-1 text-xs font-medium rounded-full ${selectedRecord.severity?.toLowerCase() === "critical"
+                    ? "bg-rose-100 text-rose-700"
+                    : selectedRecord.severity?.toLowerCase() === "high"
+                      ? "bg-amber-100 text-amber-700"
+                      : selectedRecord.severity?.toLowerCase() === "medium"
+                        ? "bg-blue-100 text-blue-700"
+                        : "bg-emerald-100 text-emerald-700"
+                    }`}
+                >
+                  {selectedRecord.severity || "Low"}
+                </span>
+              </div>
+
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-500 uppercase">Remarks</label>
+                <p className="text-sm font-medium text-slate-700 bg-slate-50 p-3 rounded-lg border border-slate-100 mt-1">
+                  {selectedRecord.remarks || "No remarks provided."}
+                </p>
+              </div>
+
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
