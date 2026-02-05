@@ -74,25 +74,35 @@ export default function ChallanHistoryPage() {
 
 
 
-  useEffect(() => {
-    const load = async () => {
-      setLoading(true);
-      try {
-        const res = await fetch(`${base}/challans`, {
-          headers: { "ngrok-skip-browser-warning": "true" },
-        });
-        if (!res.ok) throw new Error("Failed to load challans");
-        const data = await res.json();
-        setList(data || []);
-        setFiltered(data || []);
-      } catch (err) {
-        console.error(err);
-      } finally {
-        setLoading(false);
-      }
-    };
-    if (base) load();
-  }, [base]);
+ useEffect(() => {
+  const load = async () => {
+    setLoading(true);
+    try {
+      const res = await fetch(`${base}/challans`, {
+        headers: { "ngrok-skip-browser-warning": "true" },
+      });
+      if (!res.ok) throw new Error("Failed to load challans");
+
+      const data = await res.json();
+
+      const list = Array.isArray(data)
+        ? data
+        : Array.isArray(data.data)
+        ? data.data
+        : [];
+
+      setList(list);
+      setFiltered(list);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (base) load();
+}, [base]);
+
 
   const exportCsv = () => {
     if (!filtered.length) return;
@@ -154,57 +164,59 @@ export default function ChallanHistoryPage() {
 
   const downloadChallanPdf = (challan: Challan) => {
     const doc = new jsPDF("p", "pt", "a4");
-
-    /* ======== COMMON Y POSITIONS ======== */
-    const TITLE_Y = 40;
-    const INFO_START_Y = 90;
-    const TABLE_START_Y = 400;
-    const SIGNATURE_START_Y = 500;
+    const pageWidth = doc.internal.pageSize.getWidth();
 
     /* ================= TITLE ================= */
+    const TITLE_Y = 40;
+
     doc.setFont("helvetica", "bold");
     doc.setFontSize(18);
-    doc.text("Challan Report", 40, TITLE_Y);
+    doc.text("Challan Report", pageWidth / 2, TITLE_Y, { align: "center" });
 
     /* ================= INFO BOX ================= */
+    const INFO_START_Y = TITLE_Y + 40;
+
+    // Background box
+    doc.setFillColor(245, 247, 250);
+    doc.setDrawColor(220);
+    doc.roundedRect(40, INFO_START_Y, pageWidth - 80, 130, 6, 6, "FD");
+
     doc.setFont("helvetica", "normal");
     doc.setFontSize(11);
+    doc.setTextColor(40);
 
-    doc.text(`Challan ID: ${challan.id}`, 40, INFO_START_Y);
-    doc.text(
-      `Date & Time: ${formatDate(challan.createdAt)}`,
-      320,
-      INFO_START_Y
-    );
+    // Row 1
+    doc.text(`Challan ID:`, 55, INFO_START_Y + 30);
+    doc.text(`${challan.id}`, 135, INFO_START_Y + 30);
 
+    doc.text(`Date & Time:`, 320, INFO_START_Y + 30);
+    doc.text(`${formatDate(challan.createdAt)}`, 410, INFO_START_Y + 30);
+
+    // Row 2
     doc.text(
       `FROM: Block ${challan.from.district || ""} ${challan.from.block || ""}`,
-      40,
-      INFO_START_Y + 25
+      55,
+      INFO_START_Y + 55
     );
 
+    // Row 3
     doc.text(
       `TO: Block ${challan.to.district || ""} ${challan.to.block || ""}`,
-      40,
-      INFO_START_Y + 45
+      55,
+      INFO_START_Y + 75
     );
 
-    doc.text(
-      `Initiated By: ${challan.initiatedBy}`,
-      40,
-      INFO_START_Y + 65
-    );
+    // Row 4
+    doc.text(`Initiated By:`, 55, INFO_START_Y + 95);
+    doc.text(`${challan.initiatedBy}`, 145, INFO_START_Y + 95);
 
-    doc.text(
-      `Remark: ${challan.remark || "-"}`,
-      40,
-      INFO_START_Y + 85
-    );
-
-    /* Border for info box */
-    doc.rect(35, INFO_START_Y - 20, 525, 115);
+    // Row 5
+    doc.text(`Remark:`, 55, INFO_START_Y + 115);
+    doc.text(`${challan.remark || "-"}`, 115, INFO_START_Y + 115);
 
     /* ================= ITEMS TABLE ================= */
+    const TABLE_START_Y = INFO_START_Y + 160;
+
     autoTable(doc, {
       startY: TABLE_START_Y,
       head: [["Asset Name", "Asset ID", "Quantity", "Unit", "Remark"]],
@@ -217,7 +229,7 @@ export default function ChallanHistoryPage() {
       ]),
       styles: {
         fontSize: 10,
-        cellPadding: 6,
+        cellPadding: 7,
       },
       headStyles: {
         fillColor: [0, 19, 60],
@@ -227,29 +239,33 @@ export default function ChallanHistoryPage() {
       alternateRowStyles: {
         fillColor: [248, 250, 252],
       },
+      margin: { left: 40, right: 40 },
     });
 
     /* ================= SIGNATURE SECTION ================= */
+    const tableEndY = (doc as any).lastAutoTable.finalY || TABLE_START_Y + 200;
+    const SIGNATURE_START_Y = tableEndY + 200;
+
     doc.setFontSize(10);
+    doc.setTextColor(40);
 
     // Signature boxes
-    doc.rect(40, SIGNATURE_START_Y, 160, 60);   // Sender
-    doc.rect(220, SIGNATURE_START_Y, 160, 60);  // Driver
-    doc.rect(400, SIGNATURE_START_Y, 160, 60);  // Receiver
+    doc.rect(40, SIGNATURE_START_Y, 160, 60);
+    doc.rect(220, SIGNATURE_START_Y, 160, 60);
+    doc.rect(400, SIGNATURE_START_Y, 160, 60);
 
     // Labels
-    doc.text("Authorized Signatory", 55, SIGNATURE_START_Y + 75);
-    doc.text("(Sender)", 95, SIGNATURE_START_Y + 88);
+    doc.text("Authorized Signatory", 60, SIGNATURE_START_Y + 80);
+    doc.text("(Sender)", 100, SIGNATURE_START_Y + 95);
 
-    doc.text("Vehicle Driver Signature", 245, SIGNATURE_START_Y + 75);
+    doc.text("Vehicle Driver Signature", 245, SIGNATURE_START_Y + 80);
 
-    doc.text("Receiver Signature", 430, SIGNATURE_START_Y + 75);
-    doc.text("(Store In-charge)", 415, SIGNATURE_START_Y + 88);
+    doc.text("Receiver Signature", 425, SIGNATURE_START_Y + 80);
+    doc.text("(Store In-charge)", 410, SIGNATURE_START_Y + 95);
 
     /* ================= SAVE ================= */
     doc.save(`Challan_${challan.id}.pdf`);
   };
-
 
 
   // Combined filtering: date + search
