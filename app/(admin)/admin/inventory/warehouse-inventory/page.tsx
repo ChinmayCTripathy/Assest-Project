@@ -100,33 +100,67 @@ const formatValue = (val: any) => {
 
 
   const downloadBatchPdf = () => {
-    if (!batchInfoItem) return;
+  if (!batchInfoItem) return;
 
-    const doc = new jsPDF();
+  const doc = new jsPDF("p", "pt", "a4");
+  const pageWidth = doc.internal.pageSize.getWidth();
 
-    doc.setFontSize(16);
-    doc.text("Batch Details", 14, 20);
-    doc.setFontSize(12);
-    doc.text(`Item: ${batchInfoItem.name}`, 14, 28);
-    doc.text(`Total Quantity: ${batchTotalQty}`, 14, 36);
-    doc.text(`Total Value: ${formatValue(batchInfoItem.value)}`, 14, 44);
+  /* ================= TITLE ================= */
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(18);
+  doc.text("Batch Details", pageWidth / 2, 40, { align: "center" });
 
-    if (batchList.length > 0) {
-      const tableData = batchList.map((batch) => [
-        batch.batchNumber || "N/A",
-        batch.quantity ?? 0,
-        batch.expiryDate || "N/A",
-      ]);
+  /* ================= INFO BOX ================= */
+  const startY = 70;
 
-      autoTable(doc, {
-        head: [["Batch Number", "Quantity", "Expiry Date"]],
-        body: tableData,
-        startY: 50,
-      });
-    }
+  doc.setDrawColor(220);
+  doc.setFillColor(245, 247, 250);
+  doc.roundedRect(40, startY, pageWidth - 80, 80, 6, 6, "F");
 
-    doc.save(`${batchInfoItem.name}_batch_details.pdf`);
-  };
+  doc.setFontSize(12);
+  doc.setTextColor(40);
+
+  doc.text(`Item :`, 55, startY + 25);
+  doc.text(`${batchInfoItem.name}`, 120, startY + 25);
+
+  doc.text(`Total Quantity :`, 55, startY + 45);
+  doc.text(`${batchTotalQty}`, 150, startY + 45);
+
+  doc.text(`Total Value :`, 55, startY + 65);
+  doc.text(`${formatValue(batchInfoItem.value)}`, 135, startY + 65);
+
+  /* ================= TABLE ================= */
+  if (batchList.length > 0) {
+    const tableData = batchList.map((batch) => [
+      batch.batchNumber || "N/A",
+      batch.quantity ?? 0,
+      batch.expiryDate || "N/A",
+    ]);
+
+    autoTable(doc, {
+      startY: startY + 100,
+      head: [["Batch Number", "Quantity", "Expiry Date"]],
+      body: tableData,
+      theme: "grid",
+      styles: {
+        fontSize: 11,
+        cellPadding: 8,
+      },
+      headStyles: {
+        fillColor: [46, 134, 193], // blue header
+        textColor: 255,
+        fontStyle: "bold",
+      },
+      alternateRowStyles: {
+        fillColor: [245, 247, 250],
+      },
+      margin: { left: 40, right: 40 },
+    });
+  }
+
+  doc.save(`${batchInfoItem.name}_batch_details.pdf`);
+};
+
 
   useEffect(() => {
     setCurrentPage(1);

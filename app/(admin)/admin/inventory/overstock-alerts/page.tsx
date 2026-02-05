@@ -421,53 +421,6 @@ export default function OverstockAlertsPage() {
 
         </div>
 
-        {totalPages > 1 && (
-          <div className="mt-4 flex items-center justify-between text-sm">
-            <span className="text-slate-600">
-              Showing {(currentPage - 1) * itemsPerPage + 1}
-              –
-              {Math.min(currentPage * itemsPerPage, filteredItems.length)}
-              {" "}of {filteredItems.length} items
-            </span>
-
-
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-
-
-              <div className="flex items-center gap-1">
-                <button
-                  disabled={currentPage === 1}
-                  onClick={() => setCurrentPage((p) => p - 1)}
-                  className="rounded-md border px-3 py-1 text-sm disabled:opacity-40 hover:bg-slate-100"
-                >
-                  Prev
-                </button>
-
-                {Array.from({ length: totalPages }).map((_, i) => (
-                  <button
-                    key={i}
-                    onClick={() => setCurrentPage(i + 1)}
-                    className={`rounded-md px-3 py-1 text-sm ${currentPage === i + 1
-                      ? "bg-slate-900 text-white"
-                      : "border hover:bg-slate-100"
-                      }`}
-                  >
-                    {i + 1}
-                  </button>
-                ))}
-
-                <button
-                  disabled={currentPage === totalPages}
-                  onClick={() => setCurrentPage((p) => p + 1)}
-                  className="rounded-md border px-3 py-1 text-sm disabled:opacity-40 hover:bg-slate-100"
-                >
-                  Next
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
       </Card>
 
       {/* Redistribution Modal with Auto-filled Category & Location */}

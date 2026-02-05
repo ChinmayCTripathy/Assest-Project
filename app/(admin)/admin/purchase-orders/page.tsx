@@ -108,11 +108,6 @@ export default function PurchaseOrdersPage() {
 
 
   useEffect(() => {
-    setCurrentPage(1);
-  }, [searchQuery, fromDate, toDate]);
-
-
-  useEffect(() => {
     const load = async () => {
       try {
         const role =
@@ -138,10 +133,18 @@ export default function PurchaseOrdersPage() {
         }
 
         const data = await res.json();
-        const ordered = (data || []).sort(
+
+        const list = Array.isArray(data)
+          ? data
+          : Array.isArray(data.data)
+            ? data.data
+            : [];
+
+        const ordered = list.sort(
           (a: PO, b: PO) =>
             new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
         );
+
         setList(ordered);
       } catch (err) {
         console.error("Error loading purchase orders:", err);
