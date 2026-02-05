@@ -155,18 +155,16 @@ export default function ChallanHistoryPage() {
   const downloadChallanPdf = (challan: Challan) => {
     const doc = new jsPDF("p", "pt", "a4");
 
-    /* ======== COMMON Y POSITIONS ======== */
-    const TITLE_Y = 40;
-    const INFO_START_Y = 90;
-    const TABLE_START_Y = 400;
-    const SIGNATURE_START_Y = 500;
-
     /* ================= TITLE ================= */
+    const TITLE_Y = 40;
+
     doc.setFont("helvetica", "bold");
     doc.setFontSize(18);
     doc.text("Challan Report", 40, TITLE_Y);
 
     /* ================= INFO BOX ================= */
+    const INFO_START_Y = TITLE_Y + 70; // gap after title
+
     doc.setFont("helvetica", "normal");
     doc.setFontSize(11);
 
@@ -201,10 +199,13 @@ export default function ChallanHistoryPage() {
       INFO_START_Y + 85
     );
 
-    /* Border for info box */
-    doc.rect(35, INFO_START_Y - 20, 525, 115);
+    // Info box border
+    const INFO_BOX_HEIGHT = 115;
+    doc.rect(35, INFO_START_Y - 20, 525, INFO_BOX_HEIGHT);
 
     /* ================= ITEMS TABLE ================= */
+    const TABLE_START_Y = INFO_START_Y + INFO_BOX_HEIGHT + 70; // real visible gap
+
     autoTable(doc, {
       startY: TABLE_START_Y,
       head: [["Asset Name", "Asset ID", "Quantity", "Unit", "Remark"]],
@@ -230,6 +231,9 @@ export default function ChallanHistoryPage() {
     });
 
     /* ================= SIGNATURE SECTION ================= */
+    const tableEndY = (doc as any).lastAutoTable.finalY || TABLE_START_Y + 100;
+    const SIGNATURE_START_Y = tableEndY + 100; // clear gap after table
+
     doc.setFontSize(10);
 
     // Signature boxes
@@ -249,6 +253,7 @@ export default function ChallanHistoryPage() {
     /* ================= SAVE ================= */
     doc.save(`Challan_${challan.id}.pdf`);
   };
+
 
 
 
