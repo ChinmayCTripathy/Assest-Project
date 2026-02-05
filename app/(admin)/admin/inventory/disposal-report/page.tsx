@@ -84,9 +84,9 @@ export default function DisposalReportPage() {
       d.originalQuantity || "",
       d.reason || "",
       d.method || "",
-      formatDate(d.disposalDate),
+      ` ${formatDate(d.disposalDate)}`, // Propend space to force text
       d.disposedBy || "",
-      formatDate(d.expiry),
+      ` ${formatDate(d.expiry)}`, // Prepend space to force text
       d.severity || "",
       d.remarks || "",
     ]);
