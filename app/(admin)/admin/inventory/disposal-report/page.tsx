@@ -178,13 +178,13 @@ export default function DisposalReportPage() {
                     </td>
                     <td className="px-4 py-3 text-slate-700">{record.reason}</td>
                     <td className="px-4 py-3 text-slate-700">{record.method}</td>
-                    <td className="px-4 py-3 text-slate-700">
+                    <td className="px-4 py-3 text-slate-700 whitespace-nowrap">
                       {formatDate(record.disposalDate)}
                     </td>
                     <td className="px-4 py-3 text-slate-700">
                       {record.disposedBy}
                     </td>
-                    <td className="px-4 py-3 text-slate-700">{formatDate(record.expiry)}</td>
+                    <td className="px-4 py-3 text-slate-700 whitespace-nowrap">{formatDate(record.expiry)}</td>
                     <td className="px-4 py-3">
                       <span
                         className={`inline-block px-2 py-1 text-xs font-medium rounded-full ${record.severity?.toLowerCase() === "critical"
