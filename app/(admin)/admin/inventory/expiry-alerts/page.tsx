@@ -315,12 +315,41 @@ export default function ExpiryAlertsPage() {
           </div>
         </div>
 
-        {showFilters && (
-          <div className="grid gap-3 rounded-lg border border-slate-100 bg-slate-50 p-4 sm:grid-cols-2">
-            <DateInput label="Expiry From" value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
-            <DateInput label="Expiry Until" value={toDate} onChange={(e) => setToDate(e.target.value)} />
-          </div>
-        )}
+       {showFilters && (
+  <div className="grid gap-4 rounded-lg border border-slate-100 bg-slate-50 p-4 md:grid-cols-5 items-end">
+    {/* Expiry From */}
+    <div className="md:col-span-2">
+      <DateInput
+        label="Expiry From"
+        value={fromDate}
+        onChange={(e) => setFromDate(e.target.value)}
+      />
+    </div>
+
+    {/* Expiry Until */}
+    <div className="md:col-span-2">
+      <DateInput
+        label="Expiry Until"
+        value={toDate}
+        onChange={(e) => setToDate(e.target.value)}
+      />
+    </div>
+
+    {/* Clear button */}
+    <button
+      type="button"
+      onClick={() => {
+        setFromDate("");
+        setToDate("");
+      }}
+      disabled={!fromDate && !toDate}
+      className="h-10 w-fit self-end rounded-md border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+    >
+      Clear
+    </button>
+  </div>
+)}
+
 
         <div className="mt-4 overflow-x-auto">
           <table className="min-w-full text-sm">
