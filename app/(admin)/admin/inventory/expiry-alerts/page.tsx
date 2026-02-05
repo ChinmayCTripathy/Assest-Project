@@ -33,7 +33,7 @@ export default function ExpiryAlertsPage() {
   const [disposalReason, setDisposalReason] = useState("");
   const [disposalMethod, setDisposalMethod] = useState("");
   const [disposalDate, setDisposalDate] = useState(new Date().toISOString().split("T")[0]);
-  const [disposedBy, setDisposedBy] = useState("user.admin@osmcl.com");
+  const [disposedBy, setDisposedBy] = useState("System Admin");
   const [remarks, setRemarks] = useState("");
   const [confirmed, setConfirmed] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -105,6 +105,7 @@ export default function ExpiryAlertsPage() {
     setDisposalReason("");
     setDisposalMethod("");
     setDisposalDate(new Date().toISOString().split("T")[0]);
+    setDisposedBy("System Admin");
     setRemarks("");
     setConfirmed(false);
   };
