@@ -3,8 +3,9 @@
 import React, { useEffect, useState, useMemo } from "react";
 import ReactECharts from "echarts-for-react";
 import * as echarts from "echarts";
+import { useRouter } from "next/navigation"; // 1. Import useRouter
 import PageHeader from "../../../../components/PageHeader";
-import { AlertCircle, ArrowUpRight, CloudRain, Newspaper, Thermometer, TrendingUp } from "lucide-react";
+import { AlertCircle, TrendingUp, Package, ExternalLink } from "lucide-react";
 
 // Load Map Data
 import odishaMap from "../../../../../public/maps/odisha_districts.json";
@@ -18,16 +19,74 @@ interface RiskData {
 }
 
 export default function RiskForecastingPage() {
+    const router = useRouter(); // 2. Initialize Router
     const [data, setData] = useState<RiskData[]>([]);
     const [loading, setLoading] = useState(true);
     const [selectedDistrict, setSelectedDistrict] = useState<string | null>(null);
     const [view, setView] = useState<"map" | "detail">("map");
     const [detailData, setDetailData] = useState<any>(null);
-    const [selectedBlock, setSelectedBlock] = useState<any>(null); // For Drilldown Modal
+    const [selectedBlock, setSelectedBlock] = useState<any>(null);
+
+    const [inventoryData, setInventoryData] = useState<any[]>([]);
+    const [inventoryLoading, setInventoryLoading] = useState(false);
+    const [showInventory, setShowInventory] = useState(false);
+
+
+    const riskSummary = useMemo(() => {
+        const summary = {
+            critical: 0,
+            high: 0,
+            medium: 0,
+            low: 0,
+        };
+
+        detailData?.blocks?.forEach((block: any) => {
+            if (block.score >= 75) summary.critical++;
+            else if (block.score >= 50) summary.high++;
+            else if (block.score >= 30) summary.medium++;
+            else summary.low++;
+        });
+
+        return summary;
+    }, [detailData]);
+
+
+
+    const fetchInventoryForLocation = async (blockName: string, districtName: string) => {
+        setInventoryLoading(true);
+        setShowInventory(true);
+
+        try {
+            const base = (process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:4000/api").replace(/\/+$/g, "");
+
+            let url = `${base}/inventory/warehouse?`;
+
+            const params = new URLSearchParams();
+
+            if (blockName) params.append("block", blockName);
+            if (districtName) params.append("district", districtName);
+
+            url = url + params.toString();
+
+            const res = await fetch(url, {
+                headers: { "ngrok-skip-browser-warning": "true" },
+            });
+
+            const json = await res.json();
+
+            setInventoryData(json || []);
+
+        } catch (err) {
+            console.error("Failed to load inventory", err);
+            setInventoryData([]);
+        } finally {
+            setInventoryLoading(false);
+        }
+    };
+
 
     // Register Map
     useEffect(() => {
-        // Pre-process map data to ensure 'name' property exists for ECharts
         const mapData = JSON.parse(JSON.stringify(odishaMap));
         mapData.features.forEach((feature: any) => {
             feature.properties.name = feature.properties.district_name || feature.properties.dtname;
@@ -51,28 +110,18 @@ export default function RiskForecastingPage() {
         fetchRisk();
     }, []);
 
+
     const fetchDistrictDetails = async (district: string) => {
-        if (!district) {
-            console.error("Fetch aborted: No district provided");
-            return;
-        }
+        if (!district) return;
         setLoading(true);
         try {
             const base = (process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:4000/api").replace(/\/+$/g, "");
             const res = await fetch(`${base}/analytics/risk-forecast/${district}`, { headers: { "ngrok-skip-browser-warning": "true" } });
             if (!res.ok) {
-                const errorData = await res.json();
-                console.error("API Error:", errorData);
-                alert(`Failed to load details: ${errorData.error || res.statusText}`);
                 setLoading(false);
                 return;
             }
             const json = await res.json();
-            // Validate that we got a detail object, not a list array
-            if (Array.isArray(json)) {
-                console.error("Received list instead of detail object");
-                return;
-            }
             setDetailData(json);
             setView("detail");
         } catch (err) {
@@ -80,6 +129,17 @@ export default function RiskForecastingPage() {
         } finally {
             setLoading(false);
         }
+    };
+
+    // 3. Helper function to handle navigation with Query Params
+    const navigateToInventory = (blockName: string, districtName: string) => {
+        // Encode parameters to handle spaces
+        const params = new URLSearchParams();
+        if (blockName) params.set("block", blockName);
+        if (districtName) params.set("district", districtName);
+
+        // Navigate to the inventory page with the filter
+        router.push(`/admin/inventory/warehouse-inventory?${params.toString()}`);
     };
 
     const getOption = useMemo(() => {
@@ -109,7 +169,7 @@ export default function RiskForecastingPage() {
                 text: ["High Risk", "Low Risk"],
                 calculable: true,
                 inRange: {
-                    color: ["#22c55e", "#f59e0b", "#ef4444"] // Green -> Amber -> Red
+                    color: ["#22c55e", "#f59e0b", "#ef4444"]
                 }
             },
             series: [
@@ -118,49 +178,48 @@ export default function RiskForecastingPage() {
                     type: "map",
                     map: "OSMCL_ODISHA",
                     roam: true,
-
-                    // ✅ SHOW ALL DISTRICT NAMES
                     label: {
                         show: true,
                         color: "#1e293b",
                         fontSize: 10,
                         fontWeight: "bold"
                     },
-
                     emphasis: {
-                        label: {
-                            show: true,
-                            color: "#000",
-                            fontSize: 11
-                        },
-                        itemStyle: {
-                            areaColor: "#fde047" // Yellow highlight
-                        }
-                    },
-
-                    select: {
+                        label: { show: true, color: "#000", fontSize: 11 },
                         itemStyle: { areaColor: "#fde047" }
                     },
-
-                    data: data.map((d: any) => ({
-                        name: d.name,
-                        value: d.score
-                    }))
+                    select: { itemStyle: { areaColor: "#fde047" } },
+                    data: data.map((d: any) => ({ name: d.name, value: d.score }))
                 }
             ]
-
         };
     }, [data]);
 
     const displayedDistrict = selectedDistrict
         ? data.find((d: any) => d.name === selectedDistrict)
-        : data.sort((a: any, b: any) => b.score - a.score)[0]; // Default to highest risk
+        : data.sort((a: any, b: any) => b.score - a.score)[0];
 
     const onChartClick = (params: any) => {
         if (!params.name) return;
         setSelectedDistrict(params.name);
         fetchDistrictDetails(params.name);
     };
+
+    const filteredBlocks = useMemo(() => {
+        if (!detailData?.blocks) return [];
+
+        // 👇 agar block select nahi hai → sirf district ke blocks
+        if (!selectedBlock) {
+            return detailData.blocks;
+        }
+
+        // 👇 agar block select hai → sirf wahi block
+        return detailData.blocks.filter(
+            (block: any) => block.name === selectedBlock.name
+        );
+    }, [detailData, selectedBlock]);
+
+
 
     return (
         <div className="space-y-6">
@@ -197,6 +256,55 @@ export default function RiskForecastingPage() {
             ) : view === "detail" && detailData ? (
                 <div className="space-y-6">
                     <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+
+                        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 p-4">
+
+                            {/* Critical */}
+                            <div className="bg-red-50 border border-red-200 rounded-xl p-4">
+                                <h3 className="text-red-600 font-semibold">Critical Risk</h3>
+                                <div className="text-2xl font-bold text-red-700 mt-1">
+                                    {riskSummary.critical}
+                                </div>
+                                <p className="text-xs text-red-600 mt-1">
+                                    Score ≥ 75
+                                </p>
+                            </div>
+
+                            {/* High */}
+                            <div className="bg-orange-50 border border-orange-200 rounded-xl p-4">
+                                <h3 className="text-orange-600 font-semibold">High Risk</h3>
+                                <div className="text-2xl font-bold text-orange-700 mt-1">
+                                    {riskSummary.high}
+                                </div>
+                                <p className="text-xs text-orange-600 mt-1">
+                                    50 ≤ Score &lt; 75
+                                </p>
+                            </div>
+
+                            {/* Medium */}
+                            <div className="bg-yellow-50 border border-yellow-200 rounded-xl p-4">
+                                <h3 className="text-yellow-600 font-semibold">Medium Risk</h3>
+                                <div className="text-2xl font-bold text-yellow-700 mt-1">
+                                    {riskSummary.medium}
+                                </div>
+                                <p className="text-xs text-yellow-600 mt-1">
+                                    30 ≤ Score &lt; 50
+                                </p>
+                            </div>
+
+                            {/* Low */}
+                            <div className="bg-green-50 border border-green-200 rounded-xl p-4">
+                                <h3 className="text-green-600 font-semibold">Low Risk</h3>
+                                <div className="text-2xl font-bold text-green-700 mt-1">
+                                    {riskSummary.low}
+                                </div>
+                                <p className="text-xs text-green-600 mt-1">
+                                    Score &lt; 30
+                                </p>
+                            </div>
+
+                        </div>
+
                         <div className="p-6 border-b border-slate-100 flex justify-between items-center bg-slate-50">
                             <div>
                                 <h2 className="text-xl font-bold text-slate-800">Block-level Analysis</h2>
@@ -207,6 +315,50 @@ export default function RiskForecastingPage() {
                                     Total Blocks: {detailData.blocks?.length || 0}
                                 </span>
                             </div>
+                        </div>
+
+                        <div className="flex items-center gap-3 mb-4">
+                            <label className="text-sm font-semibold text-slate-600 ml-6">
+                                Select Block:
+                            </label>
+
+                            <select
+                                value={selectedBlock?.name || ""}
+                                onChange={(e) => {
+                                    const value = e.target.value;
+
+                                    if (!value) {
+                                        setSelectedBlock(null); // All blocks
+                                        return;
+                                    }
+
+                                    const blk = detailData.blocks.find(
+                                        (b: any) => b.name === value
+                                    );
+
+                                    setSelectedBlock(blk || null);
+                                }}
+                                className="px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                            >
+                                <option value="">All Blocks</option>
+
+                                {detailData.blocks.map((block: any) => (
+                                    <option key={block.name} value={block.name}>
+                                        {block.name}
+                                    </option>
+                                ))}
+                            </select>
+
+
+                            {selectedBlock && (
+                                <button
+                                    onClick={() => setSelectedBlock(null)}
+                                    className="text-xs text-blue-600 hover:underline"
+                                >
+                                    Clear
+                                </button>
+
+                            )}
                         </div>
 
                         <div className="overflow-x-auto">
@@ -221,7 +373,8 @@ export default function RiskForecastingPage() {
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-slate-100">
-                                    {detailData.blocks?.map((block: any, i: number) => (
+                                    {filteredBlocks.map((block: any, i: number) => (
+
                                         <tr key={i} className="hover:bg-slate-50/80 transition-colors">
                                             <td className="px-6 py-4">
                                                 <div className="font-bold text-slate-800">{block.name}</div>
@@ -254,8 +407,7 @@ export default function RiskForecastingPage() {
                                                     {block.facilities.map((fac: any, j: number) => (
                                                         <div key={j} className="flex items-center justify-between text-sm max-w-xs">
                                                             <span className="text-slate-600 flex items-center gap-2">
-                                                                <span className={`w-1.5 h-1.5 rounded-full ${fac.type === 'CHC' ? 'bg-blue-400' : 'bg-purple-400'
-                                                                    }`} />
+                                                                <span className={`w-1.5 h-1.5 rounded-full ${fac.type === 'CHC' ? 'bg-blue-400' : 'bg-purple-400'}`} />
                                                                 {fac.name}
                                                             </span>
                                                             <span className={`text-xs font-medium ${fac.status.includes('Critical') ? 'text-red-600 bg-red-50 px-1.5 py-0.5 rounded' :
@@ -269,12 +421,19 @@ export default function RiskForecastingPage() {
                                                 </div>
                                             </td>
                                             <td className="px-6 py-4 text-right">
-                                                <button
-                                                    onClick={() => setSelectedBlock(block)}
-                                                    className="px-3 py-1.5 text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 rounded-lg border border-blue-200"
-                                                >
-                                                    View Details
-                                                </button>
+                                                <div className="flex justify-end gap-2">
+                                                    <button
+                                                        onClick={() => {
+                                                            setSelectedBlock(block);
+                                                        }}
+
+                                                        className="px-3 py-1.5 text-xs font-semibold text-slate-600 bg-white hover:bg-slate-50 rounded-lg border border-slate-200"
+                                                    >
+                                                        Details
+                                                    </button>
+                                                    {/* 4. Navigate to Inventory from List */}
+
+                                                </div>
                                             </td>
                                         </tr>
                                     ))}
@@ -296,6 +455,52 @@ export default function RiskForecastingPage() {
                             />
                         </div>
                     </div>
+
+                    {showInventory && (
+                        <div className="bg-white rounded-xl border border-slate-200 p-4 mt-6">
+                            <div className="flex justify-between items-center mb-4">
+                                <h3 className="text-lg font-bold text-slate-800">
+                                    Inventory Items for {selectedBlock?.name}
+                                </h3>
+
+                                <button
+                                    onClick={() => setShowInventory(false)}
+                                    className="px-3 py-1 text-sm bg-red-50 text-red-600 rounded"
+                                >
+                                    Close
+                                </button>
+                            </div>
+
+                            {inventoryLoading ? (
+                                <p className="text-sm text-slate-500">Loading inventory...</p>
+                            ) : inventoryData.length === 0 ? (
+                                <p className="text-sm text-slate-500">No inventory data found for this location</p>
+                            ) : (
+                                <table className="w-full text-sm">
+                                    <thead>
+                                        <tr className="bg-slate-50 text-slate-600">
+                                            <th className="px-4 py-2 text-left">Item Name</th>
+                                            <th className="px-4 py-2">Quantity</th>
+                                            <th className="px-4 py-2">Expiry Date</th>
+                                            <th className="px-4 py-2">Status</th>
+                                        </tr>
+                                    </thead>
+
+                                    <tbody>
+                                        {inventoryData.map((item: any, index: number) => (
+                                            <tr key={index} className="border-t">
+                                                <td className="px-4 py-2">{item.itemName}</td>
+                                                <td className="px-4 py-2 text-center">{item.quantity}</td>
+                                                <td className="px-4 py-2 text-center">{item.expiryDate}</td>
+                                                <td className="px-4 py-2 text-center">{item.status}</td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            )}
+                        </div>
+                    )}
+
 
                     {/* Details Panel */}
                     <div className="space-y-6">
@@ -393,10 +598,21 @@ export default function RiskForecastingPage() {
                                 <h3 className="text-xl font-bold text-slate-800">{selectedBlock.name} Block</h3>
                                 <p className="text-sm text-slate-500">Risk Assessment & Issues List</p>
                             </div>
-                            <button onClick={() => setSelectedBlock(null)} className="p-2 hover:bg-slate-200 rounded-full">
-                                <span className="text-xl font-bold text-slate-500">×</span>
-                            </button>
+
+                            <div className="flex items-center gap-2">
+                                {/* View All Blocks */}
+
+
+                                {/* Close Modal */}
+                                <button
+                                    onClick={() => setSelectedBlock(null)}
+                                    className="p-2 hover:bg-slate-200 rounded-full"
+                                >
+                                    <span className="text-xl font-bold text-slate-500">×</span>
+                                </button>
+                            </div>
                         </div>
+
                         <div className="p-6 overflow-y-auto">
                             <div className="flex items-center gap-4 mb-6">
                                 <div className="flex-1 p-4 bg-slate-50 rounded-xl border border-slate-100 text-center">
@@ -406,8 +622,8 @@ export default function RiskForecastingPage() {
                                 <div className="flex-1 p-4 bg-slate-50 rounded-xl border border-slate-100 text-center">
                                     <div className="text-sm text-slate-500 mb-1">Risk Level</div>
                                     <div className={`text-lg font-bold ${selectedBlock.level === 'Critical' ? 'text-red-600' :
-                                            selectedBlock.level === 'High' ? 'text-orange-600' :
-                                                selectedBlock.level === 'Medium' ? 'text-yellow-600' : 'text-emerald-600'
+                                        selectedBlock.level === 'High' ? 'text-orange-600' :
+                                            selectedBlock.level === 'Medium' ? 'text-yellow-600' : 'text-emerald-600'
                                         }`}>{selectedBlock.level}</div>
                                 </div>
                             </div>
@@ -419,9 +635,9 @@ export default function RiskForecastingPage() {
                                         <div className="flex justify-between items-start mb-2">
                                             <div className="font-semibold text-slate-900">{fac.name}</div>
                                             <span className={`px-2 py-0.5 rounded text-xs font-medium ${fac.status.includes('Critical') ? 'bg-red-100 text-red-700' :
-                                                    fac.status.includes('Low') ? 'bg-amber-100 text-amber-700' :
-                                                        fac.status.includes('Maint') ? 'bg-orange-100 text-orange-700' :
-                                                            'bg-emerald-100 text-emerald-700'
+                                                fac.status.includes('Low') ? 'bg-amber-100 text-amber-700' :
+                                                    fac.status.includes('Maint') ? 'bg-orange-100 text-orange-700' :
+                                                        'bg-emerald-100 text-emerald-700'
                                                 }`}>
                                                 {fac.status}
                                             </span>
@@ -441,6 +657,11 @@ export default function RiskForecastingPage() {
                                     <p className="text-sm text-slate-500 text-center py-4">No facilities data available for this block.</p>
                                 )}
                             </div>
+                        </div>
+
+                        {/* 5. Navigate to Inventory from Modal */}
+                        <div className="p-4 border-t border-slate-100 bg-slate-50 flex justify-end">
+
                         </div>
                     </div>
                 </div>
