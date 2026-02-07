@@ -7,7 +7,7 @@ import { Filter, Info, Download, X } from "lucide-react";
 import { DateInput } from "@/app/components/DateInput";
 import jsPDF from "jspdf";
 import fs from 'fs';
-
+import autoTable from 'jspdf-autotable';
 
 
 type AuditEntry = { timestamp: string; user: string; action: string; details: string; ip: string; meta?: any };
@@ -86,6 +86,83 @@ export default function AuditLogPage() {
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10); // default 20 entries per page
 
+  const handleDownloadPdf = () => {
+  // 1. Initialize PDF
+  const doc = new jsPDF();
+
+  // 2. Add Title
+  doc.setFontSize(20);
+  doc.setFont("helvetica", "bold");
+  doc.text("Challan Report", 105, 15, { align: "center" });
+
+  // 3. Add Info Box (Gray Background)
+  // Coordinates: x=14, y=25, w=182, h=45
+  doc.setFillColor(249, 250, 251); // Gray-50 color
+  doc.setDrawColor(229, 231, 235); // Gray-200 border
+  doc.roundedRect(14, 25, 182, 45, 2, 2, "FD"); // FD = Fill & Draw
+
+  // 4. Add Metadata Text inside the box
+  doc.setFontSize(10);
+  doc.setFont("helvetica", "normal");
+  doc.setTextColor(55, 65, 81); // Dark gray text
+
+  const startX = 20;
+  let currentY = 35;
+  const lineHeight = 7;
+
+  // Ideally, use data from your 'selected' state here
+  // Example: selected?.id, selected?.from, etc.
+  doc.text(`Challan ID:      ${'CH-1767127431493'}`, startX, currentY);
+  doc.text(`FROM:             ${'Block Khordha Bhubaneswar'}`, startX, currentY + lineHeight);
+  doc.text(`TO:                 ${'Block Cuttack Salipur'}`, startX, currentY + (lineHeight * 2));
+  doc.text(`Initiated By:    ${'manoj.behera.admin.block@gmail.com'}`, startX, currentY + (lineHeight * 3));
+  doc.text(`Remark:           ${'To be redistributed'}`, startX, currentY + (lineHeight * 4));
+
+  // Date on the right side
+  doc.text(`Date & Time:   ${'31 Dec 2025, 02:13 am'}`, 120, currentY);
+
+  // 5. Add the Table
+  autoTable(doc, {
+    startY: 80,
+    head: [['Asset Name', 'Asset ID', 'Quantity', 'Unit', 'Remark']],
+    body: [
+      // Map your data here. Example:
+      ['Alcohol Wipes', 'Alcohol Wipes', '5', 'units', 'To be Redistributed'],
+    ],
+    // Match the navy blue header color from your design
+    headStyles: { fillColor: [10, 25, 61], textColor: 255, fontStyle: 'bold' },
+    styles: { fontSize: 9, cellPadding: 3 },
+    theme: 'grid',
+  });
+
+  // 6. Add Signatures
+  // Get the Y position after the table
+  const finalY = (doc as any).lastAutoTable.finalY + 30;
+  
+  doc.setFontSize(9);
+  doc.setTextColor(0, 0, 0);
+
+  // Helper to draw signature lines
+  const drawSignaturePlaceholder = (x: number, label: string, subLabel?: string) => {
+    doc.setDrawColor(200, 200, 200);
+    doc.rect(x, finalY - 15, 40, 15); // Empty box for signature
+    doc.text(label, x + 20, finalY + 5, { align: "center" });
+    if (subLabel) {
+      doc.setFontSize(8);
+      doc.setTextColor(100, 100, 100);
+      doc.text(subLabel, x + 20, finalY + 9, { align: "center" });
+      doc.setFontSize(9);
+      doc.setTextColor(0, 0, 0);
+    }
+  };
+
+  drawSignaturePlaceholder(20, "Authorized Signatory", "(Sender)");
+  drawSignaturePlaceholder(85, "Vehicle Driver Signature");
+  drawSignaturePlaceholder(150, "Receiver Signature", "(Store In-charge)");
+
+  // 7. Save the file
+  doc.save("Challan_Report.pdf");
+};
 
   // 1️⃣ Filtered entries
   const filtered = useMemo(() => {
@@ -434,60 +511,60 @@ export default function AuditLogPage() {
             </table>
 
             {/* Pagination Controls */}
-{/* Pagination Controls */}
-{filtered.length > pageSize && (
-  <div className="mt-4 flex items-center justify-between text-sm text-slate-700">
-    <div className="text-sm text-slate-700">
-      Showing{" "}
-      <span className="font-semibold">{(currentPage - 1) * pageSize + 1}</span>–
-      <span className="font-semibold">
-        {Math.min(currentPage * pageSize, filtered.length)}
-      </span>{" "}
-      of <span className="font-semibold">{filtered.length}</span> items
-    </div>
+            {/* Pagination Controls */}
+            {filtered.length > pageSize && (
+              <div className="mt-4 flex items-center justify-between text-sm text-slate-700">
+                <div className="text-sm text-slate-700">
+                  Showing{" "}
+                  <span className="font-semibold">{(currentPage - 1) * pageSize + 1}</span>–
+                  <span className="font-semibold">
+                    {Math.min(currentPage * pageSize, filtered.length)}
+                  </span>{" "}
+                  of <span className="font-semibold">{filtered.length}</span> items
+                </div>
 
-    <div className="flex items-center gap-2">
-      <button
-        onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))}
-        disabled={currentPage === 1}
-        className="rounded border px-2 py-1 disabled:opacity-50"
-      >
-        Previous
-      </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))}
+                    disabled={currentPage === 1}
+                    className="rounded border px-2 py-1 disabled:opacity-50"
+                  >
+                    Previous
+                  </button>
 
-      {(() => {
-        const maxVisible = 3;
-        let startPage = Math.max(currentPage - 1, 1);
-        let endPage = Math.min(startPage + maxVisible - 1, totalPages);
+                  {(() => {
+                    const maxVisible = 3;
+                    let startPage = Math.max(currentPage - 1, 1);
+                    let endPage = Math.min(startPage + maxVisible - 1, totalPages);
 
-        if (endPage - startPage + 1 < maxVisible) {
-          startPage = Math.max(endPage - maxVisible + 1, 1);
-        }
+                    if (endPage - startPage + 1 < maxVisible) {
+                      startPage = Math.max(endPage - maxVisible + 1, 1);
+                    }
 
-        return Array.from({ length: endPage - startPage + 1 }, (_, i) => startPage + i).map((page) => (
-          <button
-            key={page}
-            onClick={() => setCurrentPage(page)}
-            className={`rounded border px-3 py-1 ${currentPage === page
-              ? "bg-[#00133c] text-white"
-              : "bg-white hover:bg-slate-100"
-            }`}
-          >
-            {page}
-          </button>
-        ));
-      })()}
+                    return Array.from({ length: endPage - startPage + 1 }, (_, i) => startPage + i).map((page) => (
+                      <button
+                        key={page}
+                        onClick={() => setCurrentPage(page)}
+                        className={`rounded border px-3 py-1 ${currentPage === page
+                          ? "bg-[#00133c] text-white"
+                          : "bg-white hover:bg-slate-100"
+                          }`}
+                      >
+                        {page}
+                      </button>
+                    ));
+                  })()}
 
-      <button
-        onClick={() => setCurrentPage((p) => Math.min(p + 1, totalPages))}
-        disabled={currentPage === totalPages}
-        className="rounded border px-2 py-1 disabled:opacity-50"
-      >
-        Next
-      </button>
-    </div>
-  </div>
-)}
+                  <button
+                    onClick={() => setCurrentPage((p) => Math.min(p + 1, totalPages))}
+                    disabled={currentPage === totalPages}
+                    className="rounded border px-2 py-1 disabled:opacity-50"
+                  >
+                    Next
+                  </button>
+                </div>
+              </div>
+            )}
 
 
           </div>
@@ -511,20 +588,20 @@ export default function AuditLogPage() {
                 <p className="text-lg font-semibold text-slate-900">{selected.action}</p>
               </div>
               <div className="flex items-center gap-2">
-                <button
-                  onClick={handleExportSingleCSV}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-green-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-green-700"
-                >
-                  <Download className="h-3.5 w-3.5" />
-                  Export
-                </button>
-                <button
-                  onClick={() => setSelected(null)}
-                  className="rounded-full border border-slate-200 px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                >
-                  Close
-                </button>
-              </div>
+  <button
+    onClick={handleDownloadPdf}
+    className="inline-flex items-center gap-1.5 rounded-lg bg-green-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-green-700"
+  >
+    <Download className="h-3.5 w-3.5" />
+    Download PDF
+  </button>
+  <button
+    onClick={() => setSelected(null)}
+    className="rounded-full border border-slate-200 p-1.5 text-slate-700 hover:bg-slate-50"
+  >
+    <X className="h-4 w-4" />
+  </button>
+</div>
             </div>
 
             <div className="space-y-2 text-sm text-slate-700">
