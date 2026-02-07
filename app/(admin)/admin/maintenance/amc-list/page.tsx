@@ -394,7 +394,8 @@ export default function AmcListPage() {
               </div>
             </div>
             {showFilters && (
-              <div className="mt-2 grid gap-2 rounded-xl border border-slate-100 bg-slate-50 p-3 md:grid-cols-2 lg:grid-cols-4">
+              <div className="mt-2 grid gap-3 rounded-xl border border-slate-100 bg-slate-50 p-3 md:grid-cols-2 lg:grid-cols-5">
+
                 <select
                   className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
                   value={statusFilter}
@@ -405,11 +406,37 @@ export default function AmcListPage() {
                   <option value="expiring">Expiring Soon</option>
                   <option value="expired">Expired</option>
                 </select>
-                <DateInput value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
-                <DateInput value={toDate} onChange={(e) => setToDate(e.target.value)} />
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    Start Date
+                  </label>
+                  <DateInput value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    End Date
+                  </label>
+                  <DateInput value={toDate} onChange={(e) => setToDate(e.target.value)} />
+                </div>
+
+                <div className="flex items-end">
+                  <button
+                    onClick={() => {
+                      setStatusFilter("");
+                      setFromDate("");
+                      setToDate("");
+                      setCurrentPage(1);
+                    }}
+                    className="w-32 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100"
+                  >
+                    Reset
+                  </button>
+                </div>
+
               </div>
             )}
-
           </>
         ) : (
           /* SCHEDULE LIST */
@@ -716,7 +743,7 @@ export default function AmcListPage() {
               })()}
 
               {/* Edit Button for AMC */}
-              {role !== "auditor" && (
+              {/* {role !== "auditor" && (
                 <button
                   className="mt-2 w-full rounded-lg border border-slate-200 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
                   onClick={() => {
@@ -741,7 +768,7 @@ export default function AmcListPage() {
                 >
                   Edit AMC Details
                 </button>
-              )}
+              )} */}
 
             </div>
 
@@ -884,7 +911,7 @@ export default function AmcListPage() {
                     setIsIdLocked(false);
                   }}
                 >
-                  ✕ Close
+                  ✕ 
                 </button>
               </div>
 
@@ -938,7 +965,7 @@ export default function AmcListPage() {
 
                 {/* Vendor Name */}
                 <div>
-                  <label className="text-sm font-semibold text-slate-800">Vendor</label>
+                  <label className="text-sm font-semibold text-slate-800">Vendor Name</label>
                   <input
                     className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
                     value={newAmc.vendor}
@@ -1004,7 +1031,7 @@ export default function AmcListPage() {
 
 
               <div className="mt-4 flex justify-end gap-2">
-                <button
+                {/* <button
                   className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700"
                   onClick={() => {
                     setIsEditing(false);
@@ -1019,7 +1046,7 @@ export default function AmcListPage() {
                   }}
                 >
                   Cancel
-                </button>
+                </button> */}
                 <button
                   className="rounded-lg bg-[#00133c] px-4 py-2 text-sm font-semibold text-white"
                   onClick={async () => {
@@ -1180,7 +1207,7 @@ export default function AmcListPage() {
                   className="text-sm text-slate-600 hover:text-slate-800"
                   onClick={() => setVendorDetail(null)}
                 >
-                  ✕ Close
+                  ✕ 
                 </button>
               </div>
 

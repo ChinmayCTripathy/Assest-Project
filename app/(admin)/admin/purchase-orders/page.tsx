@@ -282,40 +282,40 @@ export default function PurchaseOrdersPage() {
           </div>
         </div>
 
-       {showFilters && (
-  <div className="grid gap-4 rounded-lg border border-slate-100 bg-slate-50 p-4 md:grid-cols-5 items-end">
-    {/* Expiry From */}
-    <div className="md:col-span-2">
-      <DateInput
-        label="Expiry From"
-        value={fromDate}
-        onChange={(e) => setFromDate(e.target.value)}
-      />
-    </div>
+        {showFilters && (
+          <div className="grid gap-4 rounded-lg border border-slate-100 bg-slate-50 p-4 md:grid-cols-5 items-end">
+            {/* Expiry From */}
+            <div className="md:col-span-2">
+              <DateInput
+                label="Expiry From"
+                value={fromDate}
+                onChange={(e) => setFromDate(e.target.value)}
+              />
+            </div>
 
-    {/* Expiry Until */}
-    <div className="md:col-span-2">
-      <DateInput
-        label="Expiry Until"
-        value={toDate}
-        onChange={(e) => setToDate(e.target.value)}
-      />
-    </div>
+            {/* Expiry Until */}
+            <div className="md:col-span-2">
+              <DateInput
+                label="Expiry Until"
+                value={toDate}
+                onChange={(e) => setToDate(e.target.value)}
+              />
+            </div>
 
-    {/* Clear button */}
-    <button
-      type="button"
-      onClick={() => {
-        setFromDate("");
-        setToDate("");
-      }}
-      disabled={!fromDate && !toDate}
-      className="h-10 w-fit self-end rounded-md border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50"
-    >
-      Clear
-    </button>
-  </div>
-)}
+            {/* Clear button */}
+            <button
+              type="button"
+              onClick={() => {
+                setFromDate("");
+                setToDate("");
+              }}
+              disabled={!fromDate && !toDate}
+              className="h-10 w-fit self-end rounded-md border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+            >
+              Clear
+            </button>
+          </div>
+        )}
 
 
         <div className="mt-6 mb-2 text-xs font-medium text-slate-500">
@@ -461,10 +461,10 @@ export default function PurchaseOrdersPage() {
             {/* Cross button at top-right */}
             <button
               onClick={closeDetails}
-              className="absolute top-3 right-3 text-slate-500 hover:text-slate-900 transition"
+              className="absolute top-3 right-3 flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 bg-white text-3xl text-slate-500 hover:bg-slate-50 hover:text-slate-900 transition"
               title="Close"
             >
-              &times;
+              <span className="pb-1 leading-none">&times;</span>
             </button>
 
             <h2 className="text-xl font-bold text-slate-900 mb-6 text-center">

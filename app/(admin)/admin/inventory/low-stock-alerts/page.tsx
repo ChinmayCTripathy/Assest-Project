@@ -6,7 +6,7 @@ import PageHeader from "@/app/components/PageHeader";
 import { useRouter } from "next/navigation";
 import * as XLSX from "xlsx";
 import { Download } from "lucide-react";
-
+import { X } from 'lucide-react';
 
 type LowStockItem = {
   item: string;
@@ -239,8 +239,6 @@ export default function LowStockAlertsPage() {
 
             </div>
           </div>
-
-
           {/* Clear Search Button */}
           {searchQuery && (
             <button
@@ -352,8 +350,8 @@ export default function LowStockAlertsPage() {
                     key={page}
                     onClick={() => setCurrentPage(page)}
                     className={`rounded border px-3 py-1 ${currentPage === page
-                        ? "bg-slate-900 text-white"
-                        : "bg-white hover:bg-slate-100"
+                      ? "bg-slate-900 text-white"
+                      : "bg-white hover:bg-slate-100"
                       }`}
                   >
                     {page}
@@ -378,20 +376,26 @@ export default function LowStockAlertsPage() {
       </Card>
 
       {/* Create PO Modal - unchanged */}
-      {/* Create PO Modal - 100% WORKING Click Outside + Perfect Center */}
       {isModalOpen && selectedItem && (
-        // Backdrop (dark overlay) - clicking here closes the modal
         <div
-          className="fixed inset-0 z-50 bg-black/50 px-4 overflow-y-auto"
-          onClick={closeModal}  // ← Click anywhere on backdrop → close
+          className="fixed inset-0 z-50 overflow-y-auto bg-black/50 px-4"
+          onClick={closeModal}
         >
           {/* Centering container */}
-          <div className="min-h-screen flex items-center justify-center py-8">
-            {/* Modal box - clicks inside do NOT close */}
+          <div className="flex min-h-screen items-center justify-center py-8">
+
+            {/* Modal box - Added 'relative' here */}
             <div
-              className="w-full max-w-lg rounded-xl bg-white p-6 shadow-2xl"
-              onClick={(e) => e.stopPropagation()}  // ← Prevents closing when clicking inside
+              className="relative w-full max-w-lg rounded-xl bg-white p-6 shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
             >
+              <button
+                onClick={closeModal}
+                className="absolute right-4 top-4 rounded-full p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition"
+              >
+                <X className="h-5 w-5" />
+              </button>
+
               <h2 className="mb-5 text-xl font-bold text-slate-900">Create Purchase Order</h2>
 
               <div className="space-y-4">
@@ -482,12 +486,6 @@ export default function LowStockAlertsPage() {
               </div>
 
               <div className="mt-6 flex justify-end gap-3">
-                <button
-                  onClick={closeModal}
-                  className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                >
-                  Cancel
-                </button>
                 <button
                   onClick={createPO}
                   className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 transition"

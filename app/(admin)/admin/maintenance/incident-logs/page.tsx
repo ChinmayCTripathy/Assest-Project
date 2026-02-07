@@ -344,9 +344,9 @@ export default function IncidentLogsPage() {
                                         disabled={amcExpired}
                                     >
                                         <option>Observation</option>
-                                        <option>Warning</option>
-                                        <option>Error</option>
-                                        <option>Breakdown</option>
+                                        <option>Minor Issue</option>
+                                        <option>Functional Error</option>
+                                        <option>Equipment Breakdown</option>
                                     </select>
                                 </div>
 
@@ -365,7 +365,7 @@ export default function IncidentLogsPage() {
                                     <label className="block text-sm font-semibold text-slate-700 mb-1">Reported By</label>
                                     <input
                                         className="w-full p-2 border border-slate-300 rounded-lg text-sm disabled:bg-slate-50 disabled:text-slate-400"
-                                        placeholder="Technician Name / ID"
+                                        placeholder="Enter Name"
                                         value={form.reportedBy}
                                         onChange={e => setForm({ ...form, reportedBy: e.target.value })}
                                         disabled={amcExpired}

@@ -67,74 +67,74 @@ export default function StockInPage() {
   const normalizeNumberInput = (value: string) => value.replace(/[^\d]/g, "");
   const normalizeDecimalInput = (value: string) => value.replace(/[^\d.]/g, "");
   const normalizeName = (value: string) => value.trim().toLowerCase();
-const handleStockInClick = async () => {
-  setMessage(null);
-  setFormError(null);
-  
-  // Ensure batch confirmation
-  if (!ensureBatchConfirmed("submit")) return;
+  const handleStockInClick = async () => {
+    setMessage(null);
+    setFormError(null);
 
-  // Validate receipt
-  if (!receipt.receiptDate || !receipt.vendorName || !receipt.vendorContact || !receipt.warehouseLocation) {
-    setFormError("Receipt Date, Vendor Name, Vendor Contact, and Warehouse Location are required.");
-    return;
-  }
-  if (!/^\d{10}$/.test(receipt.vendorContact)) {
-    setFormError("Vendor Contact must be a 10-digit phone number.");
-    return;
-  }
+    // Ensure batch confirmation
+    if (!ensureBatchConfirmed("submit")) return;
 
-  setSaving(true);
-  try {
-    const userEmail = sessionStorage.getItem("userEmail") || localStorage.getItem("userEmail") || "";
-    const userRole = sessionStorage.getItem("userRole") || localStorage.getItem("userRole") || "";
-    const userLevel = sessionStorage.getItem("userLevel") || localStorage.getItem("userLevel") || "";
+    // Validate receipt
+    if (!receipt.receiptDate || !receipt.vendorName || !receipt.vendorContact || !receipt.warehouseLocation) {
+      setFormError("Receipt Date, Vendor Name, Vendor Contact, and Warehouse Location are required.");
+      return;
+    }
+    if (!/^\d{10}$/.test(receipt.vendorContact)) {
+      setFormError("Vendor Contact must be a 10-digit phone number.");
+      return;
+    }
 
-    const res = await fetch(`${base}/inventory/stock-in`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "ngrok-skip-browser-warning": "true",
-        ...(userEmail ? { "x-user-email": userEmail } : {}),
-        ...(userRole ? { "x-user-role": userRole } : {}),
-        ...(userLevel ? { "x-user-level": userLevel } : {}),
-      },
-      body: JSON.stringify({
-        ...receipt,
-        items: items.map((i) => ({
-          name: i.name,
-          quantity: Number(i.quantity),
-          unit: i.unit,
-          batchNumber: (i as any).batch || (i as any).batchNumber,
-          expiryDate: (i as any).expiry || (i as any).expiryDate,
-          minRequired: Number((i as any).minRequired),
-          reorderPoint: Number((i as any).reorderPoint),
-          maxLimit: Number((i as any).maxRecommended),
-          category: (i as any).category,
-          value: Number((i as any).value),
-          batches: Array.isArray(i.batches)
-            ? i.batches.map((batch) => ({
+    setSaving(true);
+    try {
+      const userEmail = sessionStorage.getItem("userEmail") || localStorage.getItem("userEmail") || "";
+      const userRole = sessionStorage.getItem("userRole") || localStorage.getItem("userRole") || "";
+      const userLevel = sessionStorage.getItem("userLevel") || localStorage.getItem("userLevel") || "";
+
+      const res = await fetch(`${base}/inventory/stock-in`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "ngrok-skip-browser-warning": "true",
+          ...(userEmail ? { "x-user-email": userEmail } : {}),
+          ...(userRole ? { "x-user-role": userRole } : {}),
+          ...(userLevel ? { "x-user-level": userLevel } : {}),
+        },
+        body: JSON.stringify({
+          ...receipt,
+          items: items.map((i) => ({
+            name: i.name,
+            quantity: Number(i.quantity),
+            unit: i.unit,
+            batchNumber: (i as any).batch || (i as any).batchNumber,
+            expiryDate: (i as any).expiry || (i as any).expiryDate,
+            minRequired: Number((i as any).minRequired),
+            reorderPoint: Number((i as any).reorderPoint),
+            maxLimit: Number((i as any).maxRecommended),
+            category: (i as any).category,
+            value: Number((i as any).value),
+            batches: Array.isArray(i.batches)
+              ? i.batches.map((batch) => ({
                 batchNumber: batch.batchNumber,
                 quantity: Number(batch.quantity),
                 expiryDate: batch.expiryDate,
               }))
-            : [],
-        })),
-      }),
-    });
+              : [],
+          })),
+        }),
+      });
 
-    if (!res.ok) throw new Error("Failed to save stock in");
+      if (!res.ok) throw new Error("Failed to save stock in");
 
-    setMessage("Stock in recorded successfully.");
+      setMessage("Stock in recorded successfully.");
 
-    // Redirect to warehouse inventory page
-    router.push("/admin/inventory/warehouse-inventory");
-  } catch (err) {
-    setMessage("Failed to record stock in");
-  } finally {
-    setSaving(false);
-  }
-};
+      // Redirect to warehouse inventory page
+      router.push("/admin/inventory/warehouse-inventory");
+    } catch (err) {
+      setMessage("Failed to record stock in");
+    } finally {
+      setSaving(false);
+    }
+  };
 
 
   const normalizeExpiry = (value: string) => {
@@ -250,17 +250,17 @@ const handleStockInClick = async () => {
     const item = items[idx];
     const existing = item?.batches?.length
       ? item.batches.map((batch) => ({
-          batchNumber: batch.batchNumber,
-          quantity: String(batch.quantity),
-          expiryDate: batch.expiryDate,
-        }))
+        batchNumber: batch.batchNumber,
+        quantity: String(batch.quantity),
+        expiryDate: batch.expiryDate,
+      }))
       : [
-          {
-            batchNumber: (item as any)?.batch || (item as any)?.batchNumber || "",
-            quantity: String(item?.quantity || ""),
-            expiryDate: (item as any)?.expiry || (item as any)?.expiryDate || "",
-          },
-        ];
+        {
+          batchNumber: (item as any)?.batch || (item as any)?.batchNumber || "",
+          quantity: String(item?.quantity || ""),
+          expiryDate: (item as any)?.expiry || (item as any)?.expiryDate || "",
+        },
+      ];
     setBatchRows(existing);
     setBatchError(null);
     setBatchDialogIdx(idx);
@@ -326,12 +326,12 @@ const handleStockInClick = async () => {
       const hasBatch = String((current as any)?.batch || (current as any)?.batchNumber || "").trim() || (current as any)?.expiry;
       const batches = hasBatch
         ? [
-            {
-              batchNumber: String((current as any)?.batch || (current as any)?.batchNumber || "N/A").trim() || "N/A",
-              quantity: Number(current?.quantity || 0) || 0,
-              expiryDate: (current as any)?.expiry || (current as any)?.expiryDate || "",
-            },
-          ]
+          {
+            batchNumber: String((current as any)?.batch || (current as any)?.batchNumber || "N/A").trim() || "N/A",
+            quantity: Number(current?.quantity || 0) || 0,
+            expiryDate: (current as any)?.expiry || (current as any)?.expiryDate || "",
+          },
+        ]
         : [];
       next[idx] = {
         ...current,
@@ -508,10 +508,10 @@ const handleStockInClick = async () => {
             value: Number((i as any).value),
             batches: Array.isArray(i.batches)
               ? i.batches.map((batch) => ({
-                  batchNumber: batch.batchNumber,
-                  quantity: Number(batch.quantity),
-                  expiryDate: batch.expiryDate,
-                }))
+                batchNumber: batch.batchNumber,
+                quantity: Number(batch.quantity),
+                expiryDate: batch.expiryDate,
+              }))
               : [],
           })),
         }),
@@ -819,46 +819,46 @@ const handleStockInClick = async () => {
               </div>
             ))}
           </div>
-          
+
           {/* Stock In button at bottom right */}
         </Card>
         <div className="space-y-4">
-<Card className="p-4">
-  <h3 className="text-lg font-semibold text-slate-900">Form Actions</h3>
-  <div className="mt-3 space-y-2">
-    <button
-      onClick={submit}
-      disabled={saving}
-      className="w-full rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
-    >
-      {saving ? "Saving..." : "Record Stock In"}
-    </button>
-    <button
-      onClick={() => {
-        // Reset all form fields
-        setReceipt({
-          receiptDate: "",
-          vendorName: "",
-          vendorContact: "",
-          invoiceNumber: "",
-          warehouseLocation: "",
-        });
-        setItems([createItem()]); // Reset items to single default item
-        setFormError(null);
-        setMessage(null);
-        setBatchDialogIdx(null);
-        setBatchPromptIdx(null);
-        setBatchRows([]);
-        setBatchError(null);
-      }}
-      className="w-full rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700"
-    >
-      Clear
-    </button>
-    {formError && <p className="text-xs text-rose-600">{formError}</p>}
-    {message && <p className="text-xs text-slate-600">{message}</p>}
-  </div>
-</Card>
+          <Card className="p-4">
+            <h3 className="text-lg font-semibold text-slate-900">Form Actions</h3>
+            <div className="mt-3 space-y-2">
+              <button
+                onClick={submit}
+                disabled={saving}
+                className="w-full rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+              >
+                {saving ? "Saving..." : "Record Stock In"}
+              </button>
+              <button
+                onClick={() => {
+                  // Reset all form fields
+                  setReceipt({
+                    receiptDate: "",
+                    vendorName: "",
+                    vendorContact: "",
+                    invoiceNumber: "",
+                    warehouseLocation: "",
+                  });
+                  setItems([createItem()]); // Reset items to single default item
+                  setFormError(null);
+                  setMessage(null);
+                  setBatchDialogIdx(null);
+                  setBatchPromptIdx(null);
+                  setBatchRows([]);
+                  setBatchError(null);
+                }}
+                className="w-full rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700"
+              >
+                Clear
+              </button>
+              {formError && <p className="text-xs text-rose-600">{formError}</p>}
+              {message && <p className="text-xs text-slate-600">{message}</p>}
+            </div>
+          </Card>
 
           <Card className="p-4">
             <h3 className="text-lg font-semibold text-slate-900">Guidelines</h3>
@@ -897,93 +897,183 @@ const handleStockInClick = async () => {
       {batchDialogIdx !== null && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 px-4">
           <Card className="w-full max-w-2xl p-6">
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <h3 className="text-lg font-semibold text-slate-900">Add more batches</h3>
-                <p className="text-sm text-slate-600">
-                  Item: {items[batchDialogIdx]?.name || "Unnamed Item"}
-                </p>
-              </div>
-            </div>
-            <div className="mt-4 space-y-3">
-              {batchRows.map((row, rowIdx) => (
-                <div key={rowIdx} className="grid gap-3 md:grid-cols-3">
-                  <div>
-                    <label className="text-xs font-semibold text-slate-700">Batch Number</label>
-                    <input
-                      className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
-                      inputMode="numeric"
-                      value={row.batchNumber}
-                      onChange={(e) =>
-                        setBatchRows((prev) => {
-                          const next = [...prev];
-                          next[rowIdx] = { ...next[rowIdx], batchNumber: normalizeNumberInput(e.target.value) };
-                          return next;
-                        })
-                      }
-                    />
-                  </div>
-                  <div>
-                    <label className="text-xs font-semibold text-slate-700">Quantity</label>
-                    <input
-                      className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
-                      inputMode="numeric"
-                      value={row.quantity}
-                      onChange={(e) =>
-                        setBatchRows((prev) => {
-                          const next = [...prev];
-                          next[rowIdx] = { ...next[rowIdx], quantity: normalizeNumberInput(e.target.value) };
-                          return next;
-                        })
-                      }
-                    />
-                  </div>
-                  <div>
-                    <label className="text-xs font-semibold text-slate-700">Expiry Date</label>
-                    <div className="mt-1">
-                      <DateInput
-                        value={row.expiryDate}
-                        onChange={(e) =>
-                          setBatchRows((prev) => {
-                            const next = [...prev];
-                            next[rowIdx] = { ...next[rowIdx], expiryDate: e.target.value };
-                            return next;
-                          })
-                        }
-                      />
+            {/* --- CALCULATION LOGIC START --- */}
+            {(() => {
+              const currentItem = items[batchDialogIdx];
+              const totalRequired = Number(currentItem?.quantity) || 0;
+
+              // Sum up all quantities currently in the batch rows
+              const currentAllocated = batchRows.reduce(
+                (sum, row) => sum + (Number(row.quantity) || 0),
+                0
+              );
+
+              // Calculate remaining
+              const remaining = totalRequired - currentAllocated;
+              const isOverLimit = remaining < 0;
+
+              return (
+                <>
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="w-full">
+                      <h3 className="text-lg font-semibold text-slate-900">
+                        Add more batches
+                      </h3>
+                      <p className="text-sm text-slate-600 mb-3">
+                        Item: {currentItem?.name || "Unnamed Item"}
+                      </p>
+
+                      {/* --- EDITABLE STATUS BAR --- */}
+                      <div className="flex flex-wrap items-center gap-4 rounded-lg bg-slate-50 p-3 border border-slate-100">
+
+                        {/* Total Required Input (Currently Commented Out) */}
+                        {/* <div className="flex items-center gap-2"> ... </div> */}
+
+                        {/* --- REMOVED THE DIVIDER LINE HERE --- */}
+
+                        <div
+                          className={`text-sm ${isOverLimit
+                            ? "font-bold text-rose-600"
+                            : "text-emerald-600 font-medium"
+                            }`}
+                        >
+                          Total Quantity: {currentAllocated}
+                        </div>
+
+                        <div className="h-6 w-px bg-slate-300 hidden sm:block"></div>
+
+                        <div
+                          className={`text-sm font-bold ${isOverLimit ? "text-rose-600" : "text-blue-600"
+                            }`}
+                        >
+                          {isOverLimit
+                            ? `Exceeded by: ${Math.abs(remaining)}`
+                            : `Remaining: ${remaining}`}
+                        </div>
+                      </div>
                     </div>
                   </div>
-                </div>
-              ))}
-              <button
-                onClick={() =>
-                  setBatchRows((prev) => [...prev, { batchNumber: "", quantity: "", expiryDate: "" }])
-                }
-                className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700"
-              >
-                + Add Another Batch
-              </button>
-              {batchError && <p className="text-sm text-rose-600">{batchError}</p>}
-            </div>
-            <div className="mt-4 flex justify-end gap-2">
-              <button
-                onClick={saveBatchRows}
-                className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white"
-              >
-                Save
-              </button>
-              <button
-                onClick={() => {
-                  setBatchDialogIdx(null);
-                  setBatchRows([]);
-                  setBatchError(null);
-                  setPendingAction(null);
-                }}
-                className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700"
-              >
-                Cancel
-              </button>
-            </div>
+
+                  <div className="mt-4 space-y-3">
+                    {batchRows.map((row, rowIdx) => (
+                      <div key={rowIdx} className="grid gap-3 md:grid-cols-3">
+                        <div>
+                          <label className="text-xs font-semibold text-slate-700">
+                            Batch Number
+                          </label>
+                          <input
+                            className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                            inputMode="numeric"
+                            value={row.batchNumber}
+                            onChange={(e) =>
+                              setBatchRows((prev) => {
+                                const next = [...prev];
+                                next[rowIdx] = {
+                                  ...next[rowIdx],
+                                  batchNumber: normalizeNumberInput(e.target.value),
+                                };
+                                return next;
+                              })
+                            }
+                          />
+                        </div>
+                        <div>
+                          <label className="text-xs font-semibold text-slate-700">
+                            Quantity
+                          </label>
+                          <input
+                            className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm ${isOverLimit
+                              ? "border-rose-300 bg-rose-50 focus:border-rose-500 focus:ring-rose-500"
+                              : "border-slate-200"
+                              }`}
+                            inputMode="numeric"
+                            value={row.quantity}
+                            onChange={(e) =>
+                              setBatchRows((prev) => {
+                                const next = [...prev];
+                                next[rowIdx] = {
+                                  ...next[rowIdx],
+                                  quantity: normalizeNumberInput(e.target.value),
+                                };
+                                return next;
+                              })
+                            }
+                          />
+                        </div>
+                        <div>
+                          <label className="text-xs font-semibold text-slate-700">
+                            Expiry Date
+                          </label>
+                          <div className="mt-1">
+                            <DateInput
+                              value={row.expiryDate}
+                              onChange={(e) =>
+                                setBatchRows((prev) => {
+                                  const next = [...prev];
+                                  next[rowIdx] = {
+                                    ...next[rowIdx],
+                                    expiryDate: e.target.value,
+                                  };
+                                  return next;
+                                })
+                              }
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+
+                    <button
+                      onClick={() => {
+                        setBatchRows((prev) => [
+                          ...prev,
+                          { batchNumber: "", quantity: "", expiryDate: "" },
+                        ]);
+                      }}
+                      className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                    >
+                      + Add Another Batch
+                    </button>
+
+                    {isOverLimit && (
+                      <p className="text-sm font-medium text-rose-600">
+                        ⚠️ Total allocated ({currentAllocated}) exceeds Required (
+                        {totalRequired}). Please update the Total Required or reduce
+                        batch quantities.
+                      </p>
+                    )}
+
+                    {batchError && (
+                      <p className="text-sm text-rose-600">{batchError}</p>
+                    )}
+                  </div>
+
+                  <div className="mt-4 flex justify-end gap-2">
+                    <button
+                      onClick={saveBatchRows}
+                      disabled={isOverLimit}
+                      className={`rounded-lg px-4 py-2 text-sm font-semibold text-white transition ${isOverLimit
+                        ? "cursor-not-allowed bg-slate-300"
+                        : "bg-emerald-600 hover:bg-emerald-700"
+                        }`}
+                    >
+                      Save
+                    </button>
+                    <button
+                      onClick={() => {
+                        setBatchDialogIdx(null);
+                        setBatchRows([]);
+                        setBatchError(null);
+                        setPendingAction(null);
+                      }}
+                      className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </>
+              );
+            })()}
           </Card>
         </div>
       )}
