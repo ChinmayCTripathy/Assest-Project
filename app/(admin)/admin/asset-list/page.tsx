@@ -49,13 +49,19 @@ type ForwardItem = {
 
 const downloadAssetPDF = (asset: any) => {
   const doc = new jsPDF();
-  doc.setFontSize(16);
-  doc.text("Asset Details", 14, 20);
+  
+  /* ================= TITLE ================= */
+  doc.setFontSize(18);
+  // 105 is the middle of an A4 page (210mm / 2)
+  doc.text("Asset Details", 105, 20, { align: "center" });
+
+  /* ================= BODY ================= */
   doc.setFontSize(11);
-  let y = 35;
+  let y = 40; // Increased starting Y to give the title breathing room
+  const marginX = 14;
 
   const addLine = (label: string, value: string) => {
-    doc.text(`${label}: ${value}`, 14, y);
+    doc.text(`${label}: ${value}`, marginX, y);
     y += 8;
   };
 
@@ -65,20 +71,26 @@ const downloadAssetPDF = (asset: any) => {
   addLine("Category", asset.category);
   addLine("Location", asset.location);
   addLine("Level", asset.level || "State");
+  
   if (asset.district) addLine("District", asset.district);
   if (asset.block) addLine("Block", asset.block);
+  
   addLine("Status", asset.status);
   addLine("Quantity", String(asset.quantity ?? 1));
 
-  // Clean the value
+  // Clean and Format Currency
   const cleanedValue = (asset.value || "").replace(/[^\d.,]/g, "");
-addLine("Value per Unit", `Rs. ${cleanedValue}`);
+  addLine("Value per Unit", `Rs. ${cleanedValue}`);
 
   const value = parseFloat(cleanedValue.replace(/,/g, "")) || 0;
   const qty = asset.quantity ?? 1;
   const total = value * qty;
-addLine("Total Value", `Rs. ${total.toFixed(2)}`);
+  
+  // Format total with commas for better readability
+  const formattedTotal = total.toLocaleString('en-IN', { minimumFractionDigits: 2 });
+  addLine("Total Value", `Rs. ${formattedTotal}`);
 
+  /* ================= SAVE ================= */
   doc.save(`Asset_${asset.id}.pdf`);
 };
 
@@ -1124,7 +1136,7 @@ export default function AssetListPage() {
           >
             {/* Header */}
             <div className="flex items-center justify-between">
-              <h3 className="text-lg font-semibold text-slate-900">
+              <h3 className="text-lg font-semibold text-slate-900 text-center">
                 Asset Details
               </h3>
 
