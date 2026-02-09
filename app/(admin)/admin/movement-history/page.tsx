@@ -72,61 +72,59 @@ export default function MovementHistoryPage() {
   });
 
   const downloadHistoryPdf = () => {
-    if (!historyModalAsset) return;
+    if (!historyModalAsset) return; // 👈 TS safety guard
 
-    const doc = new jsPDF("l", "pt", "a4");
+    const doc = new jsPDF("landscape", "mm", "a4");
 
+    doc.setFont("helvetica", "bold");
     doc.setFontSize(16);
-    doc.text(
-      `Asset Movement History - ${historyModalAsset.assetName}`,
-      40,
-      40
-    );
+    doc.text("Asset Movement History", 148, 20, { align: "center" });
 
-    doc.setFontSize(11);
-    doc.text(`Asset ID: ${historyModalAsset.assetId}`, 40, 60);
+    doc.setFontSize(10);
+    doc.setFont("helvetica", "normal");
+
+    doc.text(`Asset Name : ${historyModalAsset.assetName}`, 14, 30);
+    doc.text(`Asset ID : ${historyModalAsset.assetId}`, 14, 36);
 
     const tableBody = historyModalAsset.log.map((row) => [
       formatDateTime(row.date),
-      row.from,
-      row.to,
-      row.by,
-      row.reason,
+      row.from || "-",
+      row.to || "-",
+      row.by || "-",
+      row.reason || "-",
       row.state || "-",
       row.district || "-",
-      row.block || "-",
+      row.block || "-"
     ]);
 
     autoTable(doc, {
-      startY: 80,
-      head: [
-        [
-          "Date & Time",
-          "From",
-          "To",
-          "Moved By",
-          "Reason",
-          "State",
-          "District",
-          "Block",
-        ],
-      ],
+      startY: 42,
+      head: [[
+        "Date & Time",
+        "From",
+        "To",
+        "Moved By",
+        "Reason",
+        "State",
+        "District",
+        "Block"
+      ]],
       body: tableBody,
-      styles: {
-        fontSize: 9,
-        cellPadding: 6,
-      },
+      theme: "grid",
       headStyles: {
-        fillColor: [15, 23, 42], // slate-900
+        fillColor: [15, 23, 42],
         textColor: 255,
+        fontStyle: "bold",
+        fontSize: 9
       },
-      alternateRowStyles: {
-        fillColor: [248, 250, 252], // slate-50
-      },
+      bodyStyles: {
+        fontSize: 9
+      }
     });
 
     doc.save(`Asset_Movement_History_${historyModalAsset.assetId}.pdf`);
   };
+
 
 
   const normalizeBase = () => {
