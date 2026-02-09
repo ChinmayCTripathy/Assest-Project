@@ -20,6 +20,8 @@ type PO = {
   from: string;
   date: string;
   quantity: number;
+  purchasedQuantity: number;
+  status: "created" | "submitted" | "approved" | "partial" | "completed" | "failed";
   createdAt: string;
   createdBy: string;
 };
@@ -339,13 +341,14 @@ export default function PurchaseOrdersPage() {
                 <th className="py-3 px-3 text-right">Qty</th>
                 <th className="py-3 px-3">Created By</th>
                 <th className="py-3 px-3">Created At</th>
+                <th className="py-3 px-3 text-center">Status</th>
                 <th className="py-3 px-3 text-center">Details</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="py-12 text-center text-slate-500">
+                  <td colSpan={10} className="py-12 text-center text-slate-500">
                     No purchase orders found matching your search and filters.
                   </td>
                 </tr>
@@ -371,6 +374,41 @@ export default function PurchaseOrdersPage() {
                     <td className="py-3 px-3 text-slate-700">{po.createdBy || "-"}</td>
                     <td className="py-3 px-3 text-slate-600">
                       {formatDate(po.createdAt)}
+                    </td>
+
+                    <td className="py-3 px-3 text-center">
+                      <div className="flex flex-col items-center gap-1">
+                        {(() => {
+                          const purchased = po.purchasedQuantity || 0;
+                          const pending = Math.max(0, po.quantity - purchased);
+
+                          let statusColor = "bg-blue-100 text-blue-700";
+                          let statusText = "Pending";
+
+                          if (po.status === "completed" || pending === 0) {
+                            statusColor = "bg-green-100 text-green-700";
+                            statusText = "Completed";
+                          } else if (purchased > 0) {
+                            statusColor = "bg-yellow-100 text-yellow-700";
+                            statusText = "Partial";
+                          } else if (po.status === "failed") {
+                            statusColor = "bg-red-100 text-red-700";
+                            statusText = "Failed";
+                          }
+
+                          return (
+                            <>
+                              <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${statusColor}`}>
+                                {statusText}
+                              </span>
+                              <div className="flex flex-col text-[10px] items-center leading-tight mt-1">
+                                <span className="text-emerald-600 font-medium">Purchased: {purchased}</span>
+                                <span className="text-slate-500">Pending: {pending}</span>
+                              </div>
+                            </>
+                          );
+                        })()}
+                      </div>
                     </td>
 
                     <td className="py-3 px-3 text-center">
@@ -509,6 +547,29 @@ export default function PurchaseOrdersPage() {
                 <span className="font-medium text-slate-500">Created</span>
                 <span className="text-slate-800">
                   {formatDate(selectedPO.createdAt)}
+                </span>
+              </div>
+
+              <div className="flex justify-between">
+                <span className="font-medium text-slate-500">Status</span>
+                <span className={`font-semibold capitalize ${selectedPO.status === 'completed' ? 'text-green-600' :
+                  selectedPO.status === 'partial' ? 'text-yellow-600' :
+                    selectedPO.status === 'failed' ? 'text-red-600' :
+                      'text-blue-600'
+                  }`}>
+                  {selectedPO.status || "Pending"}
+                </span>
+              </div>
+
+              <div className="flex justify-between">
+                <span className="font-medium text-slate-500">Purchased Qty</span>
+                <span className="font-semibold text-emerald-600">{selectedPO.purchasedQuantity || 0}</span>
+              </div>
+
+              <div className="flex justify-between">
+                <span className="font-medium text-slate-500">Pending Qty</span>
+                <span className="font-semibold text-slate-700">
+                  {Math.max(0, selectedPO.quantity - (selectedPO.purchasedQuantity || 0))}
                 </span>
               </div>
 
