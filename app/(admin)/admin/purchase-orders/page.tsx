@@ -155,30 +155,40 @@ export default function PurchaseOrdersPage() {
   }, [base, router]);
 
   const formatDate = (dateStr: string) => {
-    return new Date(dateStr).toLocaleDateString("en-US", {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-    });
+    if (!dateStr) return "-";
+
+    const date = new Date(dateStr);
+    const dd = String(date.getDate()).padStart(2, "0");
+    const mm = String(date.getMonth() + 1).padStart(2, "0");
+    const yyyy = date.getFullYear();
+
+    return `${dd}/${mm}/${yyyy}`;
   };
+
 
   const formatCsvDate = (value: string) => {
     const trimmed = String(value || "").trim();
     if (!trimmed) return "";
+
     const isoMatch = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})$/);
     if (isoMatch) {
       const [, yyyy, mm, dd] = isoMatch;
-      return `${dd}-${mm}-${yyyy}`;
+      return `${dd}/${mm}/${yyyy}`;
     }
+
     const parsed = Date.parse(trimmed);
     if (Number.isNaN(parsed)) return trimmed;
+
     const istMs = parsed + 330 * 60 * 1000;
     const date = new Date(istMs);
+
     const dd = String(date.getUTCDate()).padStart(2, "0");
     const mm = String(date.getUTCMonth() + 1).padStart(2, "0");
     const yyyy = date.getUTCFullYear();
-    return `${dd}-${mm}-${yyyy}`;
+
+    return `${dd}/${mm}/${yyyy}`;
   };
+
 
   const formatCsvDateTime = (value: string) => {
     const trimmed = String(value || "").trim();
@@ -317,12 +327,6 @@ export default function PurchaseOrdersPage() {
           </div>
         )}
 
-
-        <div className="mt-6 mb-2 text-xs font-medium text-slate-500">
-          • <span className="font-semibold">To</span> = Supplier &nbsp;&nbsp;•&nbsp;&nbsp;
-          <span className="font-semibold">From</span> = Your Company / Requester
-        </div>
-
         <div className="overflow-x-auto">
           <table className="min-w-full text-sm">
             <thead className="bg-slate-50 border-b border-slate-200">
@@ -330,9 +334,8 @@ export default function PurchaseOrdersPage() {
                 <th className="px-3 py-2 w-12">S.No</th>
                 <th className="py-3 pl-4 pr-3">PO ID</th>
                 <th className="py-3 px-3">Item</th>
-                <th className="py-3 px-3">To (Supplier)</th>
+                <th className="py-3 px-3">To</th>
                 <th className="py-3 px-3">From</th>
-                <th className="py-3 px-3">Date</th>
                 <th className="py-3 px-3 text-right">Qty</th>
                 <th className="py-3 px-3">Created By</th>
                 <th className="py-3 px-3">Created At</th>
@@ -356,20 +359,20 @@ export default function PurchaseOrdersPage() {
 
                     <td className="py-3 pl-4 pr-3 font-semibold text-slate-900">{po.id}</td>
                     <td className="py-3 px-3 font-medium text-slate-800">{po.item}</td>
-                    <td className="py-3 px-3">
-                      <div className="font-semibold text-slate-900">{po.to || "-"}</div>
-                      {po.to && <div className="text-xs text-slate-500">Supplier</div>}
+                    <td className="py-3 px-3 font-semibold text-slate-900">
+                      {po.to || "-"}
                     </td>
-                    <td className="py-3 px-3">
-                      <div className="font-semibold text-slate-900">{po.from || "-"}</div>
-                      {po.from && <div className="text-xs text-slate-500">Requester</div>}
+
+                    <td className="py-3 px-3 font-semibold text-slate-900">
+                      {po.from || "-"}
                     </td>
-                    <td className="py-3 px-3 text-slate-700">{formatDate(po.date)}</td>
+
                     <td className="py-3 px-3 text-right font-semibold text-slate-900">{po.quantity}</td>
                     <td className="py-3 px-3 text-slate-700">{po.createdBy || "-"}</td>
                     <td className="py-3 px-3 text-slate-600">
-                      {new Date(po.createdAt).toLocaleString()}
+                      {formatDate(po.createdAt)}
                     </td>
+
                     <td className="py-3 px-3 text-center">
                       <button
                         onClick={() => openDetails(po)}
@@ -505,7 +508,7 @@ export default function PurchaseOrdersPage() {
               <div className="flex justify-between">
                 <span className="font-medium text-slate-500">Created</span>
                 <span className="text-slate-800">
-                  {new Date(selectedPO.createdAt).toLocaleDateString()}
+                  {formatDate(selectedPO.createdAt)}
                 </span>
               </div>
 

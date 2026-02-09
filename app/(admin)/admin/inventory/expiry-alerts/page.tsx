@@ -280,75 +280,78 @@ export default function ExpiryAlertsPage() {
             </h3>
           </div>
 
-          <div className="flex flex-col gap-3 md:flex-row md:items-center">
-            <input
-              type="text"
-              placeholder="Search by Item Name, Quantity, Batch, or Severity..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full md:w-96 px-4 py-2.5 rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#00133c]"
-            />
+          {/* Added overflow-x-auto and removed flex-col to force one line */}
+<div className="flex flex-nowrap items-center gap-3 overflow-x-auto pb-2 scrollbar-hide">
+  
+  {/* Search Input - set a min-width so it doesn't disappear */}
+  <input
+    type="text"
+    placeholder="Search by Item Name..."
+    value={searchQuery}
+    onChange={(e) => setSearchQuery(e.target.value)}
+    className="min-w-[250px] md:w-96 px-4 py-2.5 rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#00133c]"
+  />
 
-            <div className="flex gap-3">
-              <button
-                onClick={() => setShowFilters((v) => !v)}
-                className="rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-2"
-              >
-                Filters {showFilters ? "▲" : "▼"}
-              </button>
+  {/* Action Buttons Group */}
+  <div className="flex flex-nowrap items-center gap-3">
+    <button
+      onClick={() => setShowFilters((v) => !v)}
+      className="whitespace-nowrap rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-2"
+    >
+      Filters {showFilters ? "▲" : "▼"}
+    </button>
 
-              <button
-                onClick={handleExportCSV}
-                className="flex items-center gap-2 whitespace-nowrap rounded-lg bg-green-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-green-700 transition"
-              >
-                <Download className="h-4 w-4" />
-                Export Report
-              </button>
+    <button
+      onClick={handleExportCSV}
+      className="flex items-center gap-2 whitespace-nowrap rounded-lg bg-green-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-green-700 transition"
+    >
+      <Download className="h-4 w-4" />
+      Export Report
+    </button>
 
-
-              <Link href="/admin/inventory/disposal-report">
-                <button className="rounded-lg border border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-100 transition">
-                  View Disposal History
-                </button>
-              </Link>
-            </div>
-          </div>
+    <Link href="/admin/inventory/disposal-report" className="whitespace-nowrap">
+      <button className="rounded-lg border border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-100 transition whitespace-nowrap">
+        View Disposal History
+      </button>
+    </Link>
+  </div>
+</div>
         </div>
 
-       {showFilters && (
-  <div className="grid gap-4 rounded-lg border border-slate-100 bg-slate-50 p-4 md:grid-cols-5 items-end">
-    {/* Expiry From */}
-    <div className="md:col-span-2">
-      <DateInput
-        label="Expiry From"
-        value={fromDate}
-        onChange={(e) => setFromDate(e.target.value)}
-      />
-    </div>
+        {showFilters && (
+          <div className="grid gap-4 rounded-lg border border-slate-100 bg-slate-50 p-4 md:grid-cols-5 items-end">
+            {/* Expiry From */}
+            <div className="md:col-span-2">
+              <DateInput
+                label="Expiry From"
+                value={fromDate}
+                onChange={(e) => setFromDate(e.target.value)}
+              />
+            </div>
 
-    {/* Expiry Until */}
-    <div className="md:col-span-2">
-      <DateInput
-        label="Expiry Until"
-        value={toDate}
-        onChange={(e) => setToDate(e.target.value)}
-      />
-    </div>
+            {/* Expiry Until */}
+            <div className="md:col-span-2">
+              <DateInput
+                label="Expiry Until"
+                value={toDate}
+                onChange={(e) => setToDate(e.target.value)}
+              />
+            </div>
 
-    {/* Clear button */}
-    <button
-      type="button"
-      onClick={() => {
-        setFromDate("");
-        setToDate("");
-      }}
-      disabled={!fromDate && !toDate}
-      className="h-10 w-fit self-end rounded-md border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50"
-    >
-      Clear
-    </button>
-  </div>
-)}
+            {/* Clear button */}
+            <button
+              type="button"
+              onClick={() => {
+                setFromDate("");
+                setToDate("");
+              }}
+              disabled={!fromDate && !toDate}
+              className="h-10 w-fit self-end rounded-md border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+            >
+              Clear
+            </button>
+          </div>
+        )}
 
 
         <div className="mt-4 overflow-x-auto">
