@@ -97,24 +97,52 @@ export default function AmcListPage() {
     XLSX.writeFile(workbook, "AMC_And_Scheduled_Services.xlsx");
   };
 
-  const downloadAmcPdf = () => {
-    const doc = new jsPDF();
+ const downloadAmcPdf = () => {
+  if (!detailAsset) return;
 
-    doc.setFontSize(14);
-    doc.text("AMC Details", 14, 20);
+  const doc = new jsPDF("portrait", "mm", "a4");
 
-    doc.setFontSize(10);
-    doc.text(`Asset: ${detailAsset.asset}`, 14, 30);
-    doc.text(`Vendor: ${detailAsset.vendor}`, 14, 38);
-    doc.text(`Contact: ${detailAsset.contact || "N/A"}`, 14, 46);
-    doc.text(`Start Date: ${detailAsset.start}`, 14, 54);
-    doc.text(`End Date: ${detailAsset.end}`, 14, 62);
-    doc.text(`Annual Cost: ${formatINR(detailAsset.cost)}`, 14, 70);
-    doc.text(`Status: ${detailAsset.status}`, 14, 78);
-    doc.text(`Days Left: ${detailAsset.daysLeft}`, 14, 86);
+  /* ================= TITLE ================= */
+  // Centered at the top, just like the image
+  doc.setFont("helvetica", "normal"); // Image uses a clean, non-bold weight for title
+  doc.setFontSize(22);
+  doc.text("AMC Details", 105, 30, { align: "center" });
 
-    doc.save(`AMC_${detailAsset.asset}.pdf`);
+  /* ================= LAYOUT SETTINGS ================= */
+  let y = 50;
+  const startX = 20;   // Margin from the left
+  const lineGap = 10;  // Spacing between lines
+  doc.setFontSize(14); // Font size looks to be around 14pt
+
+  // Modified helper to match the image's "Label: Value" inline style
+  const drawLine = (label: string, value: string) => {
+    doc.setFont("helvetica", "normal");
+    
+    // We concatenate the string to keep the natural spacing seen in the image
+    const fullText = `${label} ${value}`;
+    doc.text(fullText, startX, y);
+
+    y += lineGap;
   };
+
+  /* ================= DATA ================= */
+  drawLine("Asset:", detailAsset.asset);
+  drawLine("Vendor:", detailAsset.vendor);
+  drawLine("Contact:", detailAsset.contact || "N/A");
+  drawLine("Start Date:", detailAsset.start);
+  drawLine("End Date:", detailAsset.end);
+
+  // Formatting currency to match the '1 20, 000' style if needed, 
+  // though standard locale is usually preferred.
+  const annualCost = Number(detailAsset.cost || 0).toLocaleString("en-IN");
+  drawLine("Annual Cost:", annualCost);
+
+  drawLine("Status:", detailAsset.status);
+  drawLine("Days Left:", `${detailAsset.daysLeft} days`);
+
+  /* ================= SAVE ================= */
+  doc.save(`AMC_Details_${detailAsset.asset}.pdf`);
+};
 
   // 1. Filtered AMC list
   const filteredAmc = useMemo(() => {
@@ -741,35 +769,6 @@ export default function AmcListPage() {
                   </>
                 );
               })()}
-
-              {/* Edit Button for AMC */}
-              {/* {role !== "auditor" && (
-                <button
-                  className="mt-2 w-full rounded-lg border border-slate-200 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
-                  onClick={() => {
-                    // Pre-fill Add Form for editing logic or simpler: Just use Add Modal with pre-filled values
-                    // For now, simpler implementation:
-                    setIsEditing(true);
-                    setNewAmc({
-                      asset: detailAsset.asset,
-                      assetId: detailAsset.assetId,
-                      vendor: detailAsset.vendor,
-                      contact: detailAsset.contact,
-                      vendorAddress: "", // missing in detail
-                      vendorGST: "",     // missing in detail
-                      cost: detailAsset.cost,
-                      start: detailAsset.start,
-                      end: detailAsset.end
-                    });
-                    setDetailAsset(null);
-                    setShowAddAmc(true);
-                    setIsIdLocked(true);
-                  }}
-                >
-                  Edit AMC Details
-                </button>
-              )} */}
-
             </div>
 
             {/* Renew Section */}
@@ -911,7 +910,7 @@ export default function AmcListPage() {
                     setIsIdLocked(false);
                   }}
                 >
-                  ✕ 
+                  ✕
                 </button>
               </div>
 
@@ -1207,7 +1206,7 @@ export default function AmcListPage() {
                   className="text-sm text-slate-600 hover:text-slate-800"
                   onClick={() => setVendorDetail(null)}
                 >
-                  ✕ 
+                  ✕
                 </button>
               </div>
 

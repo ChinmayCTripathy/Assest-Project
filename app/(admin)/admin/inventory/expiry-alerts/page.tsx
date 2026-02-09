@@ -116,77 +116,74 @@ export default function ExpiryAlertsPage() {
     setDisposeQty(String(item.qty));
   };
 
-  const handleSubmitDisposal = async () => {
-    if (!confirmed) {
-      alert("Please confirm the disposal is accurate.");
-      return;
+const handleSubmitDisposal = async () => {
+  if (!confirmed) {
+    alert("Please confirm the disposal is accurate.");
+    return;
+  }
+
+  if (
+    !disposalReason ||
+    !disposalMethod ||
+    !disposeQty ||
+    Number(disposeQty) <= 0 ||
+    Number(disposeQty) > disposalItem.qty
+  ) {
+    alert("Please fill all required fields correctly and ensure quantity is valid.");
+    return;
+  }
+
+  setIsSubmitting(true);
+
+  try {
+    const payload = {
+      name: disposalItem.name,
+      batch: disposalItem.batch,
+      quantityDisposed: Number(disposeQty),
+      originalQuantity: disposalItem.qty,
+      reason: disposalReason,
+      method: disposalMethod,
+      disposalDate,
+      disposedBy,
+      remarks,
+      expiry: disposalItem.expiry,
+      severity: disposalItem.severity,
+    };
+
+    const cleanBase = base.replace(/\/+$/g, "");
+
+    const res = await fetch(`${cleanBase}/inventory/disposal-report`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "ngrok-skip-browser-warning": "true",
+      },
+      body: JSON.stringify(payload),
+    });
+
+    if (!res.ok) {
+      const errorText = await res.text();
+      throw new Error(errorText || "Disposal recording failed");
     }
 
-    if (
-      !disposalReason ||
-      !disposalMethod ||
-      !disposeQty ||
-      Number(disposeQty) <= 0 ||
-      Number(disposeQty) > disposalItem.qty
-    ) {
-      alert("Please fill all required fields correctly and ensure quantity is valid.");
-      return;
-    }
+    alert("Disposal recorded successfully!");
 
-    setIsSubmitting(true);
+    // Close modal and reset form
+    setDisposalItem(null);
+    resetDisposalForm();
 
-    try {
-      const payload = {
-        name: disposalItem.name,
-        batch: disposalItem.batch,
-        quantityDisposed: Number(disposeQty),
-        originalQuantity: disposalItem.qty,
-        reason: disposalReason,
-        method: disposalMethod,
-        disposalDate,
-        disposedBy,
-        remarks,
-        expiry: disposalItem.expiry,
-        severity: disposalItem.severity,
-      };
+    // DIRECT REDIRECT – MAIN FIX
+    router.push("/admin/inventory/disposal-report");
 
-      const cleanBase = base.replace(/\/+$/g, "");
-      const res = await fetch(`${cleanBase}/inventory/disposal-report`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "ngrok-skip-browser-warning": "true",
-        },
-        body: JSON.stringify(payload),
-      });
+    return;
 
-      if (!res.ok) {
-        const errorText = await res.text();
-        throw new Error(errorText || "Disposal recording failed");
-      }
+  } catch (err: any) {
+    alert(err.message || "Failed to record disposal");
+  } finally {
+    setIsSubmitting(false);
+  }
+};
 
-      alert("Disposal recorded successfully!");
-
-      // Close modal and reset form
-      setDisposalItem(null);
-      resetDisposalForm();
-
-      // Refresh the expiry alerts data
-      const refreshRes = await fetch(`${base}/inventory/expiry-alerts`, {
-        headers: { "ngrok-skip-browser-warning": "true" },
-      });
-      const data = await refreshRes.json();
-      setCards(data.cards || []);
-      setItems(data.items || []);
-
-      // ← Automatically redirect to Disposal History page
-      router.push("/admin/inventory/disposal-report");
-    } catch (err: any) {
-      alert(err.message || "Failed to record disposal");
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
 
   // Load initial data
   useEffect(() => {
@@ -280,42 +277,39 @@ export default function ExpiryAlertsPage() {
             </h3>
           </div>
 
-          {/* Added overflow-x-auto and removed flex-col to force one line */}
-<div className="flex flex-nowrap items-center gap-3 overflow-x-auto pb-2 scrollbar-hide">
-  
-  {/* Search Input - set a min-width so it doesn't disappear */}
-  <input
-    type="text"
-    placeholder="Search by Item Name..."
-    value={searchQuery}
-    onChange={(e) => setSearchQuery(e.target.value)}
-    className="min-w-[250px] md:w-96 px-4 py-2.5 rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#00133c]"
-  />
+          <div className="flex flex-col gap-3 md:flex-row md:items-center">
+            <input
+              type="text"
+              placeholder="Search by Item Name, Quantity, Batch, or Severity"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full md:w-96 px-4 py-2.5 rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#00133c]"
+            />
 
-  {/* Action Buttons Group */}
-  <div className="flex flex-nowrap items-center gap-3">
-    <button
-      onClick={() => setShowFilters((v) => !v)}
-      className="whitespace-nowrap rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-2"
-    >
-      Filters {showFilters ? "▲" : "▼"}
+           <div className="flex gap-3 items-center whitespace-nowrap">
+  <button
+    onClick={() => setShowFilters((v) => !v)}
+    className="rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-2"
+  >
+    Filters {showFilters ? "▲" : "▼"}
+  </button>
+
+  <button
+    onClick={handleExportCSV}
+    className="flex items-center gap-2 whitespace-nowrap rounded-lg bg-green-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-green-700 transition"
+  >
+    <Download className="h-4 w-4" />
+    Export Report
+  </button>
+
+  <Link href="/admin/inventory/disposal-report">
+    <button className="rounded-lg border border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-100 transition whitespace-nowrap">
+      View Disposal History
     </button>
-
-    <button
-      onClick={handleExportCSV}
-      className="flex items-center gap-2 whitespace-nowrap rounded-lg bg-green-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-green-700 transition"
-    >
-      <Download className="h-4 w-4" />
-      Export Report
-    </button>
-
-    <Link href="/admin/inventory/disposal-report" className="whitespace-nowrap">
-      <button className="rounded-lg border border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-100 transition whitespace-nowrap">
-        View Disposal History
-      </button>
-    </Link>
-  </div>
+  </Link>
 </div>
+
+          </div>
         </div>
 
         {showFilters && (
