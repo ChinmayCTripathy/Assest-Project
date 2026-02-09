@@ -86,83 +86,88 @@ export default function AuditLogPage() {
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10); // default 20 entries per page
 
-  const handleDownloadPdf = () => {
-  // 1. Initialize PDF
+const handleDownloadPdf = () => {
+  if (!selected) return;
+
   const doc = new jsPDF();
 
-  // 2. Add Title
-  doc.setFontSize(20);
+  let y = 15;
+
+  // Title
+  doc.setFontSize(16);
   doc.setFont("helvetica", "bold");
-  doc.text("Challan Report", 105, 15, { align: "center" });
+  doc.text("Audit Log Details", 105, y, { align: "center" });
+  y += 12;
 
-  // 3. Add Info Box (Gray Background)
-  // Coordinates: x=14, y=25, w=182, h=45
-  doc.setFillColor(249, 250, 251); // Gray-50 color
-  doc.setDrawColor(229, 231, 235); // Gray-200 border
-  doc.roundedRect(14, 25, 182, 45, 2, 2, "FD"); // FD = Fill & Draw
-
-  // 4. Add Metadata Text inside the box
-  doc.setFontSize(10);
+  doc.setFontSize(11);
   doc.setFont("helvetica", "normal");
-  doc.setTextColor(55, 65, 81); // Dark gray text
+
+  // Basic Info Box
+  doc.setFillColor(249, 250, 251);
+  doc.setDrawColor(229, 231, 235);
+  doc.roundedRect(14, y, 182, 60, 2, 2, "FD");
+
+  y += 10;
 
   const startX = 20;
-  let currentY = 35;
-  const lineHeight = 7;
+  const lineHeight = 8;
 
-  // Ideally, use data from your 'selected' state here
-  // Example: selected?.id, selected?.from, etc.
-  doc.text(`Challan ID:      ${'CH-1767127431493'}`, startX, currentY);
-  doc.text(`FROM:             ${'Block Khordha Bhubaneswar'}`, startX, currentY + lineHeight);
-  doc.text(`TO:                 ${'Block Cuttack Salipur'}`, startX, currentY + (lineHeight * 2));
-  doc.text(`Initiated By:    ${'manoj.behera.admin.block@gmail.com'}`, startX, currentY + (lineHeight * 3));
-  doc.text(`Remark:           ${'To be redistributed'}`, startX, currentY + (lineHeight * 4));
+  doc.text(`Action: ${selected.action}`, startX, y);
+  y += lineHeight;
 
-  // Date on the right side
-  doc.text(`Date & Time:   ${'31 Dec 2025, 02:13 am'}`, 120, currentY);
+  doc.text(`Timestamp: ${formatIstTimestampForTable(selected.timestamp)}`, startX, y);
+  y += lineHeight;
 
-  // 5. Add the Table
-  autoTable(doc, {
-    startY: 80,
-    head: [['Asset Name', 'Asset ID', 'Quantity', 'Unit', 'Remark']],
-    body: [
-      // Map your data here. Example:
-      ['Alcohol Wipes', 'Alcohol Wipes', '5', 'units', 'To be Redistributed'],
-    ],
-    // Match the navy blue header color from your design
-    headStyles: { fillColor: [10, 25, 61], textColor: 255, fontStyle: 'bold' },
-    styles: { fontSize: 9, cellPadding: 3 },
-    theme: 'grid',
-  });
+  doc.text(`User: ${selected.user}`, startX, y);
+  y += lineHeight;
 
-  // 6. Add Signatures
-  // Get the Y position after the table
-  const finalY = (doc as any).lastAutoTable.finalY + 30;
-  
-  doc.setFontSize(9);
-  doc.setTextColor(0, 0, 0);
+  doc.text(`IP Address: ${selected.ip}`, startX, y);
+  y += lineHeight;
 
-  // Helper to draw signature lines
-  const drawSignaturePlaceholder = (x: number, label: string, subLabel?: string) => {
-    doc.setDrawColor(200, 200, 200);
-    doc.rect(x, finalY - 15, 40, 15); // Empty box for signature
-    doc.text(label, x + 20, finalY + 5, { align: "center" });
-    if (subLabel) {
-      doc.setFontSize(8);
-      doc.setTextColor(100, 100, 100);
-      doc.text(subLabel, x + 20, finalY + 9, { align: "center" });
-      doc.setFontSize(9);
-      doc.setTextColor(0, 0, 0);
-    }
-  };
+  // Details Section
+  doc.text("Details:", startX, y);
+  y += lineHeight;
 
-  drawSignaturePlaceholder(20, "Authorized Signatory", "(Sender)");
-  drawSignaturePlaceholder(85, "Vehicle Driver Signature");
-  drawSignaturePlaceholder(150, "Receiver Signature", "(Store In-charge)");
+  const detailsLines = doc.splitTextToSize(selected.details, 170);
+  doc.text(detailsLines, startX, y);
+  y += detailsLines.length * 6 + 6;
 
-  // 7. Save the file
-  doc.save("Challan_Report.pdf");
+  // Meta Section (if available)
+  if (selected.meta && Object.keys(selected.meta).length > 0) {
+    doc.setFontSize(12);
+    doc.text("Meta Information:", startX, y);
+    y += 8;
+
+    doc.setFontSize(10);
+
+    Object.entries(selected.meta).forEach(([key, value]) => {
+      if (y > 270) {
+        doc.addPage();
+        y = 15;
+      }
+
+      const metaText = `${key}: ${
+        Array.isArray(value)
+          ? value.join(", ")
+          : typeof value === "object"
+          ? JSON.stringify(value)
+          : String(value)
+      }`;
+
+      const metaLines = doc.splitTextToSize(metaText, 170);
+      doc.text(metaLines, startX, y);
+      y += metaLines.length * 6 + 4;
+    });
+  }
+
+  // Save PDF with meaningful name
+  const filename = `audit-log-${selected.user}-${
+    formatIstTimestampForExport(selected.timestamp).replace(/[/,:\s]/g, "-")
+  }.pdf`;
+
+  doc.save(filename);
 };
+
 
   // 1️⃣ Filtered entries
   const filtered = useMemo(() => {
@@ -588,20 +593,20 @@ export default function AuditLogPage() {
                 <p className="text-lg font-semibold text-slate-900">{selected.action}</p>
               </div>
               <div className="flex items-center gap-2">
-  <button
-    onClick={handleDownloadPdf}
-    className="inline-flex items-center gap-1.5 rounded-lg bg-green-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-green-700"
-  >
-    <Download className="h-3.5 w-3.5" />
-    Download PDF
-  </button>
-  <button
-    onClick={() => setSelected(null)}
-    className="rounded-full border border-slate-200 p-1.5 text-slate-700 hover:bg-slate-50"
-  >
-    <X className="h-4 w-4" />
-  </button>
-</div>
+                <button
+                  onClick={handleDownloadPdf}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-green-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-green-700"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  Download PDF
+                </button>
+                <button
+                  onClick={() => setSelected(null)}
+                  className="rounded-full border border-slate-200 p-1.5 text-slate-700 hover:bg-slate-50"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
             </div>
 
             <div className="space-y-2 text-sm text-slate-700">

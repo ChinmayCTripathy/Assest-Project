@@ -328,7 +328,7 @@ export default function AmcListPage() {
 
         <button
           onClick={downloadExcel}
-          className="mt-6 whitespace-nowrap rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
+          className="mt-6 whitespace-nowrap rounded-lg bg-green-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
         >
           ⬇ Download Excel
         </button>
