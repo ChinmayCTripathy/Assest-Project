@@ -36,6 +36,19 @@ type WarehouseRow = {
   batchNumber?: string;
   expiryDate?: string;
 };
+
+// For grouping items by name across locations
+type LocationEntry = { location: string; quantity: number; id: string };
+type GroupedItem = {
+  name: string;
+  category: string;
+  unit: string;
+  value: number;
+  totalQuantity: number;
+  locations: LocationEntry[];
+  representativeRow: WarehouseRow;
+};
+
 const badgeBase = "inline-flex items-center gap-2 rounded-full px-3 py-2 text-sm font-semibold";
 const statusPillBase = "inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold";
 
@@ -48,17 +61,18 @@ export default function WarehouseInventoryPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [batchInfoItem, setBatchInfoItem] = useState<WarehouseRow | null>(null);
+  const [locationsModalItem, setLocationsModalItem] = useState<GroupedItem | null>(null);
   const [role, setRole] = useState("admin"); // Default to admin, update in effect
   const base = process.env.NEXT_PUBLIC_BACKEND_URL || "";
-const formatValue = (val: any) => {
-  const num = Number(val) || 0;
-  if (num === 0) return "Rs. 0";
-  const crore = 10000000;
-  const lakh = 100000;
-  if (num >= crore) return `Rs. ${(num / crore).toFixed(1)} Cr`;
-  if (num >= lakh) return `Rs. ${(num / lakh).toFixed(1)} L`;
-  return `Rs. ${num.toLocaleString("en-IN")}`;
-};
+  const formatValue = (val: any) => {
+    const num = Number(val) || 0;
+    if (num === 0) return "Rs. 0";
+    const crore = 10000000;
+    const lakh = 100000;
+    if (num >= crore) return `Rs. ${(num / crore).toFixed(1)} Cr`;
+    if (num >= lakh) return `Rs. ${(num / lakh).toFixed(1)} L`;
+    return `Rs. ${num.toLocaleString("en-IN")}`;
+  };
 
 
 
@@ -86,80 +100,105 @@ const formatValue = (val: any) => {
     });
   }, [items, search, category, status]);
 
-  const totalPages = Math.ceil(filtered.length / itemsPerPage);
+  // Group filtered items by name, aggregating quantities per location
+  const groupedItems = useMemo(() => {
+    const groups: Record<string, GroupedItem> = {};
+    for (const row of filtered) {
+      const key = row.name.trim().toLowerCase();
+      if (!groups[key]) {
+        groups[key] = {
+          name: row.name,
+          category: row.category,
+          unit: row.unit,
+          value: Number(row.value) || 0,
+          totalQuantity: 0,
+          locations: [],
+          representativeRow: row,
+        };
+      }
+      const grp = groups[key];
+      const qty = getInventoryTotalQuantity(row);
+      grp.totalQuantity += qty;
+      grp.value += Number(row.value) || 0;
+      grp.locations.push({ location: row.location, quantity: qty, id: row.id });
+    }
+    return Object.values(groups);
+  }, [filtered]);
+
+  const totalPages = Math.ceil(groupedItems.length / itemsPerPage);
 
 
   const paginatedItems = useMemo(() => {
     const start = (currentPage - 1) * itemsPerPage;
     const end = start + itemsPerPage;
-    return filtered.slice(start, end);
-  }, [filtered, currentPage]);
+    return groupedItems.slice(start, end);
+  }, [groupedItems, currentPage]);
 
   const startItem = (currentPage - 1) * itemsPerPage + 1;
-  const endItem = Math.min(currentPage * itemsPerPage, filtered.length);
+  const endItem = Math.min(currentPage * itemsPerPage, groupedItems.length);
 
 
   const downloadBatchPdf = () => {
-  if (!batchInfoItem) return;
+    if (!batchInfoItem) return;
 
-  const doc = new jsPDF("p", "pt", "a4");
-  const pageWidth = doc.internal.pageSize.getWidth();
+    const doc = new jsPDF("p", "pt", "a4");
+    const pageWidth = doc.internal.pageSize.getWidth();
 
-  /* ================= TITLE ================= */
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(18);
-  doc.text("Batch Details", pageWidth / 2, 40, { align: "center" });
+    /* ================= TITLE ================= */
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(18);
+    doc.text("Batch Details", pageWidth / 2, 40, { align: "center" });
 
-  /* ================= INFO BOX ================= */
-  const startY = 70;
+    /* ================= INFO BOX ================= */
+    const startY = 70;
 
-  doc.setDrawColor(220);
-  doc.setFillColor(245, 247, 250);
-  doc.roundedRect(40, startY, pageWidth - 80, 80, 6, 6, "F");
+    doc.setDrawColor(220);
+    doc.setFillColor(245, 247, 250);
+    doc.roundedRect(40, startY, pageWidth - 80, 80, 6, 6, "F");
 
-  doc.setFontSize(12);
-  doc.setTextColor(40);
+    doc.setFontSize(12);
+    doc.setTextColor(40);
 
-  doc.text(`Item :`, 55, startY + 25);
-  doc.text(`${batchInfoItem.name}`, 120, startY + 25);
+    doc.text(`Item :`, 55, startY + 25);
+    doc.text(`${batchInfoItem.name}`, 120, startY + 25);
 
-  doc.text(`Total Quantity :`, 55, startY + 45);
-  doc.text(`${batchTotalQty}`, 150, startY + 45);
+    doc.text(`Total Quantity :`, 55, startY + 45);
+    doc.text(`${batchTotalQty}`, 150, startY + 45);
 
-  doc.text(`Total Value :`, 55, startY + 65);
-  doc.text(`${formatValue(batchInfoItem.value)}`, 135, startY + 65);
+    doc.text(`Total Value :`, 55, startY + 65);
+    doc.text(`${formatValue(batchInfoItem.value)}`, 135, startY + 65);
 
-  /* ================= TABLE ================= */
-  if (batchList.length > 0) {
-    const tableData = batchList.map((batch) => [
-      batch.batchNumber || "N/A",
-      batch.quantity ?? 0,
-      batch.expiryDate || "N/A",
-    ]);
+    /* ================= TABLE ================= */
+    if (batchList.length > 0) {
+      const tableData = batchList.map((batch) => [
+        batch.batchNumber || "N/A",
+        batch.quantity ?? 0,
+        batch.expiryDate || "N/A",
+      ]);
 
-    autoTable(doc, {
-      startY: startY + 100,
-      head: [["Batch Number", "Quantity", "Expiry Date"]],
-      body: tableData,
-      theme: "grid",
-      styles: {
-        fontSize: 11,
-        cellPadding: 8,
-      },
-      headStyles: {
-        fillColor: [46, 134, 193], // blue header
-        textColor: 255,
-        fontStyle: "bold",
-      },
-      alternateRowStyles: {
-        fillColor: [245, 247, 250],
-      },
-      margin: { left: 40, right: 40 },
-    });
-  }
+      autoTable(doc, {
+        startY: startY + 100,
+        head: [["Batch Number", "Quantity", "Expiry Date"]],
+        body: tableData,
+        theme: "grid",
+        styles: {
+          fontSize: 11,
+          cellPadding: 8,
+        },
+        headStyles: {
+          fillColor: [46, 134, 193], // blue header
+          textColor: 255,
+          fontStyle: "bold",
+        },
+        alternateRowStyles: {
+          fillColor: [245, 247, 250],
+        },
+        margin: { left: 40, right: 40 },
+      });
+    }
 
-  doc.save(`${batchInfoItem.name}_batch_details.pdf`);
-};
+    doc.save(`${batchInfoItem.name}_batch_details.pdf`);
+  };
 
 
   useEffect(() => {
@@ -357,32 +396,44 @@ const formatValue = (val: any) => {
               )}
               {!loading &&
                 !error &&
-                filtered.length === 0 && (
+                groupedItems.length === 0 && (
                   <tr>
-                    <td colSpan={7} className="px-2 py-4 text-center text-slate-500">
+                    <td colSpan={8} className="px-2 py-4 text-center text-slate-500">
                       No items match your filters.
                     </td>
                   </tr>
                 )}
               {!loading &&
                 !error &&
-                paginatedItems.map((row, index) => (
-                  <tr key={row.id} className="text-slate-800">
-                    <td className="px-2 py-2">{filtered.indexOf(row) + 1}</td>
-                    <td className="px-2 py-2">{row.name}</td>
-                    <td className="px-2 py-2 text-slate-600">{row.category}</td>
-                    <td className="px-2 py-2">{getInventoryTotalQuantity(row)}</td>
-                    <td className="px-2 py-2 text-slate-600">{row.unit}</td>
-                    <td className="px-2 py-2 text-slate-600">{row.location}</td>
-                    <td className="px-2 py-2 text-slate-900">{formatValue(row.value)}</td>
+                paginatedItems.map((grp, index) => (
+                  <tr key={grp.name + index} className="text-slate-800">
+                    <td className="px-2 py-2">{(currentPage - 1) * itemsPerPage + index + 1}</td>
+                    <td className="px-2 py-2">{grp.name}</td>
+                    <td className="px-2 py-2 text-slate-600">{grp.category}</td>
+                    <td className="px-2 py-2">{grp.totalQuantity}</td>
+                    <td className="px-2 py-2 text-slate-600">{grp.unit}</td>
+                    <td className="px-2 py-2 text-slate-600">
+                      {grp.locations.length === 1 ? (
+                        grp.locations[0].location
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setLocationsModalItem(grp)}
+                          className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700 hover:bg-blue-100"
+                        >
+                          {grp.locations.length} Locations
+                        </button>
+                      )}
+                    </td>
+                    <td className="px-2 py-2 text-slate-900">{formatValue(grp.value)}</td>
                     <td className="px-2 py-2">
                       <div className="flex items-center gap-2">
-                        <span className={`${statusPillBase} ${inventoryStatusStyles[deriveInventoryStatus(row)]}`}>
-                          {inventoryStatusLabels[deriveInventoryStatus(row)]}
+                        <span className={`${statusPillBase} ${inventoryStatusStyles[deriveInventoryStatus(grp.representativeRow)]}`}>
+                          {inventoryStatusLabels[deriveInventoryStatus(grp.representativeRow)]}
                         </span>
                         <button
                           type="button"
-                          onClick={() => setBatchInfoItem(row)}
+                          onClick={() => setBatchInfoItem(grp.representativeRow)}
                           className="rounded-full border border-slate-200 p-1 text-slate-600 hover:bg-slate-50"
                           aria-label="View batch details"
                         >
@@ -434,8 +485,8 @@ const formatValue = (val: any) => {
                     key={page}
                     onClick={() => setCurrentPage(page)}
                     className={`rounded border px-3 py-1 ${currentPage === page
-                        ? "bg-[#00133c] text-white"
-                        : "bg-white hover:bg-slate-100"
+                      ? "bg-[#00133c] text-white"
+                      : "bg-white hover:bg-slate-100"
                       }`}
                   >
                     {page}
@@ -530,6 +581,58 @@ const formatValue = (val: any) => {
                     </tbody>
                   </table>
                 )}
+              </div>
+            </Card>
+          </div>
+        </div>
+      )}
+
+      {/* Locations Modal */}
+      {locationsModalItem && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="w-full max-w-lg">
+            <Card className="relative p-6">
+              <button
+                onClick={() => setLocationsModalItem(null)}
+                className="absolute top-3 right-3 rounded-full p-1 text-slate-600 hover:bg-slate-100"
+                aria-label="Close"
+              >
+                ×
+              </button>
+
+              <div className="flex flex-col gap-1">
+                <h3 className="text-lg font-semibold text-slate-900">Stock Locations</h3>
+                <p className="text-sm text-slate-600">{locationsModalItem.name}</p>
+              </div>
+
+              <div className="mt-3 flex flex-wrap gap-4 text-sm text-slate-600">
+                <p>
+                  <span className="font-semibold text-slate-800">Total Quantity:</span>{" "}
+                  {locationsModalItem.totalQuantity}
+                </p>
+                <p>
+                  <span className="font-semibold text-slate-800">Locations:</span>{" "}
+                  {locationsModalItem.locations.length}
+                </p>
+              </div>
+
+              <div className="mt-4 max-h-64 overflow-auto rounded border border-slate-200">
+                <table className="w-full text-sm">
+                  <thead className="sticky top-0 bg-slate-100 text-left text-slate-600">
+                    <tr>
+                      <th className="px-3 py-2">Location</th>
+                      <th className="px-3 py-2">Quantity</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {locationsModalItem.locations.map((loc, idx) => (
+                      <tr key={loc.id || idx} className="hover:bg-slate-50">
+                        <td className="px-3 py-3">{loc.location}</td>
+                        <td className="px-3 py-3 font-semibold">{loc.quantity}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             </Card>
           </div>
