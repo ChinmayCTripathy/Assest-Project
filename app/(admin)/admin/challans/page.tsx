@@ -74,34 +74,75 @@ export default function ChallanHistoryPage() {
 
 
 
- useEffect(() => {
-  const load = async () => {
-    setLoading(true);
+  useEffect(() => {
+    const load = async () => {
+      setLoading(true);
+      try {
+        const res = await fetch(`${base}/challans`, {
+          headers: { "ngrok-skip-browser-warning": "true" },
+        });
+        if (!res.ok) throw new Error("Failed to load challans");
+
+        const data = await res.json();
+
+        const list = Array.isArray(data)
+          ? data
+          : Array.isArray(data.data)
+            ? data.data
+            : [];
+
+        setList(list);
+        setFiltered(list);
+      } catch (err) {
+        console.error(err);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    if (base) load();
+  }, [base]);
+
+  const fetchRealItemId = async (name: string) => {
+    if (!name) return null;
     try {
-      const res = await fetch(`${base}/challans`, {
+      const res = await fetch(`${base}/inventory/warehouse?q=${encodeURIComponent(name)}`, {
         headers: { "ngrok-skip-browser-warning": "true" },
       });
-      if (!res.ok) throw new Error("Failed to load challans");
-
-      const data = await res.json();
-
-      const list = Array.isArray(data)
-        ? data
-        : Array.isArray(data.data)
-        ? data.data
-        : [];
-
-      setList(list);
-      setFiltered(list);
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setLoading(false);
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data) && data.length > 0) {
+          const match = data.find((i: any) => i.name.toLowerCase() === name.toLowerCase()) || data[0];
+          return match.id;
+        }
+      }
+    } catch (e) {
+      console.error(e);
     }
+    return null;
   };
 
-  if (base) load();
-}, [base]);
+  const handleViewDetails = async (c: Challan) => {
+    setSelected(c);
+
+    if (c.role === "Logistics" || c.remark?.toLowerCase().includes("redistribut")) {
+      let updated = false;
+      const newLines = await Promise.all(c.lines.map(async (line) => {
+        if (line.assetId === line.assetName || line.assetId.includes(" ")) {
+          const realId = await fetchRealItemId(line.assetName || "");
+          if (realId && realId !== line.assetId) {
+            updated = true;
+            return { ...line, assetId: realId };
+          }
+        }
+        return line;
+      }));
+
+      if (updated) {
+        setSelected({ ...c, lines: newLines });
+      }
+    }
+  };
 
 
   const exportCsv = () => {
@@ -217,9 +258,11 @@ export default function ChallanHistoryPage() {
     /* ================= ITEMS TABLE ================= */
     const TABLE_START_Y = INFO_START_Y + 160;
 
+    const isItem = challan.role === "Logistics" || challan.remark?.toLowerCase().includes("redistribut");
+
     autoTable(doc, {
       startY: TABLE_START_Y,
-      head: [["Asset Name", "Asset ID", "Quantity", "Unit", "Remark"]],
+      head: [[isItem ? "Item Name" : "Asset Name", isItem ? "Item ID" : "Asset ID", "Quantity", "Unit", "Remark"]],
       body: challan.lines.map((l) => [
         l.assetName || "Unknown Asset",
         l.assetId || "-",
@@ -450,7 +493,7 @@ export default function ChallanHistoryPage() {
 
                       <td className="px-4 py-4 text-center">
                         <button
-                          onClick={() => setSelected(c)}
+                          onClick={() => handleViewDetails(c)}
                           className="rounded-lg bg-slate-800 px-5 py-2.5 text-xs font-semibold text-white"
                         >
                           View Details
@@ -542,8 +585,12 @@ export default function ChallanHistoryPage() {
                   <table className="w-full table-fixed text-sm">
                     <thead className="bg-[#f8fafc] text-xs font-semibold text-slate-500 uppercase tracking-wider">
                       <tr>
-                        <th className="px-5 py-3 text-left">Asset Name</th>
-                        <th className="px-5 py-3 text-left">Asset ID</th>
+                        <th className="px-5 py-3 text-left">
+                          {(selected.role === "Logistics" || selected.remark?.toLowerCase().includes("redistribut")) ? "Item Name" : "Asset Name"}
+                        </th>
+                        <th className="px-5 py-3 text-left">
+                          {(selected.role === "Logistics" || selected.remark?.toLowerCase().includes("redistribut")) ? "Item ID" : "Asset ID"}
+                        </th>
                         <th className="px-5 py-3 text-right">Quantity</th>
                         <th className="px-5 py-3 text-left">Unit</th>
                         <th className="px-5 py-3 text-left">Line Remark</th>
