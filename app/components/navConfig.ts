@@ -1,4 +1,4 @@
-import { LayoutDashboard, Boxes, Warehouse, LineChart, Bot, Wrench, FileText, Settings } from "lucide-react";
+import { LayoutDashboard, Boxes, Warehouse, LineChart, Bot, FileText, Settings } from "lucide-react";
 
 export type NavItem = { label: string; href: string; icon?: any };
 export type NavGroup = { label: string; icon?: any; items: NavItem[]; href?: string };
@@ -18,6 +18,9 @@ export const navGroups: NavGroup[] = [
       { label: "Scan Asset", href: "/admin/scan-asset" },
       { label: "Movement History", href: "/admin/movement-history" },
       { label: "Challan History", href: "/admin/challans" },
+      // Maintenance items moved here
+      { label: "AMC List", href: "/admin/maintenance/amc-list" },
+      { label: "Incident Logs", href: "/admin/maintenance/incident-logs" },
     ],
   },
   {
@@ -49,20 +52,9 @@ export const navGroups: NavGroup[] = [
     ],
   },
   {
-    label: "Maintenance",
-    icon: Wrench,
-    items: [
-      { label: "AMC List", href: "/admin/maintenance/amc-list" },
-      // { label: "Warranty Alerts", href: "/admin/maintenance/warranty-alerts" },
-      // { label: "Maintenance Calendar", href: "/admin/maintenance/calendar" },
-      { label: "Incident Logs", href: "/admin/maintenance/incident-logs" },
-    ],
-  },
-  {
     label: "Audit & Reports",
     icon: FileText,
     items: [
-      // { label: "Generate Report", href: "/admin/audit-reports/generate-report" },
       { label: "Audit Log", href: "/admin/audit-reports/audit-log" },
       { label: "Critical Assets Audit", href: "/admin/audit/critical-assets" },
       { label: "Depreciation Calculator", href: "/admin/audit-reports/depreciation-calculator" },
