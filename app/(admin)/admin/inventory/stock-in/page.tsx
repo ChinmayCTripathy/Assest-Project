@@ -308,13 +308,15 @@ export default function StockInPage() {
       }
     }
     if (promptIdx !== null) {
+      const pIdx = promptIdx;
       setItems((prev) => {
         const next = [...prev];
-        const current = next[promptIdx];
-        next[promptIdx] = { ...current, lastPromptedExpiry: promptExpiry };
+        const current = next[pIdx];
+        if (!current) return next; // Safety check
+        next[pIdx] = { ...current, lastPromptedExpiry: promptExpiry };
         return next;
       });
-      openBatchPrompt(promptIdx, null);
+      openBatchPrompt(pIdx, null);
     }
     prevExpiryRef.current = currentExpiries;
   }, [items, batchDialogIdx, batchPromptIdx]);
