@@ -8,7 +8,7 @@ import { Info } from "lucide-react";
 import * as XLSX from "xlsx";
 import jsPDF from "jspdf";
 import "jspdf-autotable";
-
+import { Download } from "lucide-react";
 
 
 type ReceiptBatch = {
@@ -50,6 +50,16 @@ const cleanNumber = (val: number | string | undefined) => {
   return Number(cleaned) || 0;
 };
 
+const cleanText = (val: any): string => {
+  return String(val ?? "")
+    .normalize("NFKD")        // normalize unicode
+    .replace(/[¹]/g, "")      // remove superscript 1
+    .replace(/[^\x00-\x7F]/g, "") // remove other strange unicode (optional but recommended)
+    .replace(/\s+/g, " ")     // fix spacing
+    .trim();
+};
+
+
 // Format values safely for PDF and UI
 const formatValue = (val: number | string) => {
   const num = cleanNumber(val); // ensure any weird symbols are removed
@@ -63,19 +73,43 @@ const formatValue = (val: number | string) => {
 const handleDownloadPDF = (receipt: Receipt) => {
   const doc = new jsPDF();
 
-  // Header
-  doc.setFontSize(16);
-  doc.text(`Receipt ID: ${receipt.id}`, 10, 20);
+// ✅ helper to remove unwanted symbols like ¹
+const cleanText = (val: any): string => {
+  return String(val ?? "")
+    .normalize("NFKD")
+    .replace(/[¹]/g, "")
+    .replace(/[^\x00-\x7F]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+};
+
+// ✅ ADD TITLE HERE
+doc.setFontSize(18);
+doc.text("Inventory Receipts Details", doc.internal.pageSize.getWidth() / 2, 12, {
+  align: "center",
+});
+
+// Header
+doc.setFontSize(16);
+doc.text(cleanText(`Receipt ID: ${receipt.id}`), 10, 20);
+
 
   doc.setFontSize(12);
-  doc.text(`Type: ${formatReceiptType(receipt.type)}`, 10, 30);
-  doc.text(`Created At: ${formatTimestamp(receipt.createdAt)}`, 10, 40);
+  doc.text(cleanText(`Type: ${formatReceiptType(receipt.type)}`), 10, 30);
+  doc.text(cleanText(`Created At: ${formatTimestamp(receipt.createdAt)}`), 10, 40);
+
   doc.text(
-    `Created By: ${receipt.user?.role || "—"}${receipt.user?.level ? ` (${receipt.user.level})` : ""}`,
+    cleanText(
+      `Created By: ${receipt.user?.role || "—"}${receipt.user?.level ? ` (${receipt.user.level})` : ""
+      }`
+    ),
     10,
     50
   );
-  if (receipt.status) doc.text(`Status: ${receipt.status}`, 10, 60);
+
+  if (receipt.status) {
+    doc.text(cleanText(`Status: ${receipt.status}`), 10, 60);
+  }
 
   let y = 70;
 
@@ -86,20 +120,36 @@ const handleDownloadPDF = (receipt: Receipt) => {
 
   receipt.items.forEach((item, idx) => {
     doc.setFontSize(12);
-    doc.text(`${idx + 1}. ${item.name} (${item.category})`, 10, y);
+
+    doc.text(
+      cleanText(`${idx + 1}. ${item.name} (${item.category})`),
+      10,
+      y
+    );
     y += 6;
 
     const qty = cleanNumber(item.quantity);
     const value = cleanNumber(item.value);
-    doc.text(`Qty: ${qty} | Value: ${formatValue(value)} | Unit: ${item.unit || "—"}`, 15, y);
+
+    doc.text(
+      cleanText(
+        `Qty: ${qty} | Value: ${formatValue(value)} | Unit: ${item.unit || "—"}`
+      ),
+      15,
+      y
+    );
     y += 6;
 
     // Batches
     if (item.batches && item.batches.length > 0) {
       item.batches.forEach((batch) => {
         const batchQty = cleanNumber(batch.quantity);
+
         doc.text(
-          `Batch: ${batch.batchNumber || "N/A"} | Qty: ${batchQty} | Expiry: ${batch.expiryDate || "N/A"}`,
+          cleanText(
+            `Batch: ${batch.batchNumber || "N/A"} | Qty: ${batchQty} | Expiry: ${batch.expiryDate || "N/A"
+            }`
+          ),
           20,
           y
         );
@@ -126,15 +176,18 @@ const handleDownloadPDF = (receipt: Receipt) => {
   y += 8;
 
   doc.setFontSize(12);
-  doc.text(`Total Quantity: ${totalQty}`, 10, y);
+  doc.text(cleanText(`Total Quantity: ${totalQty}`), 10, y);
   y += 6;
-  doc.text(`Total Value: ${formatValue(totalValue)}`, 10, y);
+
+  doc.text(cleanText(`Total Value: ${formatValue(totalValue)}`), 10, y);
   y += 6;
-  doc.text(`Units Used: ${totals.units.join(", ") || "—"}`, 10, y);
+
+  doc.text(cleanText(`Units Used: ${totals.units.join(", ") || "—"}`), 10, y);
 
   // Save PDF
   doc.save(`Receipt_${receipt.id}.pdf`);
 };
+
 
 
 
@@ -176,6 +229,8 @@ export default function InventoryReceiptsPage() {
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
   const [search, setSearch] = useState("");
+  const [showFilters, setShowFilters] = useState(false);
+
 
 
   const handleClearDates = () => {
@@ -306,22 +361,27 @@ export default function InventoryReceiptsPage() {
         backHref="/admin/inventory/stock-dashboard"
       />
 
-      <Card className="p-5">
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <Card className="p-5 space-y-4">
+
+        {/* ROW 1 — Type + Category + Search + Filter */}
+        <div className="flex flex-wrap items-center gap-3">
+
+          {/* Type */}
           <select
             value={typeFilter}
             onChange={(e) => setTypeFilter(e.target.value)}
-            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
           >
             <option value="">All Types</option>
             <option value="stock-in">Stock-In</option>
             <option value="stock-out">Stock-Out</option>
           </select>
 
+          {/* Category */}
           <select
             value={categoryFilter}
             onChange={(e) => setCategoryFilter(e.target.value)}
-            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
           >
             <option value="">All Categories</option>
             {categories.map((cat) => (
@@ -331,18 +391,7 @@ export default function InventoryReceiptsPage() {
             ))}
           </select>
 
-          <DateInput
-            value={fromDate}
-            onChange={(e) => setFromDate(e.target.value)}
-            placeholder="From Date"
-          />
-
-          <DateInput
-            value={toDate}
-            onChange={(e) => setToDate(e.target.value)}
-            placeholder="To Date"
-          />
-
+          {/* Search */}
           <input
             type="text"
             value={search}
@@ -351,19 +400,49 @@ export default function InventoryReceiptsPage() {
               setCurrentPage(1);
             }}
             placeholder="Search by Receipt ID or Type"
-            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            className="flex-1 min-w-[200px] rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
           />
+
+          {/* Filter Button */}
           <button
-            type="button"
-            onClick={handleClearDates}
-            disabled={!fromDate && !toDate}
-            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+            onClick={() => setShowFilters(prev => !prev)}
+            className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
           >
-            Clear Dates
+            Filter
           </button>
 
         </div>
+
+
+        {/* ROW 2 — DATE FILTERS (toggle) */}
+        {showFilters && (
+          <div className="flex flex-wrap items-end gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
+
+            <DateInput
+              value={fromDate}
+              onChange={(e) => setFromDate(e.target.value)}
+              placeholder="From Date"
+            />
+
+            <DateInput
+              value={toDate}
+              onChange={(e) => setToDate(e.target.value)}
+              placeholder="To Date"
+            />
+
+            <button
+              type="button"
+              onClick={handleClearDates}
+              className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium hover:bg-slate-100"
+            >
+              Clear
+            </button>
+
+          </div>
+        )}
+
       </Card>
+
 
       <Card className="p-5">
         <div className="mb-4 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
@@ -376,11 +455,12 @@ export default function InventoryReceiptsPage() {
 
             <button
               onClick={handleDownloadExcel}
-              disabled={loading || sortedReceipts.length === 0}
-              className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+              className="flex items-center gap-2 rounded-lg bg-emerald-600 text-white px-4 py-2 text-sm font-medium hover:bg-emerald-700"
             >
+              <Download className="h-4 w-4" />
               Download Excel
             </button>
+
           </div>
         </div>
 
@@ -514,47 +594,56 @@ export default function InventoryReceiptsPage() {
           onClick={() => setSelected(null)}
         >
           <div
-            className="relative w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl"
+            className="relative w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            {/* Cross button floating top-right independently */}
-            <button
-              onClick={() => setSelected(null)}
-              className="absolute top-4 right-4 rounded-full bg-slate-100 p-2 text-slate-600 hover:bg-slate-200"
-              aria-label="Close"
-            >
-              ×
-            </button>
 
-            {/* Modal Header */}
-            <div className="mb-5 flex items-center justify-between">
+            {/* ===== Modal Header ===== */}
+            <div className="flex items-center justify-between border-b border-slate-200 p-6">
               <div>
                 <p className="text-sm font-medium text-slate-500">Receipt Details</p>
                 <h2 className="text-xl font-bold text-slate-900">{selected.id}</h2>
               </div>
 
-              <button
-                onClick={() => selected && handleDownloadPDF(selected)}
-                className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
-              >
-                Download PDF
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => selected && handleDownloadPDF(selected)}
+                  className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+                >
+                  Download PDF
+                </button>
+
+                <button
+                  onClick={() => setSelected(null)}
+                  className="rounded-full bg-slate-100 p-2 text-slate-600 hover:bg-slate-200"
+                  aria-label="Close"
+                >
+                  ×
+                </button>
+              </div>
             </div>
 
-            {/* Modal Body */}
-            <div className="space-y-4 text-sm text-slate-700">
+            {/* ===== Modal Body ===== */}
+            <div className="space-y-4 p-6 text-sm text-slate-700">
+
+              {/* Basic Info */}
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <span className="font-semibold">Type:</span> {formatReceiptType(selected.type)}
+                  <span className="font-semibold">Type:</span>{" "}
+                  {formatReceiptType(selected.type)}
                 </div>
+
                 <div>
-                  <span className="font-semibold">Created At:</span> {formatTimestamp(selected.createdAt)}
+                  <span className="font-semibold">Created At:</span>{" "}
+                  {formatTimestamp(selected.createdAt)}
                 </div>
+
                 <div>
                   <span className="font-semibold">Created By:</span>{" "}
                   {selected.user?.role || "—"}{" "}
                   {selected.user?.level && `(${selected.user.level})`}
                 </div>
+
                 {selected.status && (
                   <div>
                     <span className="font-semibold">Status:</span> {selected.status}
@@ -562,8 +651,10 @@ export default function InventoryReceiptsPage() {
                 )}
               </div>
 
+              {/* Items Section */}
               <div className="rounded-xl bg-slate-50 p-4">
                 <h4 className="mb-3 font-semibold text-slate-800">Items</h4>
+
                 <div className="space-y-4">
                   {selected.items.map((item, idx) => (
                     <div
@@ -578,9 +669,9 @@ export default function InventoryReceiptsPage() {
                       </div>
 
                       <p className="mb-3 text-xs text-slate-600">
-                        Qty: <strong>{cleanNumber(item.quantity)}</strong> |
-                        Value: <strong>{formatValue(item.value)}</strong> |
-                        Unit: {item.unit || "—"}
+                        Qty: <strong>{cleanNumber(item.quantity)}</strong> | Value:{" "}
+                        <strong>{formatValue(item.value)}</strong> | Unit:{" "}
+                        {item.unit || "—"}
                       </p>
 
                       {item.batches && item.batches.length > 0 ? (
@@ -596,44 +687,65 @@ export default function InventoryReceiptsPage() {
                             <tbody className="divide-y divide-slate-100">
                               {item.batches.map((batch, bIdx) => (
                                 <tr key={bIdx} className="text-slate-700">
-                                  <td className="px-3 py-2">{batch.batchNumber || "N/A"}</td>
-                                  <td className="px-3 py-2">{batch.quantity ?? 0}</td>
-                                  <td className="px-3 py-2">{batch.expiryDate || "N/A"}</td>
+                                  <td className="px-3 py-2">
+                                    {batch.batchNumber || "N/A"}
+                                  </td>
+                                  <td className="px-3 py-2">
+                                    {batch.quantity ?? 0}
+                                  </td>
+                                  <td className="px-3 py-2">
+                                    {batch.expiryDate || "N/A"}
+                                  </td>
                                 </tr>
                               ))}
                             </tbody>
                           </table>
                         </div>
                       ) : (
-                        <p className="mt-2 text-xs italic text-slate-500">No batch information</p>
+                        <p className="mt-2 text-xs italic text-slate-500">
+                          No batch information
+                        </p>
                       )}
                     </div>
                   ))}
                 </div>
               </div>
 
+              {/* Totals */}
               <div className="grid grid-cols-1 gap-4 rounded-xl border border-slate-200 bg-white p-5 sm:grid-cols-3">
                 <div>
-                  <p className="text-xs font-medium uppercase text-slate-500">Total Quantity</p>
-                  <p className="text-lg font-bold text-slate-900">{getReceiptTotals(selected).totalQty}</p>
+                  <p className="text-xs font-medium uppercase text-slate-500">
+                    Total Quantity
+                  </p>
+                  <p className="text-lg font-bold text-slate-900">
+                    {getReceiptTotals(selected).totalQty}
+                  </p>
                 </div>
+
                 <div>
-                  <p className="text-xs font-medium uppercase text-slate-500">Total Value</p>
+                  <p className="text-xs font-medium uppercase text-slate-500">
+                    Total Value
+                  </p>
                   <p className="text-lg font-bold text-slate-900">
                     {formatValue(getReceiptTotals(selected).totalValue)}
                   </p>
                 </div>
+
                 <div>
-                  <p className="text-xs font-medium uppercase text-slate-500">Units Used</p>
+                  <p className="text-xs font-medium uppercase text-slate-500">
+                    Units Used
+                  </p>
                   <p className="text-base font-medium text-slate-800">
                     {getReceiptTotals(selected).units.join(", ") || "—"}
                   </p>
                 </div>
               </div>
+
             </div>
           </div>
         </div>
       )}
+
     </div>
   );
 }

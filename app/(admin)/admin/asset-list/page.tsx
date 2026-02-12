@@ -49,7 +49,7 @@ type ForwardItem = {
 
 const downloadAssetPDF = (asset: any) => {
   const doc = new jsPDF();
-  
+
   /* ================= TITLE ================= */
   doc.setFontSize(18);
   // 105 is the middle of an A4 page (210mm / 2)
@@ -71,10 +71,10 @@ const downloadAssetPDF = (asset: any) => {
   addLine("Category", asset.category);
   addLine("Location", asset.location);
   addLine("Level", asset.level || "State");
-  
+
   if (asset.district) addLine("District", asset.district);
   if (asset.block) addLine("Block", asset.block);
-  
+
   addLine("Status", asset.status);
   addLine("Quantity", String(asset.quantity ?? 1));
 
@@ -85,7 +85,7 @@ const downloadAssetPDF = (asset: any) => {
   const value = parseFloat(cleanedValue.replace(/,/g, "")) || 0;
   const qty = asset.quantity ?? 1;
   const total = value * qty;
-  
+
   // Format total with commas for better readability
   const formattedTotal = total.toLocaleString('en-IN', { minimumFractionDigits: 2 });
   addLine("Total Value", `Rs. ${formattedTotal}`);
@@ -589,7 +589,7 @@ export default function AssetListPage() {
 
           {showFilters && (
             <div className="grid gap-3 rounded-xl border border-slate-100 bg-slate-50 p-4 md:grid-cols-2 lg:grid-cols-4">
-              <div>
+              {/* <div>
                 <label className="text-xs font-medium text-slate-600 block mb-1">Level</label>
                 <select
                   className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
@@ -601,9 +601,9 @@ export default function AssetListPage() {
                   <option value="district">District</option>
                   <option value="block">Block</option>
                 </select>
-              </div>
+              </div> */}
 
-              <div>
+              {/* <div>
                 <label className="text-xs font-medium text-slate-600 block mb-1">Status</label>
                 <select
                   className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
@@ -615,7 +615,7 @@ export default function AssetListPage() {
                   <option value="Maintenance">Maintenance</option>
                   <option value="In Storage">In Storage</option>
                 </select>
-              </div>
+              </div> */}
 
               <div>
                 <label className="text-xs font-medium text-slate-600 block mb-1">Type</label>
@@ -657,7 +657,7 @@ export default function AssetListPage() {
                     setTypeFilter("");
                     setCategoryFilter("");
                   }}
-                  className="w-full rounded-lg bg-slate-100 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-200"
+                  className="w-24 rounded-lg bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-200"
                 >
                   Clear All
                 </button>
@@ -1474,10 +1474,10 @@ function LocationSearchModal({ locations, onClose }: { locations: AssetLocation[
   const [query, setQuery] = useState("");
 
   const filtered = locations.filter(loc =>
-    loc.district.toLowerCase().includes(query.toLowerCase()) ||
-    loc.block.toLowerCase().includes(query.toLowerCase()) ||
+    (loc.district || "").toLowerCase().includes(query.toLowerCase()) ||
+    (loc.block || "").toLowerCase().includes(query.toLowerCase()) ||
     (loc.location || "").toLowerCase().includes(query.toLowerCase()) ||
-    String(loc.statusBreakdown.active + loc.statusBreakdown.maintenance + loc.statusBreakdown.inStorage).includes(query)
+    String((loc.statusBreakdown?.active || 0) + (loc.statusBreakdown?.maintenance || 0) + (loc.statusBreakdown?.inStorage || 0)).includes(query)
   );
 
   return (

@@ -9,6 +9,7 @@ import { formatINR } from "@/app/lib/formatters";
 import * as XLSX from "xlsx";
 import jsPDF from "jspdf";
 import { X } from "lucide-react";
+import { formatDateDMY } from "@/app/lib/formatters";
 
 
 
@@ -59,7 +60,7 @@ export default function AmcListPage() {
     if (!value) return "";
     return value.charAt(0).toUpperCase() + value.slice(1);
   };
-
+  
 
   const downloadExcel = () => {
     // AMC sheet
@@ -68,8 +69,8 @@ export default function AmcListPage() {
       "Asset Name": amc.asset,
       "Asset ID": amc.assetId,
       "Vendor": amc.vendor,
-      "Start Date": amc.start,
-      "End Date": amc.end,
+"Start Date": formatDateDMY(amc.start),
+"End Date": formatDateDMY(amc.end),
       "Days Left": amc.daysLeft,
       "Annual Cost": amc.cost,
       "Status": amc.status,
@@ -129,8 +130,8 @@ export default function AmcListPage() {
   drawLine("Asset:", detailAsset.asset);
   drawLine("Vendor:", detailAsset.vendor);
   drawLine("Contact:", detailAsset.contact || "N/A");
-  drawLine("Start Date:", detailAsset.start);
-  drawLine("End Date:", detailAsset.end);
+drawLine("Start Date:", formatDateDMY(detailAsset.start));
+drawLine("End Date:", formatDateDMY(detailAsset.end));
 
   // Formatting currency to match the '1 20, 000' style if needed, 
   // though standard locale is usually preferred.
@@ -421,50 +422,63 @@ export default function AmcListPage() {
                 </div>
               </div>
             </div>
-            {showFilters && (
-              <div className="mt-2 grid gap-3 rounded-xl border border-slate-100 bg-slate-50 p-3 md:grid-cols-2 lg:grid-cols-5">
+           {showFilters && (
+  <div className="mt-2 grid gap-3 rounded-xl border border-slate-100 bg-slate-50 p-3 md:grid-cols-2 lg:grid-cols-5 items-end">
+    
+    {/* Status Select - Added a label to match DateInput height */}
+    <div>
+      <label className="block text-xs font-semibold text-slate-600 mb-1">
+        Status
+      </label>
+      <select
+        className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm bg-white h-[38px]"
+        value={statusFilter}
+        onChange={(e) => setStatusFilter(e.target.value)}
+      >
+        <option value="">All Status</option>
+        <option value="active">Active</option>
+        <option value="expiring">Expiring Soon</option>
+        <option value="expired">Expired</option>
+      </select>
+    </div>
 
-                <select
-                  className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
-                  value={statusFilter}
-                  onChange={(e) => setStatusFilter(e.target.value)}
-                >
-                  <option value="">All Status</option>
-                  <option value="active">Active</option>
-                  <option value="expiring">Expiring Soon</option>
-                  <option value="expired">Expired</option>
-                </select>
+    {/* Start Date */}
+    <div>
+      <label className="block text-xs font-semibold text-slate-600 mb-1">
+        Start Date
+      </label>
+      <div className="h-[38px]">
+        <DateInput value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
+      </div>
+    </div>
 
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">
-                    Start Date
-                  </label>
-                  <DateInput value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
-                </div>
+    {/* End Date */}
+    <div>
+      <label className="block text-xs font-semibold text-slate-600 mb-1">
+        End Date
+      </label>
+      <div className="h-[38px]">
+        <DateInput value={toDate} onChange={(e) => setToDate(e.target.value)} />
+      </div>
+    </div>
 
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">
-                    End Date
-                  </label>
-                  <DateInput value={toDate} onChange={(e) => setToDate(e.target.value)} />
-                </div>
+    {/* Reset Button - Uses items-end from parent grid to align with inputs */}
+    <div className="flex items-end">
+      <button
+        onClick={() => {
+          setStatusFilter("");
+          setFromDate("");
+          setToDate("");
+          setCurrentPage(1);
+        }}
+        className="w-full lg:w-32 h-[38px] rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-100 transition-colors"
+      >
+        Reset
+      </button>
+    </div>
 
-                <div className="flex items-end">
-                  <button
-                    onClick={() => {
-                      setStatusFilter("");
-                      setFromDate("");
-                      setToDate("");
-                      setCurrentPage(1);
-                    }}
-                    className="w-32 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100"
-                  >
-                    Reset
-                  </button>
-                </div>
-
-              </div>
-            )}
+  </div>
+)}
           </>
         ) : (
           /* SCHEDULE LIST */
@@ -593,8 +607,8 @@ export default function AmcListPage() {
                       </button>
                     </td>
 
-                    <td className="px-2 py-2">{amc.start}</td>
-                    <td className="px-2 py-2">{amc.end}</td>
+<td className="px-2 py-2">{formatDateDMY(amc.start)}</td>
+<td className="px-2 py-2">{formatDateDMY(amc.end)}</td>
                     <td className="px-2 py-2">{amc.daysLeft}</td>
                     <td className="px-2 py-2">{formatINR(amc.cost)}</td>
                     <td className="px-2 py-2">
@@ -729,9 +743,9 @@ export default function AmcListPage() {
               <p><span className="font-semibold">Vendor:</span> {detailAsset.vendor}</p>
               <p><span className="font-semibold">Contact:</span> {detailAsset.contact || "N/A"}</p>
               <p>
-                <span className="font-semibold">Start:</span> {detailAsset.start}
+<span className="font-semibold">Start:</span> {formatDateDMY(detailAsset.start)}
                 &nbsp; | &nbsp;
-                <span className="font-semibold">End:</span> {detailAsset.end}
+<span className="font-semibold">End:</span> {formatDateDMY(detailAsset.end)}
               </p>
               <p><span className="font-semibold">Annual Cost:</span> {formatINR(detailAsset.cost)}</p>
               <p><span className="font-semibold">Status:</span> {detailAsset.status}</p>
@@ -1140,7 +1154,7 @@ export default function AmcListPage() {
                     <td className="px-2 py-2 font-semibold">{schedule.indexOf(s) + 1}</td>
                     <td className="px-2 py-2 font-semibold">{s.assetId}</td>
                     <td className="px-2 py-2">{s.assetName || "-"}</td>
-                    <td className="px-2 py-2">{s.date}</td>
+<td className="px-2 py-2">{formatDateDMY(s.date)}</td>
                     <td className="px-2 py-2">
                       <Badge label={s.priority} tone={s.priority.toLowerCase() === "high" ? "high" : s.priority.toLowerCase() === "low" ? "low" : "medium"} />
                     </td>
