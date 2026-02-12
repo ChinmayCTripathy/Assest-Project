@@ -14,17 +14,17 @@ export function formatDateTime(isoString: string | undefined | null) {
   if (!isoString) return "-";
   try {
     const date = new Date(isoString);
-    if (isNaN(date.getTime())) return isoString; // Fallback to raw if invalid
+    if (isNaN(date.getTime())) return isoString;
 
-    // Format: YYYY-MM-DD HH:mm
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, "0");
-    const day = String(date.getDate()).padStart(2, "0");
+    const dd = String(date.getDate()).padStart(2, "0");
+    const mm = String(date.getMonth() + 1).padStart(2, "0");
+    const yyyy = date.getFullYear();
     const hours = String(date.getHours()).padStart(2, "0");
     const minutes = String(date.getMinutes()).padStart(2, "0");
 
-    return `${year}-${month}-${day} ${hours}:${minutes}`;
+    return `${dd}/${mm}/${yyyy} ${hours}:${minutes}`;
   } catch (e) {
     return isoString || "-";
   }
 }
+

@@ -44,6 +44,19 @@ export default function ExpiryAlertsPage() {
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
 
+  const formatDateDDMMYYYY = (value: string) => {
+  if (!value) return "";
+  const date = new Date(value);
+  if (isNaN(date.getTime())) return value;
+
+  const dd = String(date.getDate()).padStart(2, "0");
+  const mm = String(date.getMonth() + 1).padStart(2, "0");
+  const yyyy = date.getFullYear();
+
+  return `${dd}/${mm}/${yyyy}`;
+};
+
+
   // 2️⃣ FILTER FIRST
   const filteredItems = useMemo(() => {
     return items.filter((item) => {
@@ -220,7 +233,7 @@ const handleSubmitDisposal = async () => {
       i.name,
       i.qty,
       i.batch,
-      formatCsvDate(i.expiry),
+      formatDateDDMMYYYY(i.expiry),
       i.days,
       i.severity,
     ]);
@@ -380,7 +393,7 @@ const handleSubmitDisposal = async () => {
                     <td className="px-4 py-3 font-semibold text-slate-900">{item.name}</td>
                     <td className="px-4 py-3 text-center font-medium text-slate-900">{item.qty}</td>
                     <td className="px-4 py-3 text-slate-700">{item.batch}</td>
-                    <td className="px-4 py-3 text-slate-700">{item.expiry}</td>
+                    <td className="px-4 py-3 text-slate-700">{formatDateDDMMYYYY(item.expiry)}</td>
                     <td className="px-4 py-3 text-center">
                       <span
                         className={`font-semibold ${item.days <= 30
@@ -495,7 +508,8 @@ const handleSubmitDisposal = async () => {
 
             <h3 className="text-xl font-bold text-slate-900 mb-2">Record Disposal</h3>
             <p className="text-sm text-slate-600 mb-4">
-              Item: <strong>{disposalItem.name}</strong> (Batch: {disposalItem.batch}) – Expires: {disposalItem.expiry}
+              Item: <strong>{disposalItem.name}</strong> (Batch: {disposalItem.batch}) – Expires: {formatDateDDMMYYYY(disposalItem.expiry)}
+
             </p>
 
             <div className="space-y-4">

@@ -391,73 +391,65 @@ const handleDownloadPdf = () => {
       </div>
 
 
-      <Card className="p-4 space-y-3">
-        <div className="flex flex-col gap-3 md:flex-row md:items-center md:gap-3">
-          <div className="flex flex-1 items-center gap-2">
-            <input
-              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
-              placeholder='Search actions e.g. Stock in, Stock out, Report Generated'
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <button
-              onClick={() => setShowFilters((v) => !v)}
-              className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
-            >
-              <Filter className="h-4 w-4" /> Filters
-            </button>
+     <Card className="p-4 space-y-3">
+  <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
 
-            {hasActiveFilters && (
-              <button
-                onClick={handleClearFilters}
-                className="inline-flex items-center gap-2 rounded-lg border border-rose-300 px-3 py-2 text-sm font-semibold text-rose-700 hover:bg-rose-50"
-              >
-                <X className="h-4 w-4" />
-                Clear Filters
-              </button>
-            )}
+    {/* LEFT SIDE */}
+    <div className="flex flex-wrap gap-2">
+      <button
+        onClick={() => setShowFilters((v) => !v)}
+        className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+      >
+        <Filter className="h-4 w-4" /> Filters
+      </button>
 
-            <button
-              onClick={handleExportAllCSV}
-              disabled={filtered.length === 0}
-              className="inline-flex items-center gap-2 rounded-lg bg-green-600 px-4 py-2 text-sm font-semibold text-white hover:bg-green-700 disabled:bg-gray-400 disabled:cursor-not-allowed"
-            >
-              <Download className="h-4 w-4" />
-              Export CSV
-            </button>
-          </div>
-        </div>
+      {hasActiveFilters && (
+        <button
+          onClick={handleClearFilters}
+          className="inline-flex items-center gap-2 rounded-lg border border-rose-300 px-3 py-2 text-sm font-semibold text-rose-700 hover:bg-rose-50"
+        >
+          <X className="h-4 w-4" />
+          Clear Filters
+        </button>
+      )}
+    </div>
 
-        {showFilters && (
-          <div className="grid gap-3 md:grid-cols-2">
-            <input
-              className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
-              placeholder="User"
-              value={user}
-              onChange={(e) => setUser(e.target.value)}
-            />
-            <input
-              className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
-              placeholder="Action (comma-separated)"
-              value={action}
-              onChange={(e) => setAction(e.target.value)}
-            />
-            <input
-              className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
-              placeholder="IP address"
-              value={ip}
-              onChange={(e) => setIp(e.target.value)}
-            />
-            <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-2">
-              <DateInput label="From" value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
-              <span className="text-center text-xs font-semibold text-slate-500 sm:w-8">to</span>
-              <DateInput label="To" value={toDate} onChange={(e) => setToDate(e.target.value)} />
-            </div>
-          </div>
-        )}
-      </Card>
+    {/* RIGHT SIDE */}
+    <div className="flex justify-end">
+      <button
+        onClick={handleExportAllCSV}
+        disabled={filtered.length === 0}
+        className="inline-flex items-center gap-2 rounded-lg bg-green-600 px-4 py-2 text-sm font-semibold text-white hover:bg-green-700 disabled:bg-gray-400 disabled:cursor-not-allowed"
+      >
+        <Download className="h-4 w-4" />
+        Export CSV
+      </button>
+    </div>
+  </div>
+
+  {showFilters && (
+    <div className="grid gap-3 md:grid-cols-2">
+      <input
+        className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
+        placeholder="User"
+        value={user}
+        onChange={(e) => setUser(e.target.value)}
+      />
+      <input
+        className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
+        placeholder="Action (comma-separated)"
+        value={action}
+        onChange={(e) => setAction(e.target.value)}
+      />
+
+      <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-2">
+        <DateInput label="From" value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
+        <DateInput label="To" value={toDate} onChange={(e) => setToDate(e.target.value)} />
+      </div>
+    </div>
+  )}
+</Card>
+
 
       <Card className="p-4">
         <div className="flex items-center justify-between mb-4">
