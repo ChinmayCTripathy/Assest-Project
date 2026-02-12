@@ -49,7 +49,7 @@ type ForwardItem = {
 
 const downloadAssetPDF = (asset: any) => {
   const doc = new jsPDF();
-  
+
   /* ================= TITLE ================= */
   doc.setFontSize(18);
   // 105 is the middle of an A4 page (210mm / 2)
@@ -71,10 +71,10 @@ const downloadAssetPDF = (asset: any) => {
   addLine("Category", asset.category);
   addLine("Location", asset.location);
   addLine("Level", asset.level || "State");
-  
+
   if (asset.district) addLine("District", asset.district);
   if (asset.block) addLine("Block", asset.block);
-  
+
   addLine("Status", asset.status);
   addLine("Quantity", String(asset.quantity ?? 1));
 
@@ -85,7 +85,7 @@ const downloadAssetPDF = (asset: any) => {
   const value = parseFloat(cleanedValue.replace(/,/g, "")) || 0;
   const qty = asset.quantity ?? 1;
   const total = value * qty;
-  
+
   // Format total with commas for better readability
   const formattedTotal = total.toLocaleString('en-IN', { minimumFractionDigits: 2 });
   addLine("Total Value", `Rs. ${formattedTotal}`);
@@ -1474,10 +1474,10 @@ function LocationSearchModal({ locations, onClose }: { locations: AssetLocation[
   const [query, setQuery] = useState("");
 
   const filtered = locations.filter(loc =>
-    loc.district.toLowerCase().includes(query.toLowerCase()) ||
-    loc.block.toLowerCase().includes(query.toLowerCase()) ||
+    (loc.district || "").toLowerCase().includes(query.toLowerCase()) ||
+    (loc.block || "").toLowerCase().includes(query.toLowerCase()) ||
     (loc.location || "").toLowerCase().includes(query.toLowerCase()) ||
-    String(loc.statusBreakdown.active + loc.statusBreakdown.maintenance + loc.statusBreakdown.inStorage).includes(query)
+    String((loc.statusBreakdown?.active || 0) + (loc.statusBreakdown?.maintenance || 0) + (loc.statusBreakdown?.inStorage || 0)).includes(query)
   );
 
   return (
