@@ -35,9 +35,10 @@ const featureList = [
 
 export default function ChatbotPage() {
   const getTimeString = () => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const generateId = () => Math.random().toString(36).substring(2, 15) + Date.now().toString(36);
 
   const [messages, setMessages] = useState([
-    { id: crypto.randomUUID(), from: "bot", text: "Hello! I'm your AI Asset Management Assistant. How can I help you today?", time: getTimeString() },
+    { id: generateId(), from: "bot", text: "Hello! I'm your AI Asset Management Assistant. How can I help you today?", time: getTimeString() },
   ]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
@@ -50,7 +51,7 @@ export default function ChatbotPage() {
     const content = (text ?? input).trim();
     if (!content || loading) return;
 
-    const userMessage = { id: crypto.randomUUID(), from: "user" as const, text: content, time: getTimeString() };
+    const userMessage = { id: generateId(), from: "user" as const, text: content, time: getTimeString() };
     setMessages((prev) => [...prev, userMessage, { id: "pending", from: "bot" as const, text: "Thinking...", time: "..." }]);
     setInput("");
     setError(null);
@@ -68,7 +69,7 @@ export default function ChatbotPage() {
       setMessages((prev) =>
         prev
           .filter((m) => m.id !== "pending")
-          .concat({ id: crypto.randomUUID(), from: "bot" as const, text: data.answer || "No response", time: getTimeString() })
+          .concat({ id: generateId(), from: "bot" as const, text: data.answer || "No response", time: getTimeString() })
       );
     } catch (err: any) {
       setMessages((prev) => prev.filter((m) => m.id !== "pending"));

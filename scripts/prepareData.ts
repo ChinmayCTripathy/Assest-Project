@@ -3,6 +3,16 @@ import path from "path";
 import { parse } from "csv-parse/sync";
 type TextChunk = { id: string; text: string; source: string };
 
+interface ProcessedChunk extends TextChunk {
+  tfidf: Record<string, number>;
+}
+
+interface RagIndex {
+  vocabulary: string[];
+  idf: Record<string, number>;
+  documents: ProcessedChunk[];
+}
+
 function tokenize(text: string): string[] {
   return text
     .toLowerCase()
@@ -41,16 +51,16 @@ function buildIndex(chunks: TextChunk[]): RagIndex {
     const tokens = tokenize(chunk.text);
     docTokens.push(tokens);
     const unique = new Set(tokens);
-    for (const token of unique) {
+    unique.forEach((token) => {
       df[token] = (df[token] || 0) + 1;
-    }
+    });
   }
 
   const totalDocs = chunks.length;
   const idf: Record<string, number> = {};
-  for (const [token, count] of Object.entries(df)) {
+  Object.entries(df).forEach(([token, count]) => {
     idf[token] = Math.log((totalDocs + 1) / (count + 1)) + 1;
-  }
+  });
 
   const documents = chunks.map((chunk, idx) => {
     const tokens = docTokens[idx];
@@ -59,9 +69,9 @@ function buildIndex(chunks: TextChunk[]): RagIndex {
       tf[token] = (tf[token] || 0) + 1;
     }
     const tfidf: Record<string, number> = {};
-    for (const [token, count] of Object.entries(tf)) {
+    Object.entries(tf).forEach(([token, count]) => {
       tfidf[token] = (count / tokens.length) * (idf[token] || 0);
-    }
+    });
     return { ...chunk, tfidf };
   });
 
