@@ -68,39 +68,39 @@ export default function DisposalReportPage() {
     );
   });
 
-  const downloadDisposalPdf = (record: any) => {
-    const doc = new jsPDF("p", "pt", "a4");
-    const margin = 40;
-    let y = margin;
+const downloadDisposalPdf = (record: any) => {
+  const doc = new jsPDF("p", "pt", "a4");
+  const margin = 40;
+  let y = margin;
 
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(18);
-    doc.text("Disposal Details", margin, y);
-    y += 30;
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(18);
+  doc.text("Disposal Details", margin, y);
+  y += 30;
 
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(12);
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(12);
 
-    const addLine = (label: string, value: string | number) => {
-      doc.text(`${label}: ${value}`, margin, y);
-      y += 20;
-    };
-
-    addLine("Item Name", record.name || "-");
-    addLine("Batch", record.batch || "-");
-    addLine("Quantity Disposed", record.quantityDisposed || "-");
-    addLine("Original Quantity", record.originalQuantity || "-");
-    addLine("Reason", record.reason || "-");
-    addLine("Method", record.method || "-");
-    addLine("Disposal Date", record.disposalDate || "-");
-    addLine("Expiry Date", record.expiry || "-");
-    addLine("Disposed By", record.disposedBy || "-");
-    addLine("Severity", record.severity || "-");
-    addLine("Remarks", record.remarks || "-");
-
-    // Trigger download
-    doc.save(`disposal-${record.name || "record"}.pdf`);
+  const addLine = (label: string, value: string | number) => {
+    doc.text(`${label}: ${value}`, margin, y);
+    y += 20;
   };
+
+  addLine("Item Name", record.name || "-");
+  addLine("Batch", record.batch || "-");
+  addLine("Quantity Disposed", record.quantityDisposed || "-");
+  addLine("Original Quantity", record.originalQuantity || "-");
+  addLine("Reason", record.reason || "-");
+  addLine("Method", record.method || "-");
+  addLine("Disposal Date", record.disposalDate || "-");
+  addLine("Expiry Date", record.expiry || "-");
+  addLine("Disposed By", record.disposedBy || "-");
+  addLine("Severity", record.severity || "-");
+  addLine("Remarks", record.remarks || "-");
+
+  // Trigger download
+  doc.save(`disposal-${record.name || "record"}.pdf`);
+};
 
 
 
@@ -503,15 +503,22 @@ export default function DisposalReportPage() {
                   {selectedRecord.remarks || "No remarks provided."}
                 </p>
               </div>
+  
+  <div className="mt-4 flex justify-end gap-3">
+        <button
+          onClick={() => setSelectedRecord(null)}
+          className="px-4 py-2 text-sm rounded-md border"
+        >
+          Close
+        </button>
 
-              <div className="mt-4 flex justify-end gap-3">
-                <button
-                  onClick={() => downloadDisposalPdf(selectedRecord)}
-                  className="px-4 py-2 text-sm rounded-md bg-blue-600 text-white hover:bg-blue-700"
-                >
-                  Download PDF
-                </button>
-              </div>
+        <button
+          onClick={() => downloadDisposalPdf(selectedRecord)}
+          className="px-4 py-2 text-sm rounded-md bg-blue-600 text-white hover:bg-blue-700"
+        >
+          Download PDF
+        </button>
+      </div>
             </div>
           </div>
         </div>
@@ -626,6 +633,13 @@ export default function DisposalReportPage() {
 
             {/* Buttons */}
             <div className="mt-6 flex justify-end gap-3">
+              <button
+                onClick={() => setShowPOModal(false)}
+                className="px-4 py-2 text-sm rounded-md border"
+              >
+                Cancel
+              </button>
+
               <button
                 onClick={() => {
                   setShowPOModal(false);
