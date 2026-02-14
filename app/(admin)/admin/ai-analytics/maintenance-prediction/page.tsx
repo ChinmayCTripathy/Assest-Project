@@ -92,7 +92,7 @@ export default function MaintenancePredictionPage() {
   return (
     <div className="space-y-6 pb-20">
       <div className="flex items-center justify-between">
-        <PageHeader title="Maintenance Prediction" subtitle="AI-powered failure prediction (Gemini 2.5)" backHref="/admin/ai-analytics/insights" />
+        <PageHeader title="Maintenance Prediction" subtitle="AI-powered failure prediction" backHref="/admin/ai-analytics/insights" />
         <button
           onClick={() => fetchData(true)}
           disabled={loading}
@@ -103,9 +103,19 @@ export default function MaintenancePredictionPage() {
         </button>
       </div>
 
+      <div className="rounded-lg border border-blue-100 bg-blue-50 p-4 text-sm text-blue-800">
+        <p className="font-semibold mb-1">How Risk is Calculated:</p>
+        <ul className="list-disc list-inside space-y-1 text-blue-700">
+          <li><strong>Asset Age & AMC Status:</strong> Older assets without active AMC are higher risk.</li>
+          <li><strong>Criticality:</strong> Life-saving equipment gets higher priority weighting.</li>
+          <li><strong>Usage & Environment:</strong> High workload stress and power stability factors are considered.</li>
+          <li><strong>Service History:</strong> Longer gaps since last maintenance increase failure probability.</li>
+        </ul>
+      </div>
 
 
-      <div className="grid gap-4 md:grid-cols-4">
+
+      <div className="grid gap-4 md:grid-cols-3">
         <Card className="p-4 border-l-4 border-l-rose-500">
           <p className="text-sm font-semibold text-slate-700">Critical At-Risk</p>
           <p className="mt-2 text-2xl font-bold text-rose-600">{summary.criticalCount}</p>
@@ -113,10 +123,6 @@ export default function MaintenancePredictionPage() {
         <Card className="p-4 border-l-4 border-l-orange-500">
           <p className="text-sm font-semibold text-slate-700">High Risk</p>
           <p className="mt-2 text-2xl font-bold text-orange-600">{summary.highCount}</p>
-        </Card>
-        <Card className="p-4 border-l-4 border-l-emerald-500">
-          <p className="text-sm font-semibold text-slate-700">Pred. Accuracy</p>
-          <p className="mt-2 text-2xl font-bold text-emerald-600">{summary.avgPredictionAccuracy}</p>
         </Card>
         <Card className="p-4 border-l-4 border-l-blue-500">
           <p className="text-sm font-semibold text-slate-700">Downtime Saved</p>
