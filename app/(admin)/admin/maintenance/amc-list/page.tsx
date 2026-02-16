@@ -154,50 +154,48 @@ export default function AmcListPage() {
     if (!detailAsset) return;
 
     const doc = new jsPDF("portrait", "mm", "a4");
-    doc.setFont("helvetica", "normal");
 
+    /* ================= TITLE ================= */
+    // Centered at the top, just like the image
+    doc.setFont("helvetica", "normal"); // Image uses a clean, non-bold weight for title
+    doc.setFontSize(22);
+    doc.text("AMC Details", 105, 30, { align: "center" });
 
-    /* ===== Title ===== */
-    doc.setFontSize(18);
-    doc.text("AMC Details", 105, 20, { align: "center" });
+    /* ================= LAYOUT SETTINGS ================= */
+    let y = 50;
+    const startX = 20;   // Margin from the left
+    const lineGap = 10;  // Spacing between lines
+    doc.setFontSize(14); // Font size looks to be around 14pt
 
-    /* ===== Table Data ===== */
-    const tableData = [
-      ["Asset Name", cleanText(detailAsset.asset)],
-      ["Asset ID", cleanText(detailAsset.assetId) || "-"],
-      ["Vendor", cleanText(detailAsset.vendor)],
-      ["Contact", cleanText(detailAsset.contact) || "N/A"],
-      ["Start Date", cleanText(formatDateDMY(detailAsset.start))],
-      ["End Date", cleanText(formatDateDMY(detailAsset.end))],
-      ["Annual Cost", cleanText(formatINR(detailAsset.cost))],
-      ["Status", cleanText(detailAsset.status)],
-      ["Days Left", cleanText(`${detailAsset.daysLeft} days`)],
-    ];
+    // Modified helper to match the image's "Label: Value" inline style
+    const drawLine = (label: string, value: string) => {
+      doc.setFont("helvetica", "normal");
 
+      // We concatenate the string to keep the natural spacing seen in the image
+      const fullText = `${label} ${value}`;
+      doc.text(fullText, startX, y);
 
-    autoTable(doc, {
-      startY: 30,
-      head: [["Field", "Details"]],
-      body: tableData,
-      theme: "grid",
-      headStyles: {
-        fillColor: [0, 19, 60], // dark navy header
-        textColor: 255,
-        fontStyle: "bold",
-      },
-      styles: {
-        fontSize: 11,
-        cellPadding: 4,
-      },
-      columnStyles: {
-        0: { cellWidth: 50, fontStyle: "bold" },
-        1: { cellWidth: "auto" },
-      },
-    });
+      y += lineGap;
+    };
 
+  /* ================= DATA ================= */
+  drawLine("Asset:", detailAsset.asset);
+  drawLine("Vendor:", detailAsset.vendor);
+  drawLine("Contact:", detailAsset.contact || "N/A");
+drawLine("Start Date:", formatDateDMY(detailAsset.start));
+drawLine("End Date:", formatDateDMY(detailAsset.end));
+
+    // Formatting currency to match the '1 20, 000' style if needed, 
+    // though standard locale is usually preferred.
+    const annualCost = Number(detailAsset.cost || 0).toLocaleString("en-IN");
+    drawLine("Annual Cost:", annualCost);
+
+    drawLine("Status:", detailAsset.status);
+    drawLine("Days Left:", `${detailAsset.daysLeft} days`);
+
+    /* ================= SAVE ================= */
     doc.save(`AMC_Details_${detailAsset.asset}.pdf`);
   };
-
 
   // 1. Filtered AMC list
   const filteredAmc = useMemo(() => {
