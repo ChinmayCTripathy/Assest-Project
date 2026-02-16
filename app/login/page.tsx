@@ -16,7 +16,7 @@ import CabinetImg from "./Cabinet_Minister.png";
 
 export default function LoginPage() {
   const router = useRouter();
-  
+
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -65,6 +65,7 @@ export default function LoginPage() {
         sessionStorage.setItem("userDisplayName", data.displayName);
         sessionStorage.setItem("userDistrict", data.district || "");
         sessionStorage.setItem("userBlock", data.block || "");
+        sessionStorage.setItem("token", data.token);
 
         localStorage.setItem("userRole", data.role);
         localStorage.setItem("userLevel", data.level);
@@ -74,6 +75,7 @@ export default function LoginPage() {
         localStorage.setItem("userDistrict", data.district || "");
         localStorage.setItem("userBlock", data.block || "");
         localStorage.setItem("authUpdatedAt", String(Date.now()));
+        localStorage.setItem("token", data.token);
       }
       router.push(data.defaultPath || "/admin/dashboard");
     } catch (err: any) {
