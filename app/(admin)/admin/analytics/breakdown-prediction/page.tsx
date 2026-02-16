@@ -217,7 +217,7 @@ export default function BreakdownPredictionPage() {
               {detailAsset.stats && (
                 <div className="bg-indigo-50 p-3 rounded-lg border border-indigo-100">
                   <p className="font-semibold text-indigo-900 mb-2 border-b border-indigo-200 pb-1 flex justify-between">
-                    <span>Inventory Status</span>
+                    <span>Asset Status</span>
                     <span className="text-xs bg-indigo-200 px-2 py-0.5 rounded text-indigo-800">Total: {detailAsset.stats.total}</span>
                   </p>
                   <div className="grid grid-cols-3 gap-2 text-center">

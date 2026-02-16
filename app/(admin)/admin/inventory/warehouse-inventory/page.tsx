@@ -7,6 +7,8 @@ import { Card } from "@/app/components/Card";
 import { Download } from "lucide-react";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
+import * as XLSX from "xlsx";
+import { saveAs } from "file-saver";
 
 import {
   deriveInventoryStatus,
@@ -173,7 +175,7 @@ export default function WarehouseInventoryPage() {
       const tableData = batchList.map((batch) => [
         batch.batchNumber || "N/A",
         batch.quantity ?? 0,
-        batch.expiryDate || "N/A",
+        formatDateDMY(batch.expiryDate),
       ]);
 
       autoTable(doc, {
@@ -244,34 +246,52 @@ export default function WarehouseInventoryPage() {
     return counts;
   }, [items]);
 
-  const exportCsv = () => {
-    const headers = ["Item Name", "Category", "Quantity", "Unit", "Location", "Value", "Status"];
+  const formatDateDMY = (dateStr?: string) => {
+    if (!dateStr) return "N/A";
 
-    const rows = filtered.map((row) => [
-      row.name,
-      row.category,
-      getInventoryTotalQuantity(row),
-      row.unit,
-      row.location,
-      row.value,
-      inventoryStatusLabels[deriveInventoryStatus(row)],
-    ]);
+    const date = new Date(dateStr);
+    if (isNaN(date.getTime())) return dateStr; // fallback if invalid
 
-    let csvContent = headers.join(",") + "\n";
-    rows.forEach((row) => {
-      csvContent += row.map((v) => `"${v}"`).join(",") + "\n";
-    });
+    const day = String(date.getDate()).padStart(2, "0");
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const year = date.getFullYear();
 
-    const blob = new Blob(["\uFEFF" + csvContent], { type: "text/csv;charset=utf-8;" });
-    const url = window.URL.createObjectURL(blob);
-
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "warehouse_inventory.csv";
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    return `${day}/${month}/${year}`;
   };
+
+
+const exportExcel = () => {
+  const data = filtered.map((row, index) => ({
+    "Sl No": index + 1,
+    "Item Name": row.name,
+    Category: row.category,
+    Quantity: getInventoryTotalQuantity(row),
+    Unit: row.unit,
+    Location: row.location,
+    Value: row.value,
+    Status: inventoryStatusLabels[deriveInventoryStatus(row)],
+  }));
+
+  // Create worksheet
+  const worksheet = XLSX.utils.json_to_sheet(data);
+
+  // Create workbook
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, worksheet, "Warehouse Inventory");
+
+  // Generate file
+  const excelBuffer = XLSX.write(workbook, {
+    bookType: "xlsx",
+    type: "array",
+  });
+
+  const fileData = new Blob([excelBuffer], {
+    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  });
+
+  saveAs(fileData, "warehouse_inventory.xlsx");
+};
+
 
 
   const getBatchList = (item: WarehouseRow) => {
@@ -357,7 +377,7 @@ export default function WarehouseInventoryPage() {
             </div>
           </div>
           <button
-            onClick={exportCsv}
+onClick={exportExcel}
             className="self-start md:self-auto inline-flex items-center gap-2 whitespace-nowrap rounded-lg bg-green-600 px-3 py-2 text-sm font-semibold text-white hover:bg-green-700 transition"
           >
             <Download className="h-4 w-4" />
@@ -575,7 +595,7 @@ export default function WarehouseInventoryPage() {
                         <tr key={`${batch.batchNumber}-${idx}`} className="hover:bg-slate-50">
                           <td className="px-3 py-3">{batch.batchNumber || "N/A"}</td>
                           <td className="px-3 py-3">{batch.quantity ?? 0}</td>
-                          <td className="px-3 py-3">{batch.expiryDate || "N/A"}</td>
+                          <td className="px-3 py-3">{formatDateDMY(batch.expiryDate)}</td>
                         </tr>
                       ))}
                     </tbody>

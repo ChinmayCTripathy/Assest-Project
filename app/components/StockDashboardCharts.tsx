@@ -53,6 +53,7 @@ export default function StockDashboardCharts({ stockStatusTrend, inventoryItems,
     const statusKey = datasetIndex !== undefined ? statusMap[datasetIndex] : undefined;
     onTrendClick(index, label, statusKey);
   };
+  
 
   // ... (Lines 56-157: lineData, Helpers, multiSeries - No Change)
   const lineData = useMemo(() => {
