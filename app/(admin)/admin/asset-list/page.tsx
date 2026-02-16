@@ -9,6 +9,9 @@ import { Badge } from "@/app/components/Badge";
 import { Eye, Filter, Pencil, QrCode, Trash2, Download, History } from "lucide-react";
 import jsPDF from "jspdf";
 import { X } from "lucide-react";
+// @ts-ignore
+import autoTable from "jspdf-autotable";
+
 
 
 type AssetLocation = {
@@ -50,49 +53,60 @@ type ForwardItem = {
 const downloadAssetPDF = (asset: any) => {
   const doc = new jsPDF();
 
-  /* ================= TITLE ================= */
+  /* ===== Title ===== */
   doc.setFontSize(18);
-  // 105 is the middle of an A4 page (210mm / 2)
   doc.text("Asset Details", 105, 20, { align: "center" });
 
-  /* ================= BODY ================= */
-  doc.setFontSize(11);
-  let y = 40; // Increased starting Y to give the title breathing room
-  const marginX = 14;
-
-  const addLine = (label: string, value: string) => {
-    doc.text(`${label}: ${value}`, marginX, y);
-    y += 8;
-  };
-
-  addLine("Name", asset.name);
-  addLine("ID", asset.id);
-  addLine("Type", asset.type);
-  addLine("Category", asset.category);
-  addLine("Location", asset.location);
-  addLine("Level", asset.level || "State");
-
-  if (asset.district) addLine("District", asset.district);
-  if (asset.block) addLine("Block", asset.block);
-
-  addLine("Status", asset.status);
-  addLine("Quantity", String(asset.quantity ?? 1));
-
-  // Clean and Format Currency
-  const cleanedValue = (asset.value || "").replace(/[^\d.,]/g, "");
-  addLine("Value per Unit", `Rs. ${cleanedValue}`);
-
-  const value = parseFloat(cleanedValue.replace(/,/g, "")) || 0;
+  /* ===== Prepare table data ===== */
+  const unitValue =
+    parseFloat((asset.value || "").replace(/[^\d.]/g, "")) || 0;
   const qty = asset.quantity ?? 1;
-  const total = value * qty;
+  const totalValue = unitValue * qty;
 
-  // Format total with commas for better readability
-  const formattedTotal = total.toLocaleString('en-IN', { minimumFractionDigits: 2 });
-  addLine("Total Value", `Rs. ${formattedTotal}`);
+  const tableBody = [
+    ["Name", asset.name],
+    ["Asset ID", asset.id],
+    ["Type", asset.type],
+    ["Category", asset.category],
+    ["Location", asset.location],
+    ["District", asset.district || "-"],
+    ["Block", asset.block || "-"],
+    ["Status", asset.status],
+    ["Quantity", qty.toString()],
+    ["Value per Unit", `Rs. ${unitValue.toLocaleString("en-IN")}`],
+    [
+      "Total Value",
+      `Rs. ${totalValue.toLocaleString("en-IN", {
+        minimumFractionDigits: 2,
+      })}`,
+    ],
+  ];
 
-  /* ================= SAVE ================= */
+  /* ===== Draw Table ===== */
+  autoTable(doc, {
+    startY: 30,
+    head: [["Field", "Details"]],
+    body: tableBody,
+    theme: "grid",
+    styles: {
+      fontSize: 11,
+      cellPadding: 5,
+    },
+    headStyles: {
+      fillColor: [0, 19, 60], // dark blue
+      textColor: 255,
+      fontStyle: "bold",
+    },
+    columnStyles: {
+      0: { fontStyle: "bold", cellWidth: 60 },
+      1: { cellWidth: "auto" },
+    },
+  });
+
+  /* ===== Save ===== */
   doc.save(`Asset_${asset.id}.pdf`);
 };
+
 
 
 const formatValue = (val?: string) => {
@@ -589,7 +603,7 @@ export default function AssetListPage() {
 
           {showFilters && (
             <div className="grid gap-3 rounded-xl border border-slate-100 bg-slate-50 p-4 md:grid-cols-2 lg:grid-cols-4">
-              <div>
+              {/* <div>
                 <label className="text-xs font-medium text-slate-600 block mb-1">Level</label>
                 <select
                   className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
@@ -601,9 +615,9 @@ export default function AssetListPage() {
                   <option value="district">District</option>
                   <option value="block">Block</option>
                 </select>
-              </div>
+              </div> */}
 
-              <div>
+              {/* <div>
                 <label className="text-xs font-medium text-slate-600 block mb-1">Status</label>
                 <select
                   className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
@@ -615,7 +629,7 @@ export default function AssetListPage() {
                   <option value="Maintenance">Maintenance</option>
                   <option value="In Storage">In Storage</option>
                 </select>
-              </div>
+              </div> */}
 
               <div>
                 <label className="text-xs font-medium text-slate-600 block mb-1">Type</label>
@@ -657,7 +671,7 @@ export default function AssetListPage() {
                     setTypeFilter("");
                     setCategoryFilter("");
                   }}
-                  className="w-full rounded-lg bg-slate-100 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-200"
+                  className="w-24 rounded-lg bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-200"
                 >
                   Clear All
                 </button>

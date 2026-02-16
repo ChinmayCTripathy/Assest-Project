@@ -31,6 +31,23 @@ export default function IncidentLogsPage() {
     const [loading, setLoading] = useState(true);
     const [showModal, setShowModal] = useState(false);
     const [search, setSearch] = useState("");
+    const [showFilters, setShowFilters] = useState(false);
+    const [startDate, setStartDate] = useState("");
+    const [endDate, setEndDate] = useState("");
+
+    const formatDate = (dateString: string) => {
+        if (!dateString) return "";
+
+        const d = new Date(dateString);
+
+        const day = String(d.getDate()).padStart(2, "0");
+        const month = String(d.getMonth() + 1).padStart(2, "0");
+        const year = d.getFullYear();
+
+        return `${day}/${month}/${year}`;
+    };
+
+
 
     // Form State
     const [form, setForm] = useState({
@@ -198,6 +215,7 @@ export default function IncidentLogsPage() {
                 </div>
             </div>
 
+            {/* Search row */}
             <div className="flex items-center gap-4 bg-white p-3 rounded-lg border border-slate-200 shadow-sm">
                 <div className="relative flex-1">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
@@ -208,10 +226,61 @@ export default function IncidentLogsPage() {
                         onChange={e => setSearch(e.target.value)}
                     />
                 </div>
-                <button className="flex items-center gap-2 text-slate-600 text-sm font-medium px-3 py-2 hover:bg-slate-50 rounded-lg border border-transparent hover:border-slate-200 transition-all">
-                    <Filter className="h-4 w-4" /> Filters
+
+                {/* UPDATED FILTER BUTTON */}
+                <button
+                    onClick={() => setShowFilters(prev => !prev)}
+                    className="flex items-center gap-2 text-slate-600 text-sm font-medium px-3 py-2 hover:bg-slate-50 rounded-lg border border-slate-200 transition-all"
+                >
+                    <Filter className="h-4 w-4" />
+                    Filters
                 </button>
             </div>
+
+            {/* FILTER PANEL */}
+            {showFilters && (
+                <div className="mt-3 flex flex-wrap items-end gap-3 bg-slate-50 border border-slate-200 rounded-lg p-3">
+
+                    {/* Start Date */}
+                    <div>
+                        <label className="block text-xs font-semibold text-slate-600 mb-1">
+                            Start Date
+                        </label>
+                        <input
+                            type="date"
+                            value={startDate}
+                            onChange={e => setStartDate(e.target.value)}
+                            className="border border-slate-200 rounded-lg px-3 py-2 text-sm"
+                        />
+                    </div>
+
+                    {/* End Date */}
+                    <div>
+                        <label className="block text-xs font-semibold text-slate-600 mb-1">
+                            End Date
+                        </label>
+                        <input
+                            type="date"
+                            value={endDate}
+                            onChange={e => setEndDate(e.target.value)}
+                            className="border border-slate-200 rounded-lg px-3 py-2 text-sm"
+                        />
+                    </div>
+
+                    {/* Clear */}
+                    <button
+                        onClick={() => {
+                            setStartDate("");
+                            setEndDate("");
+                        }}
+                        className="h-[38px] px-4 rounded-lg border border-slate-300 bg-white text-sm font-semibold hover:bg-slate-100"
+                    >
+                        Refresh
+                    </button>
+
+                </div>
+            )}
+
 
             <Card className="overflow-hidden">
                 <div className="overflow-x-auto">
@@ -234,7 +303,9 @@ export default function IncidentLogsPage() {
                                 <tr><td colSpan={7} className="p-8 text-center text-slate-500">No logs found.</td></tr>
                             ) : filteredLogs.map((log) => (
                                 <tr key={log.id} className="hover:bg-slate-50 transition-colors">
-                                    <td className="px-4 py-3 whitespace-nowrap text-slate-600">{log.date}</td>
+                                    <td className="px-4 py-3 whitespace-nowrap text-slate-600">
+                                        {formatDate(log.date)}
+                                    </td>
                                     <td className="px-4 py-3">
                                         <p className="font-semibold text-slate-800">{log.assetName}</p>
                                         <p className="text-xs text-slate-400">{log.assetId}</p>
@@ -307,7 +378,8 @@ export default function IncidentLogsPage() {
                                     <div className="col-span-2">
                                         <label className="text-xs font-bold text-slate-400 uppercase">AMC End Date</label>
                                         <div className="flex items-center gap-2">
-                                            <input className={`w-full bg-transparent text-sm font-semibold ${amcExpired ? "text-rose-600" : "text-slate-700"}`} disabled value={form.amcEnd} placeholder="-" />
+                                            <input className={`w-full bg-transparent text-sm font-semibold ${amcExpired ? "text-rose-600" : "text-slate-700"}`} disabled value={formatDate(form.amcEnd)}
+                                                placeholder="-" />
                                             {amcExpired && <span className="text-[10px] font-bold text-white bg-rose-500 px-1.5 py-0.5 rounded">EXPIRED</span>}
                                         </div>
                                     </div>

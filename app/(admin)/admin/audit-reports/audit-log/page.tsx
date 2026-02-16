@@ -86,87 +86,85 @@ export default function AuditLogPage() {
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10); // default 20 entries per page
 
-const handleDownloadPdf = () => {
-  if (!selected) return;
+  const handleDownloadPdf = () => {
+    if (!selected) return;
 
-  const doc = new jsPDF();
+    const doc = new jsPDF();
 
-  let y = 15;
+    let y = 15;
 
-  // Title
-  doc.setFontSize(16);
-  doc.setFont("helvetica", "bold");
-  doc.text("Audit Log Details", 105, y, { align: "center" });
-  y += 12;
+    // Title
+    doc.setFontSize(16);
+    doc.setFont("helvetica", "bold");
+    doc.text("Audit Log Details", 105, y, { align: "center" });
+    y += 12;
 
-  doc.setFontSize(11);
-  doc.setFont("helvetica", "normal");
+    doc.setFontSize(11);
+    doc.setFont("helvetica", "normal");
 
-  // Basic Info Box
-  doc.setFillColor(249, 250, 251);
-  doc.setDrawColor(229, 231, 235);
-  doc.roundedRect(14, y, 182, 60, 2, 2, "FD");
+    // Basic Info Box
+    doc.setFillColor(249, 250, 251);
+    doc.setDrawColor(229, 231, 235);
+    doc.roundedRect(14, y, 182, 60, 2, 2, "FD");
 
-  y += 10;
+    y += 10;
 
-  const startX = 20;
-  const lineHeight = 8;
+    const startX = 20;
+    const lineHeight = 8;
 
-  doc.text(`Action: ${selected.action}`, startX, y);
-  y += lineHeight;
+    doc.text(`Action: ${selected.action}`, startX, y);
+    y += lineHeight;
 
-  doc.text(`Timestamp: ${formatIstTimestampForTable(selected.timestamp)}`, startX, y);
-  y += lineHeight;
+    doc.text(`Timestamp: ${formatIstTimestampForTable(selected.timestamp)}`, startX, y);
+    y += lineHeight;
 
-  doc.text(`User: ${selected.user}`, startX, y);
-  y += lineHeight;
+    doc.text(`User: ${selected.user}`, startX, y);
+    y += lineHeight;
 
-  doc.text(`IP Address: ${selected.ip}`, startX, y);
-  y += lineHeight;
+    doc.text(`IP Address: ${selected.ip}`, startX, y);
+    y += lineHeight;
 
-  // Details Section
-  doc.text("Details:", startX, y);
-  y += lineHeight;
+    // Details Section
+    doc.text("Details:", startX, y);
+    y += lineHeight;
 
-  const detailsLines = doc.splitTextToSize(selected.details, 170);
-  doc.text(detailsLines, startX, y);
-  y += detailsLines.length * 6 + 6;
+    const detailsLines = doc.splitTextToSize(selected.details, 170);
+    doc.text(detailsLines, startX, y);
+    y += detailsLines.length * 6 + 6;
 
-  // Meta Section (if available)
-  if (selected.meta && Object.keys(selected.meta).length > 0) {
-    doc.setFontSize(12);
-    doc.text("Meta Information:", startX, y);
-    y += 8;
+    // Meta Section (if available)
+    if (selected.meta && Object.keys(selected.meta).length > 0) {
+      doc.setFontSize(12);
+      doc.text("Meta Information:", startX, y);
+      y += 8;
 
-    doc.setFontSize(10);
+      doc.setFontSize(10);
 
-    Object.entries(selected.meta).forEach(([key, value]) => {
-      if (y > 270) {
-        doc.addPage();
-        y = 15;
-      }
+      Object.entries(selected.meta).forEach(([key, value]) => {
+        if (y > 270) {
+          doc.addPage();
+          y = 15;
+        }
 
-      const metaText = `${key}: ${
-        Array.isArray(value)
+        const metaText = `${key}: ${Array.isArray(value)
           ? value.join(", ")
           : typeof value === "object"
-          ? JSON.stringify(value)
-          : String(value)
-      }`;
+            ? JSON.stringify(value)
+            : String(value)
+          }`;
 
-      const metaLines = doc.splitTextToSize(metaText, 170);
-      doc.text(metaLines, startX, y);
-      y += metaLines.length * 6 + 4;
-    });
-  }
+        const metaLines = doc.splitTextToSize(metaText, 170);
+        doc.text(metaLines, startX, y);
+        y += metaLines.length * 6 + 4;
+      });
+    }
 
-  // Save PDF with meaningful name
-  const filename = `audit-log-${selected.user}-${
-    formatIstTimestampForExport(selected.timestamp).replace(/[/,:\s]/g, "-")
-  }.pdf`;
+    // Save PDF with meaningful name
+    const filename = `audit-log-${selected.user}-${formatIstTimestampForExport(selected.timestamp).replace(/[/,:\s]/g, "-")
+      }.pdf`;
 
-  doc.save(filename);
-};
+    doc.save(filename);
+  };
 
 
   // 1️⃣ Filtered entries
@@ -373,22 +371,22 @@ const handleDownloadPdf = () => {
 
   return (
     <div className="space-y-4">
-      <PageHeader
-        title="Audit Log"
-        subtitle="Complete activity log for compliance and tracking"
-        backHref="/admin/audit-reports/generate-report"
-      />
+      <div className="flex items-center justify-between">
+        <PageHeader
+          title="Audit Log"
+          subtitle="Complete activity log for compliance and tracking"
+          backHref="/admin/audit-reports/generate-report"
+        />
 
-      <div className="fixed right-6 top-20 z-30">
         <button
           onClick={() => setShowReport(true)}
           disabled={filtered.length === 0}
-          className="inline-flex items-center rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-lg hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-gray-400"
+          className="inline-flex items-center rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-gray-400"
         >
           Generate Report
         </button>
-
       </div>
+
 
 
       <Card className="p-4 space-y-3">
@@ -431,32 +429,29 @@ const handleDownloadPdf = () => {
         </div>
 
         {showFilters && (
-          <div className="grid gap-3 md:grid-cols-2">
+          <div className="flex flex-wrap items-end gap-3">
             <input
-              className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
+              className="h-9 rounded-lg border border-slate-200 px-3 text-sm"
               placeholder="User"
               value={user}
               onChange={(e) => setUser(e.target.value)}
             />
-            <input
-              className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
-              placeholder="Action (comma-separated)"
-              value={action}
-              onChange={(e) => setAction(e.target.value)}
-            />
-            <input
-              className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
-              placeholder="IP address"
-              value={ip}
-              onChange={(e) => setIp(e.target.value)}
-            />
-            <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-2">
-              <DateInput label="From" value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
-              <span className="text-center text-xs font-semibold text-slate-500 sm:w-8">to</span>
-              <DateInput label="To" value={toDate} onChange={(e) => setToDate(e.target.value)} />
+            <div className="flex items-center gap-2">
+              <DateInput
+                label="From"
+                value={fromDate}
+                onChange={(e) => setFromDate(e.target.value)}
+              />
+              <span className="text-xs font-semibold text-slate-500">to</span>
+              <DateInput
+                label="To"
+                value={toDate}
+                onChange={(e) => setToDate(e.target.value)}
+              />
             </div>
           </div>
         )}
+
       </Card>
 
       <Card className="p-4">
