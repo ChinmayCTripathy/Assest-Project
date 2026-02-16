@@ -97,52 +97,52 @@ export default function AmcListPage() {
     XLSX.writeFile(workbook, "AMC_And_Scheduled_Services.xlsx");
   };
 
- const downloadAmcPdf = () => {
-  if (!detailAsset) return;
+  const downloadAmcPdf = () => {
+    if (!detailAsset) return;
 
-  const doc = new jsPDF("portrait", "mm", "a4");
+    const doc = new jsPDF("portrait", "mm", "a4");
 
-  /* ================= TITLE ================= */
-  // Centered at the top, just like the image
-  doc.setFont("helvetica", "normal"); // Image uses a clean, non-bold weight for title
-  doc.setFontSize(22);
-  doc.text("AMC Details", 105, 30, { align: "center" });
+    /* ================= TITLE ================= */
+    // Centered at the top, just like the image
+    doc.setFont("helvetica", "normal"); // Image uses a clean, non-bold weight for title
+    doc.setFontSize(22);
+    doc.text("AMC Details", 105, 30, { align: "center" });
 
-  /* ================= LAYOUT SETTINGS ================= */
-  let y = 50;
-  const startX = 20;   // Margin from the left
-  const lineGap = 10;  // Spacing between lines
-  doc.setFontSize(14); // Font size looks to be around 14pt
+    /* ================= LAYOUT SETTINGS ================= */
+    let y = 50;
+    const startX = 20;   // Margin from the left
+    const lineGap = 10;  // Spacing between lines
+    doc.setFontSize(14); // Font size looks to be around 14pt
 
-  // Modified helper to match the image's "Label: Value" inline style
-  const drawLine = (label: string, value: string) => {
-    doc.setFont("helvetica", "normal");
-    
-    // We concatenate the string to keep the natural spacing seen in the image
-    const fullText = `${label} ${value}`;
-    doc.text(fullText, startX, y);
+    // Modified helper to match the image's "Label: Value" inline style
+    const drawLine = (label: string, value: string) => {
+      doc.setFont("helvetica", "normal");
 
-    y += lineGap;
+      // We concatenate the string to keep the natural spacing seen in the image
+      const fullText = `${label} ${value}`;
+      doc.text(fullText, startX, y);
+
+      y += lineGap;
+    };
+
+    /* ================= DATA ================= */
+    drawLine("Asset:", detailAsset.asset);
+    drawLine("Vendor:", detailAsset.vendor);
+    drawLine("Contact:", detailAsset.contact || "N/A");
+    drawLine("Start Date:", detailAsset.start);
+    drawLine("End Date:", detailAsset.end);
+
+    // Formatting currency to match the '1 20, 000' style if needed, 
+    // though standard locale is usually preferred.
+    const annualCost = Number(detailAsset.cost || 0).toLocaleString("en-IN");
+    drawLine("Annual Cost:", annualCost);
+
+    drawLine("Status:", detailAsset.status);
+    drawLine("Days Left:", `${detailAsset.daysLeft} days`);
+
+    /* ================= SAVE ================= */
+    doc.save(`AMC_Details_${detailAsset.asset}.pdf`);
   };
-
-  /* ================= DATA ================= */
-  drawLine("Asset:", detailAsset.asset);
-  drawLine("Vendor:", detailAsset.vendor);
-  drawLine("Contact:", detailAsset.contact || "N/A");
-  drawLine("Start Date:", detailAsset.start);
-  drawLine("End Date:", detailAsset.end);
-
-  // Formatting currency to match the '1 20, 000' style if needed, 
-  // though standard locale is usually preferred.
-  const annualCost = Number(detailAsset.cost || 0).toLocaleString("en-IN");
-  drawLine("Annual Cost:", annualCost);
-
-  drawLine("Status:", detailAsset.status);
-  drawLine("Days Left:", `${detailAsset.daysLeft} days`);
-
-  /* ================= SAVE ================= */
-  doc.save(`AMC_Details_${detailAsset.asset}.pdf`);
-};
 
   // 1. Filtered AMC list
   const filteredAmc = useMemo(() => {
@@ -1105,122 +1105,7 @@ export default function AmcListPage() {
         )
       }
 
-      <Card className="p-4">
-        <div className="flex items-center justify-between">
-          <h3 className="text-lg font-semibold text-slate-900">Scheduled Services</h3>
-          {role !== "auditor" && (
-            <a className="text-sm font-semibold text-[#00133c]" href="/admin/maintenance/schedule-service">
-              + Schedule Service
-            </a>
-          )}
-        </div>
-        {error && <p className="mt-2 text-sm text-rose-600">{error}</p>}
-        {loading ? (
-          <p className="mt-2 text-sm text-slate-500">Loading...</p>
-        ) : schedule.length === 0 ? (
-          <p className="mt-2 text-sm text-slate-500">No scheduled services yet.</p>
-        ) : (
-          <div className="mt-3 overflow-x-auto">
-            <table className="min-w-full text-sm">
-              <thead>
-                <tr className="text-left text-slate-500">
-                  <th className="px-2 py-2">S.No</th>
-                  <th className="px-2 py-2">Asset ID</th>
-                  <th className="px-2 py-2">Asset Name</th>
-                  <th className="px-2 py-2">Date</th>
-                  <th className="px-2 py-2">Priority</th>
-                  <th className="px-2 py-2">Notes</th>
-                  <th className="px-2 py-2">Created By</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {paginatedSchedule.map((s, index) => (
 
-                  <tr key={s.id} className="text-slate-800">
-                    <td className="px-2 py-2 font-semibold">{schedule.indexOf(s) + 1}</td>
-                    <td className="px-2 py-2 font-semibold">{s.assetId}</td>
-                    <td className="px-2 py-2">{s.assetName || "-"}</td>
-                    <td className="px-2 py-2">{s.date}</td>
-                    <td className="px-2 py-2">
-                      <Badge label={s.priority} tone={s.priority.toLowerCase() === "high" ? "high" : s.priority.toLowerCase() === "low" ? "low" : "medium"} />
-                    </td>
-                    <td className="px-2 py-2">{s.notes || "-"}</td>
-                    <td className="px-2 py-2 text-xs text-slate-500">{s.createdBy || ""}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-
-        {totalSchedulePages > 1 && (
-          <div className="mt-4 flex items-center justify-between text-sm">
-            <span className="text-slate-600">
-              Showing {(currentSchedulePage - 1) * SCHEDULES_PER_PAGE + 1}–
-              {Math.min(currentSchedulePage * SCHEDULES_PER_PAGE, schedule.length)} of {schedule.length} items
-            </span>
-
-            <div className="flex items-center gap-1">
-              <button
-                disabled={currentSchedulePage === 1}
-                onClick={() => setCurrentSchedulePage(p => p - 1)}
-                className="rounded-md border px-3 py-1 text-sm disabled:opacity-40 hover:bg-slate-100"
-              >
-                Prev
-              </button>
-
-              {Array.from({ length: totalSchedulePages }).map((_, i) => (
-                <button
-                  key={i}
-                  onClick={() => setCurrentSchedulePage(i + 1)}
-                  className={`rounded-md px-3 py-1 text-sm ${currentSchedulePage === i + 1 ? "bg-slate-900 text-white" : "border hover:bg-slate-100"}`}
-                >
-                  {i + 1}
-                </button>
-              ))}
-
-              <button
-                disabled={currentSchedulePage === totalSchedulePages}
-                onClick={() => setCurrentSchedulePage(p => p + 1)}
-                className="rounded-md border px-3 py-1 text-sm disabled:opacity-40 hover:bg-slate-100"
-              >
-                Next
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* Vendor Details Modal */}
-        {vendorDetail && (
-          <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4"
-            onClick={() => setVendorDetail(null)}
-          >
-            <div
-              className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl"
-              onClick={(e) => e.stopPropagation()} // prevent closing when clicking inside
-            >
-              <div className="flex items-center justify-between">
-                <h3 className="text-lg font-semibold text-slate-900">Vendor Details</h3>
-                <button
-                  className="text-sm text-slate-600 hover:text-slate-800"
-                  onClick={() => setVendorDetail(null)}
-                >
-                  ✕
-                </button>
-              </div>
-
-              <div className="mt-3 space-y-2 text-sm text-slate-700">
-                <p><span className="font-semibold">Name:</span> {vendorDetail.vendor}</p>
-                <p><span className="font-semibold">Contact:</span> {vendorDetail.contact || "N/A"}</p>
-                <p><span className="font-semibold">Address:</span> {vendorDetail.vendorAddress || "N/A"}</p>
-                <p><span className="font-semibold">GST Number:</span> {vendorDetail.vendorGST || "N/A"}</p>
-              </div>
-            </div>
-          </div>
-        )}
-
-      </Card>
     </div >
   );
 }

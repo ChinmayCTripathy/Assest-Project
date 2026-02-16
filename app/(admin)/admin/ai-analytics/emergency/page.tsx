@@ -15,21 +15,50 @@ interface EmergencyIndex {
 }
 
 export default function EmergencyPreparednessPage() {
+    interface HistoryItem extends EmergencyIndex {
+        _id: string;
+        sourceFileName?: string;
+        analysisReason?: string;
+    }
+
     const [indexData, setIndexData] = useState<EmergencyIndex | null>(null);
+    const [history, setHistory] = useState<HistoryItem[]>([]);
     const [loading, setLoading] = useState(true);
     const [uploading, setUploading] = useState(false);
 
     const fetchIndex = async () => {
         try {
             const base = (process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:4000/api").replace(/\/+$/g, "");
-            const res = await fetch(`${base}/emergency/index`, { headers: { "ngrok-skip-browser-warning": "true" } });
-            if (res.ok) {
-                setIndexData(await res.json());
-            }
+            const [indexRes, historyRes] = await Promise.all([
+                fetch(`${base}/emergency/index`, { headers: { "ngrok-skip-browser-warning": "true" } }),
+                fetch(`${base}/emergency/history`, { headers: { "ngrok-skip-browser-warning": "true" } })
+            ]);
+
+            if (indexRes.ok) setIndexData(await indexRes.json());
+            if (historyRes.ok) setHistory(await historyRes.json());
         } catch (e) {
             console.error(e);
         } finally {
             setLoading(false);
+        }
+    };
+
+    const handleDelete = async (id: string) => {
+        if (!confirm("Are you sure? Deleting this update will revert the preparedness score to the previous state.")) return;
+        try {
+            const base = (process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:4000/api").replace(/\/+$/g, "");
+            const res = await fetch(`${base}/emergency/${id}`, {
+                method: "DELETE",
+                headers: { "ngrok-skip-browser-warning": "true" }
+            });
+            if (res.ok) {
+                fetchIndex(); // Refresh both index and history
+            } else {
+                alert("Failed to delete.");
+            }
+        } catch (e) {
+            console.error(e);
+            alert("Error deleting update.");
         }
     };
 
@@ -121,7 +150,7 @@ export default function EmergencyPreparednessPage() {
                             id="upload-doc"
                             className="hidden"
                             onChange={handleFileUpload}
-                            accept=".pdf,.txt,.docx,.csv"
+                            accept=".pdf,.txt,.docx,.xlsx,.jpg,.jpeg,.png,.webp"
                         />
                         <label
                             htmlFor="upload-doc"
@@ -203,6 +232,64 @@ export default function EmergencyPreparednessPage() {
                     </div>
                 </div>
             )}
+
+            {/* Recent Updates History */}
+            <div className="mt-8">
+                <h3 className="text-lg font-bold text-slate-800 mb-4">Recent Updates</h3>
+                <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+                    <table className="min-w-full text-sm">
+                        <thead>
+                            <tr className="bg-slate-50 text-left text-slate-500 font-medium border-b border-slate-200">
+                                <th className="px-6 py-3">Date</th>
+                                <th className="px-6 py-3">Source File</th>
+                                <th className="px-6 py-3">Impact Summary</th>
+                                <th className="px-6 py-3">Score</th>
+                                <th className="px-6 py-3 text-right">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                            {history.length === 0 ? (
+                                <tr>
+                                    <td colSpan={5} className="px-6 py-8 text-center text-slate-500">
+                                        No recent updates found.
+                                    </td>
+                                </tr>
+                            ) : (
+                                history.map((item) => (
+                                    <tr key={item._id} className="hover:bg-slate-50">
+                                        <td className="px-6 py-4 text-slate-600">
+                                            {new Date(item.lastUpdated).toLocaleString()}
+                                        </td>
+                                        <td className="px-6 py-4 font-medium text-slate-800">
+                                            {item.sourceFileName || "Manual Update"}
+                                        </td>
+                                        <td className="px-6 py-4 text-slate-600 max-w-xs truncate" title={item.analysisReason}>
+                                            {item.analysisReason || "-"}
+                                        </td>
+                                        <td className="px-6 py-4">
+                                            <span className={`px-2 py-1 rounded text-xs font-bold ${item.level === 'Critical' ? 'bg-red-100 text-red-700' :
+                                                item.level === 'Low' ? 'bg-orange-100 text-orange-700' :
+                                                    item.level === 'Medium' ? 'bg-yellow-100 text-yellow-700' :
+                                                        'bg-green-100 text-green-700'
+                                                }`}>
+                                                {item.score} ({item.level})
+                                            </span>
+                                        </td>
+                                        <td className="px-6 py-4 text-right">
+                                            <button
+                                                onClick={() => handleDelete(item._id)}
+                                                className="text-rose-600 hover:text-rose-800 font-medium text-xs border border-rose-200 hover:bg-rose-50 px-3 py-1.5 rounded transition-colors"
+                                            >
+                                                Delete & Revert
+                                            </button>
+                                        </td>
+                                    </tr>
+                                ))
+                            )}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
         </div>
     );
 }
