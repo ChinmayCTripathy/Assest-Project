@@ -39,6 +39,7 @@ type SimpleAsset = {
   block?: string;
   locations?: AssetLocation[];
   parentId?: string;
+  createdAt?: string; 
 };
 
 
@@ -117,6 +118,20 @@ const formatValue = (val?: string) => {
     maximumFractionDigits: 2,
   })}`;
 };
+
+function formatCreatedDate(dateString?: string | null) {
+  if (!dateString) return "-";
+
+  const date = new Date(dateString);
+  if (isNaN(date.getTime())) return "-";
+
+  const day = String(date.getDate()).padStart(2, "0");
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const year = date.getFullYear();
+
+  return `${day}/${month}/${year}`;
+}
+
 
 
 export default function AssetListPage() {
@@ -1188,6 +1203,8 @@ export default function AssetListPage() {
                   return t > 0 ? `₹${t.toFixed(2)}` : "₹0";
                 })()}
               </p>
+                <p>Created Date: {formatCreatedDate(viewAsset.createdAt)}</p>
+
             </div>
 
             {/* Footer (only PDF button now) */}

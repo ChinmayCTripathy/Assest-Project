@@ -10,6 +10,7 @@ import * as XLSX from "xlsx";
 import jsPDF from "jspdf";
 import { X } from "lucide-react";
 import { formatDateDMY } from "@/app/lib/formatters";
+import autoTable from "jspdf-autotable";
 
 
 
@@ -55,12 +56,63 @@ export default function AmcListPage() {
   const detailModalRef = useRef<HTMLDivElement>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [vendorDetail, setVendorDetail] = useState<any | null>(null);
+  const [renewStart, setRenewStart] = useState("");
+
+
+  const handleRenew = async () => {
+    try {
+      const res = await fetch(`${base}/maintenance/amc/${detailAsset.asset}/renew`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "ngrok-skip-browser-warning": "true",
+          "x-user-email": sessionStorage.getItem("userEmail") || ""
+        },
+        body: JSON.stringify({
+          startDate: renewStart,
+          endDate: renewEnd,
+          cost: renewCost
+        })
+      });
+
+      if (res.ok) {
+        alert("Renewed Successfully");
+
+        // ✅ localStorage me store karo (New Renew filter ke liye)
+        const renewed = JSON.parse(localStorage.getItem("newRenewAssets") || "[]");
+
+        if (!renewed.includes(detailAsset.asset)) {
+          renewed.push(detailAsset.asset);
+          localStorage.setItem("newRenewAssets", JSON.stringify(renewed));
+        }
+
+        window.location.reload();
+      } else {
+        alert("Renewal failed");
+      }
+
+    } catch (err) {
+      console.error(err);
+      alert("Something went wrong");
+    }
+  };
+
 
   const capitalizeFirst = (value?: string) => {
     if (!value) return "";
     return value.charAt(0).toUpperCase() + value.slice(1);
   };
-  
+
+  const cleanText = (value: unknown): string => {
+    if (!value) return "-";
+
+    return String(value)
+      .replace(/[₹]/g, "")                 // remove rupee symbol
+      .replace(/[^\x00-\x7F]/g, "")        // remove any unsupported unicode
+      .replace(/[¹²³⁴⁵⁶⁷⁸⁹⁰]/g, "")       // remove superscripts
+      .trim();
+  };
+
 
   const downloadExcel = () => {
     // AMC sheet
@@ -69,8 +121,8 @@ export default function AmcListPage() {
       "Asset Name": amc.asset,
       "Asset ID": amc.assetId,
       "Vendor": amc.vendor,
-"Start Date": formatDateDMY(amc.start),
-"End Date": formatDateDMY(amc.end),
+      "Start Date": formatDateDMY(amc.start),
+      "End Date": formatDateDMY(amc.end),
       "Days Left": amc.daysLeft,
       "Annual Cost": amc.cost,
       "Status": amc.status,
@@ -98,76 +150,97 @@ export default function AmcListPage() {
     XLSX.writeFile(workbook, "AMC_And_Scheduled_Services.xlsx");
   };
 
- const downloadAmcPdf = () => {
-  if (!detailAsset) return;
+  const downloadAmcPdf = () => {
+    if (!detailAsset) return;
 
-  const doc = new jsPDF("portrait", "mm", "a4");
-
-  /* ================= TITLE ================= */
-  // Centered at the top, just like the image
-  doc.setFont("helvetica", "normal"); // Image uses a clean, non-bold weight for title
-  doc.setFontSize(22);
-  doc.text("AMC Details", 105, 30, { align: "center" });
-
-  /* ================= LAYOUT SETTINGS ================= */
-  let y = 50;
-  const startX = 20;   // Margin from the left
-  const lineGap = 10;  // Spacing between lines
-  doc.setFontSize(14); // Font size looks to be around 14pt
-
-  // Modified helper to match the image's "Label: Value" inline style
-  const drawLine = (label: string, value: string) => {
+    const doc = new jsPDF("portrait", "mm", "a4");
     doc.setFont("helvetica", "normal");
-    
-    // We concatenate the string to keep the natural spacing seen in the image
-    const fullText = `${label} ${value}`;
-    doc.text(fullText, startX, y);
 
-    y += lineGap;
+
+    /* ===== Title ===== */
+    doc.setFontSize(18);
+    doc.text("AMC Details", 105, 20, { align: "center" });
+
+    /* ===== Table Data ===== */
+    const tableData = [
+      ["Asset Name", cleanText(detailAsset.asset)],
+      ["Asset ID", cleanText(detailAsset.assetId) || "-"],
+      ["Vendor", cleanText(detailAsset.vendor)],
+      ["Contact", cleanText(detailAsset.contact) || "N/A"],
+      ["Start Date", cleanText(formatDateDMY(detailAsset.start))],
+      ["End Date", cleanText(formatDateDMY(detailAsset.end))],
+      ["Annual Cost", cleanText(formatINR(detailAsset.cost))],
+      ["Status", cleanText(detailAsset.status)],
+      ["Days Left", cleanText(`${detailAsset.daysLeft} days`)],
+    ];
+
+
+    autoTable(doc, {
+      startY: 30,
+      head: [["Field", "Details"]],
+      body: tableData,
+      theme: "grid",
+      headStyles: {
+        fillColor: [0, 19, 60], // dark navy header
+        textColor: 255,
+        fontStyle: "bold",
+      },
+      styles: {
+        fontSize: 11,
+        cellPadding: 4,
+      },
+      columnStyles: {
+        0: { cellWidth: 50, fontStyle: "bold" },
+        1: { cellWidth: "auto" },
+      },
+    });
+
+    doc.save(`AMC_Details_${detailAsset.asset}.pdf`);
   };
 
-  /* ================= DATA ================= */
-  drawLine("Asset:", detailAsset.asset);
-  drawLine("Vendor:", detailAsset.vendor);
-  drawLine("Contact:", detailAsset.contact || "N/A");
-drawLine("Start Date:", formatDateDMY(detailAsset.start));
-drawLine("End Date:", formatDateDMY(detailAsset.end));
-
-  // Formatting currency to match the '1 20, 000' style if needed, 
-  // though standard locale is usually preferred.
-  const annualCost = Number(detailAsset.cost || 0).toLocaleString("en-IN");
-  drawLine("Annual Cost:", annualCost);
-
-  drawLine("Status:", detailAsset.status);
-  drawLine("Days Left:", `${detailAsset.daysLeft} days`);
-
-  /* ================= SAVE ================= */
-  doc.save(`AMC_Details_${detailAsset.asset}.pdf`);
-};
 
   // 1. Filtered AMC list
   const filteredAmc = useMemo(() => {
+
+    // ✅ get renewed asset ids from localStorage
+    const renewedAssets = JSON.parse(
+      localStorage.getItem("newRenewAssets") || "[]"
+    );
+
     return amcList.filter((amc) => {
+
       const matchesSearch = !searchQuery.trim()
         ? true
         : (amc.asset || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
         (amc.assetId || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
         (amc.vendor || "").toLowerCase().includes(searchQuery.toLowerCase());
 
+      // ✅ UPDATED STATUS FILTER
       const statusMatch = statusFilter
         ? statusFilter === "active"
           ? amc.status.includes("active")
           : statusFilter === "expiring"
             ? amc.status.includes("expiring")
-            : amc.status.includes("expired")
+            : statusFilter === "expired"
+              ? amc.status.includes("expired")
+              : statusFilter === "newRenew"
+                ? renewedAssets.includes(amc.asset)   // ⭐ NEW CONDITION
+                : true
         : true;
 
-      const startOk = fromDate ? new Date(amc.start).getTime() >= new Date(fromDate).getTime() : true;
-      const endOk = toDate ? new Date(amc.end).getTime() <= new Date(toDate).getTime() : true;
+      const startOk = fromDate
+        ? new Date(amc.start).getTime() >= new Date(fromDate).getTime()
+        : true;
+
+      const endOk = toDate
+        ? new Date(amc.end).getTime() <= new Date(toDate).getTime()
+        : true;
 
       return matchesSearch && statusMatch && startOk && endOk;
     });
+
   }, [amcList, searchQuery, statusFilter, fromDate, toDate]);
+
 
   // 2. Pagination variables
   const itemsPerPage = 10;
@@ -422,63 +495,64 @@ drawLine("End Date:", formatDateDMY(detailAsset.end));
                 </div>
               </div>
             </div>
-           {showFilters && (
-  <div className="mt-2 grid gap-3 rounded-xl border border-slate-100 bg-slate-50 p-3 md:grid-cols-2 lg:grid-cols-5 items-end">
-    
-    {/* Status Select - Added a label to match DateInput height */}
-    <div>
-      <label className="block text-xs font-semibold text-slate-600 mb-1">
-        Status
-      </label>
-      <select
-        className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm bg-white h-[38px]"
-        value={statusFilter}
-        onChange={(e) => setStatusFilter(e.target.value)}
-      >
-        <option value="">All Status</option>
-        <option value="active">Active</option>
-        <option value="expiring">Expiring Soon</option>
-        <option value="expired">Expired</option>
-      </select>
-    </div>
+            {showFilters && (
+              <div className="mt-2 grid gap-3 rounded-xl border border-slate-100 bg-slate-50 p-3 md:grid-cols-2 lg:grid-cols-5 items-end">
 
-    {/* Start Date */}
-    <div>
-      <label className="block text-xs font-semibold text-slate-600 mb-1">
-        Start Date
-      </label>
-      <div className="h-[38px]">
-        <DateInput value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
-      </div>
-    </div>
+                {/* Status Select - Added a label to match DateInput height */}
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    Status
+                  </label>
+                  <select
+                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm bg-white h-[38px]"
+                    value={statusFilter}
+                    onChange={(e) => setStatusFilter(e.target.value)}
+                  >
+                    <option value="">All Status</option>
+                    <option value="active">Active</option>
+                    <option value="expiring">Expiring Soon</option>
+                    <option value="expired">Expired</option>
+                    <option value="newRenew">New Renew</option>
+                  </select>
+                </div>
 
-    {/* End Date */}
-    <div>
-      <label className="block text-xs font-semibold text-slate-600 mb-1">
-        End Date
-      </label>
-      <div className="h-[38px]">
-        <DateInput value={toDate} onChange={(e) => setToDate(e.target.value)} />
-      </div>
-    </div>
+                {/* Start Date */}
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    Start Date
+                  </label>
+                  <div className="h-[38px]">
+                    <DateInput value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
+                  </div>
+                </div>
 
-    {/* Reset Button - Uses items-end from parent grid to align with inputs */}
-    <div className="flex items-end">
-      <button
-        onClick={() => {
-          setStatusFilter("");
-          setFromDate("");
-          setToDate("");
-          setCurrentPage(1);
-        }}
-        className="w-full lg:w-32 h-[38px] rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-100 transition-colors"
-      >
-        Reset
-      </button>
-    </div>
+                {/* End Date */}
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    End Date
+                  </label>
+                  <div className="h-[38px]">
+                    <DateInput value={toDate} onChange={(e) => setToDate(e.target.value)} />
+                  </div>
+                </div>
 
-  </div>
-)}
+                {/* Reset Button - Uses items-end from parent grid to align with inputs */}
+                <div className="flex items-end">
+                  <button
+                    onClick={() => {
+                      setStatusFilter("");
+                      setFromDate("");
+                      setToDate("");
+                      setCurrentPage(1);
+                    }}
+                    className="w-full lg:w-32 h-[38px] rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-100 transition-colors"
+                  >
+                    Reset
+                  </button>
+                </div>
+
+              </div>
+            )}
           </>
         ) : (
           /* SCHEDULE LIST */
@@ -607,8 +681,8 @@ drawLine("End Date:", formatDateDMY(detailAsset.end));
                       </button>
                     </td>
 
-<td className="px-2 py-2">{formatDateDMY(amc.start)}</td>
-<td className="px-2 py-2">{formatDateDMY(amc.end)}</td>
+                    <td className="px-2 py-2">{formatDateDMY(amc.start)}</td>
+                    <td className="px-2 py-2">{formatDateDMY(amc.end)}</td>
                     <td className="px-2 py-2">{amc.daysLeft}</td>
                     <td className="px-2 py-2">{formatINR(amc.cost)}</td>
                     <td className="px-2 py-2">
@@ -704,6 +778,48 @@ drawLine("End Date:", formatDateDMY(detailAsset.end));
         )}
       </Card>
 
+      {vendorDetail && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4"
+          onClick={() => setVendorDetail(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-semibold text-slate-900">
+                Vendor Details
+              </h3>
+              <button
+                className="text-sm text-slate-600 hover:text-slate-800"
+                onClick={() => setVendorDetail(null)}
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="mt-3 space-y-2 text-sm text-slate-700">
+              <p>
+                <span className="font-semibold">Name:</span> {vendorDetail.vendor}
+              </p>
+              <p>
+                <span className="font-semibold">Contact:</span>{" "}
+                {vendorDetail.contact || "N/A"}
+              </p>
+              <p>
+                <span className="font-semibold">Address:</span>{" "}
+                {vendorDetail.vendorAddress || "N/A"}
+              </p>
+              <p>
+                <span className="font-semibold">GST Number:</span>{" "}
+                {vendorDetail.vendorGST || "N/A"}
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
       {detailAsset && (
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-900/40 px-4">
           <div
@@ -743,9 +859,9 @@ drawLine("End Date:", formatDateDMY(detailAsset.end));
               <p><span className="font-semibold">Vendor:</span> {detailAsset.vendor}</p>
               <p><span className="font-semibold">Contact:</span> {detailAsset.contact || "N/A"}</p>
               <p>
-<span className="font-semibold">Start:</span> {formatDateDMY(detailAsset.start)}
+                <span className="font-semibold">Start:</span> {formatDateDMY(detailAsset.start)}
                 &nbsp; | &nbsp;
-<span className="font-semibold">End:</span> {formatDateDMY(detailAsset.end)}
+                <span className="font-semibold">End:</span> {formatDateDMY(detailAsset.end)}
               </p>
               <p><span className="font-semibold">Annual Cost:</span> {formatINR(detailAsset.cost)}</p>
               <p><span className="font-semibold">Status:</span> {detailAsset.status}</p>
@@ -787,42 +903,58 @@ drawLine("End Date:", formatDateDMY(detailAsset.end));
 
             {/* Renew Section */}
             {detailAsset.status?.includes("expired") && role !== "auditor" && (
-              <div className="mt-4 space-y-2 rounded-xl border border-slate-200 p-3">
-                <p className="text-sm font-semibold text-slate-800">Renew AMC</p>
+              <div className="mt-4 space-y-4">
+                <h3 className="text-base font-semibold text-slate-800">
+                  Renew AMC
+                </h3>
 
-                <DateInput
-                  value={renewEnd}
-                  onChange={(e) => setRenewEnd(e.target.value)}
-                />
+                {/* Start Date */}
+                <div>
+                  <label className="block text-sm font-medium text-slate-600 mb-1">
+                    Start Date
+                  </label>
+                  <input
+                    type="date"
+                    value={renewStart}
+                    onChange={(e) => setRenewStart(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
 
-                <input
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
-                  placeholder="Annual Cost (optional)"
-                  value={renewCost}
-                  onChange={(e) => setRenewCost(e.target.value)}
-                />
+                {/* Expiry Date */}
+                <div>
+                  <label className="block text-sm font-medium text-slate-600 mb-1">
+                    Expiry Date
+                  </label>
+                  <input
+                    type="date"
+                    value={renewEnd}
+                    onChange={(e) => setRenewEnd(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
 
+                {/* Annual Cost */}
+                <div>
+                  <label className="block text-sm font-medium text-slate-600 mb-1">
+                    Annual Cost (optional)
+                  </label>
+                  <input
+                    type="number"
+                    placeholder="Enter amount"
+                    value={renewCost}
+                    onChange={(e) => setRenewCost(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+
+                {/* Button */}
                 <button
-                  disabled={renewing || !renewEnd}
-                  onClick={async () => {
-                    const res = await fetch(`${base}/maintenance/amc/${detailAsset.asset}/renew`, {
-                      method: "POST",
-                      headers: { "Content-Type": "application/json", "ngrok-skip-browser-warning": "true", "x-user-email": sessionStorage.getItem("userEmail") || "" },
-                      body: JSON.stringify({ endDate: renewEnd, cost: renewCost })
-                    });
-                    if (res.ok) {
-                      alert("Renewed");
-                      window.location.reload();
-                    }
-                  }}
-                  className="rounded-lg bg-[#00133c] px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:bg-slate-400"
+                  onClick={handleRenew}
+                  className="rounded-lg bg-slate-700 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
                 >
-                  {renewing ? "Saving..." : "Renew"}
+                  Renew AMC
                 </button>
-
-                {renewError && (
-                  <p className="text-xs text-rose-600">{renewError}</p>
-                )}
               </div>
             )}
           </div>
@@ -1039,10 +1171,7 @@ drawLine("End Date:", formatDateDMY(detailAsset.end));
                   <label className="text-sm font-semibold text-slate-800">End Date</label>
                   <DateInput value={newAmc.end} onChange={(e) => setNewAmc({ ...newAmc, end: e.target.value })} />
                 </div>
-
               </div>
-
-
               <div className="mt-4 flex justify-end gap-2">
                 {/* <button
                   className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700"
@@ -1118,123 +1247,6 @@ drawLine("End Date:", formatDateDMY(detailAsset.end));
           </div>
         )
       }
-
-      <Card className="p-4">
-        <div className="flex items-center justify-between">
-          <h3 className="text-lg font-semibold text-slate-900">Scheduled Services</h3>
-          {role !== "auditor" && (
-            <a className="text-sm font-semibold text-[#00133c]" href="/admin/maintenance/schedule-service">
-              + Schedule Service
-            </a>
-          )}
-        </div>
-        {error && <p className="mt-2 text-sm text-rose-600">{error}</p>}
-        {loading ? (
-          <p className="mt-2 text-sm text-slate-500">Loading...</p>
-        ) : schedule.length === 0 ? (
-          <p className="mt-2 text-sm text-slate-500">No scheduled services yet.</p>
-        ) : (
-          <div className="mt-3 overflow-x-auto">
-            <table className="min-w-full text-sm">
-              <thead>
-                <tr className="text-left text-slate-500">
-                  <th className="px-2 py-2">S.No</th>
-                  <th className="px-2 py-2">Asset ID</th>
-                  <th className="px-2 py-2">Asset Name</th>
-                  <th className="px-2 py-2">Date</th>
-                  <th className="px-2 py-2">Priority</th>
-                  <th className="px-2 py-2">Notes</th>
-                  <th className="px-2 py-2">Created By</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {paginatedSchedule.map((s, index) => (
-
-                  <tr key={s.id} className="text-slate-800">
-                    <td className="px-2 py-2 font-semibold">{schedule.indexOf(s) + 1}</td>
-                    <td className="px-2 py-2 font-semibold">{s.assetId}</td>
-                    <td className="px-2 py-2">{s.assetName || "-"}</td>
-<td className="px-2 py-2">{formatDateDMY(s.date)}</td>
-                    <td className="px-2 py-2">
-                      <Badge label={s.priority} tone={s.priority.toLowerCase() === "high" ? "high" : s.priority.toLowerCase() === "low" ? "low" : "medium"} />
-                    </td>
-                    <td className="px-2 py-2">{s.notes || "-"}</td>
-                    <td className="px-2 py-2 text-xs text-slate-500">{s.createdBy || ""}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-
-        {totalSchedulePages > 1 && (
-          <div className="mt-4 flex items-center justify-between text-sm">
-            <span className="text-slate-600">
-              Showing {(currentSchedulePage - 1) * SCHEDULES_PER_PAGE + 1}–
-              {Math.min(currentSchedulePage * SCHEDULES_PER_PAGE, schedule.length)} of {schedule.length} items
-            </span>
-
-            <div className="flex items-center gap-1">
-              <button
-                disabled={currentSchedulePage === 1}
-                onClick={() => setCurrentSchedulePage(p => p - 1)}
-                className="rounded-md border px-3 py-1 text-sm disabled:opacity-40 hover:bg-slate-100"
-              >
-                Prev
-              </button>
-
-              {Array.from({ length: totalSchedulePages }).map((_, i) => (
-                <button
-                  key={i}
-                  onClick={() => setCurrentSchedulePage(i + 1)}
-                  className={`rounded-md px-3 py-1 text-sm ${currentSchedulePage === i + 1 ? "bg-slate-900 text-white" : "border hover:bg-slate-100"}`}
-                >
-                  {i + 1}
-                </button>
-              ))}
-
-              <button
-                disabled={currentSchedulePage === totalSchedulePages}
-                onClick={() => setCurrentSchedulePage(p => p + 1)}
-                className="rounded-md border px-3 py-1 text-sm disabled:opacity-40 hover:bg-slate-100"
-              >
-                Next
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* Vendor Details Modal */}
-        {vendorDetail && (
-          <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4"
-            onClick={() => setVendorDetail(null)}
-          >
-            <div
-              className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl"
-              onClick={(e) => e.stopPropagation()} // prevent closing when clicking inside
-            >
-              <div className="flex items-center justify-between">
-                <h3 className="text-lg font-semibold text-slate-900">Vendor Details</h3>
-                <button
-                  className="text-sm text-slate-600 hover:text-slate-800"
-                  onClick={() => setVendorDetail(null)}
-                >
-                  ✕
-                </button>
-              </div>
-
-              <div className="mt-3 space-y-2 text-sm text-slate-700">
-                <p><span className="font-semibold">Name:</span> {vendorDetail.vendor}</p>
-                <p><span className="font-semibold">Contact:</span> {vendorDetail.contact || "N/A"}</p>
-                <p><span className="font-semibold">Address:</span> {vendorDetail.vendorAddress || "N/A"}</p>
-                <p><span className="font-semibold">GST Number:</span> {vendorDetail.vendorGST || "N/A"}</p>
-              </div>
-            </div>
-          </div>
-        )}
-
-      </Card>
     </div >
   );
 }

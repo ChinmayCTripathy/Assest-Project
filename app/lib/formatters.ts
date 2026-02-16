@@ -12,22 +12,24 @@ export function formatINR(value: string | number | null | undefined) {
 
 export function formatDateTime(isoString: string | undefined | null) {
   if (!isoString) return "-";
+
   try {
     const date = new Date(isoString);
     if (isNaN(date.getTime())) return isoString; // Fallback to raw if invalid
 
-    // Format: YYYY-MM-DD HH:mm
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, "0");
+    // Format: DD/MM/YYYY HH:mm
     const day = String(date.getDate()).padStart(2, "0");
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const year = date.getFullYear();
     const hours = String(date.getHours()).padStart(2, "0");
     const minutes = String(date.getMinutes()).padStart(2, "0");
 
-    return `${year}-${month}-${day} ${hours}:${minutes}`;
+    return `${day}/${month}/${year} ${hours}:${minutes}`;
   } catch (e) {
     return isoString || "-";
   }
 }
+
 
 export function formatDateDMY(date: string | Date | null | undefined) {
   if (!date) return "-";
