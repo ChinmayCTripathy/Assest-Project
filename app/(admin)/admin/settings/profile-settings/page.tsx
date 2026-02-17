@@ -35,12 +35,28 @@ export default function ProfileSettingsPage() {
     const load = async () => {
       try {
         const userEmail = sessionStorage.getItem("userEmail") || localStorage.getItem("userEmail");
+        const token = sessionStorage.getItem("token") || localStorage.getItem("token");
+
+        if (!token) {
+          console.warn("No token found, redirecting to login");
+          // Optional: You might want to use useRouter().push("/login") here, 
+          // but we can't easily add useRouter hook inside this useEffect if it's not already top-level. 
+          // Fortunately, window.location works.
+          window.location.href = "/login";
+          return;
+        }
+
         const res = await fetch(`${base}/users/profile`, {
           headers: {
             "ngrok-skip-browser-warning": "true",
-            "x-user-email": userEmail || ""
+            "x-user-email": userEmail || "",
+            "Authorization": `Bearer ${token}`
           }
         });
+        if (res.status === 401) {
+          window.location.href = "/login";
+          return;
+        }
         const data = await res.json();
         setProfile(data);
         setForm(data);
@@ -60,9 +76,14 @@ export default function ProfileSettingsPage() {
       return;
     }
     try {
+      const token = sessionStorage.getItem("token") || localStorage.getItem("token");
       const res = await fetch(`${base}/users/profile`, {
         method: "PUT",
-        headers: { "Content-Type": "application/json", "ngrok-skip-browser-warning": "true" },
+        headers: {
+          "Content-Type": "application/json",
+          "ngrok-skip-browser-warning": "true",
+          "Authorization": `Bearer ${token}`
+        },
         body: JSON.stringify(form),
       });
       const data = await res.json();
@@ -229,12 +250,14 @@ export default function ProfileSettingsPage() {
 
                 try {
                   const userEmail = sessionStorage.getItem("userEmail") || localStorage.getItem("userEmail");
+                  const token = sessionStorage.getItem("token") || localStorage.getItem("token");
                   const res = await fetch(`${base}/users/change-password`, {
                     method: "POST",
                     headers: {
                       "Content-Type": "application/json",
                       "ngrok-skip-browser-warning": "true",
-                      "x-user-email": userEmail || ""
+                      "x-user-email": userEmail || "",
+                      "Authorization": `Bearer ${token}`
                     },
                     body: JSON.stringify({ email: userEmail, oldPassword: pwdForm.current, newPassword: pwdForm.next }),
                   });

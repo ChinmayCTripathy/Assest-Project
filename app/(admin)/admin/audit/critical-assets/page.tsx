@@ -19,9 +19,26 @@ export default function CriticalAssetsAuditPage() {
         const fetchReport = async () => {
             try {
                 const base = (process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:4000/api").replace(/\/+$/g, "");
+                const token = sessionStorage.getItem("token") || localStorage.getItem("token");
+
+                if (!token) {
+                    console.warn("No token found, redirecting...");
+                    window.location.href = "/login";
+                    return;
+                }
+
                 const res = await fetch(`${base}/audit/critical-report`, {
-                    headers: { "ngrok-skip-browser-warning": "true" }
+                    headers: {
+                        "ngrok-skip-browser-warning": "true",
+                        "Authorization": `Bearer ${token}`
+                    }
                 });
+
+                if (res.status === 401) {
+                    window.location.href = "/login";
+                    return;
+                }
+
                 if (res.ok) {
                     const json = await res.json();
                     setReport(json);

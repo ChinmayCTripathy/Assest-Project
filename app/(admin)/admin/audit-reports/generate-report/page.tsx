@@ -28,9 +28,14 @@ export default function GenerateReportPage() {
         setSaving(false);
         return;
       }
+      const token = sessionStorage.getItem("token") || localStorage.getItem("token");
       const res = await fetch(`${base}/audit/report`, {
         method: "POST",
-        headers: { "Content-Type": "application/json", "ngrok-skip-browser-warning": "true" },
+        headers: {
+          "Content-Type": "application/json",
+          "ngrok-skip-browser-warning": "true",
+          ...(token ? { "Authorization": `Bearer ${token}` } : {})
+        },
         body: JSON.stringify(payload),
       });
       if (!res.ok) throw new Error("Failed to generate report");
@@ -142,11 +147,11 @@ export default function GenerateReportPage() {
             </div>
           </div>
           {message && <p className="mt-2 text-sm text-slate-600">{message}</p>}
-            <button
-              onClick={generate}
-              disabled={saving}
-              className="mt-4 w-full rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
-            >
+          <button
+            onClick={generate}
+            disabled={saving}
+            className="mt-4 w-full rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+          >
             {saving ? "Generating..." : "Generate Report"}
           </button>
         </Card>

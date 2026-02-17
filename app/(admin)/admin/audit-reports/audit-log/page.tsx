@@ -224,7 +224,13 @@ export default function AuditLogPage() {
     const load = async () => {
       try {
         setLoading(true);
-        const res = await fetch(`${base}/audit/log`, { headers: { "ngrok-skip-browser-warning": "true" } });
+        const token = sessionStorage.getItem("token") || localStorage.getItem("token");
+        const res = await fetch(`${base}/audit/log`, {
+          headers: {
+            "ngrok-skip-browser-warning": "true",
+            ...(token ? { "Authorization": `Bearer ${token}` } : {})
+          }
+        });
         if (!res.ok) throw new Error("Failed to load audit log");
         const data = await res.json();
         setEntries(data || []);
