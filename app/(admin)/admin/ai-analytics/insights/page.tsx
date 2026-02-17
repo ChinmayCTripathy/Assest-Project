@@ -19,7 +19,12 @@ export default function AiInsightsPage() {
   useEffect(() => {
     const load = async () => {
       try {
-        const res = await fetch(`${apiUrl}/analytics/dashboard`, { headers: { "ngrok-skip-browser-warning": "true" } });
+        const res = await fetch(`${apiUrl}/analytics/dashboard`, {
+          headers: {
+            "ngrok-skip-browser-warning": "true",
+            "Authorization": `Bearer ${localStorage.getItem("token")}`,
+          },
+        });
         const json = await res.json();
         setData(json);
       } catch (err) {

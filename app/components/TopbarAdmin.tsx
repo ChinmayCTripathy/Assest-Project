@@ -64,7 +64,12 @@ export default function TopbarAdmin({
 
       try {
         const base = (process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:4000/api").replace(/\/+$/g, "");
-        const res = await fetch(`${base}/patient-load/status?month=${month}&year=${year}`, { headers: { "ngrok-skip-browser-warning": "true" } });
+        const res = await fetch(`${base}/patient-load/status?month=${month}&year=${year}`, {
+          headers: {
+            "ngrok-skip-browser-warning": "true",
+            "Authorization": `Bearer ${localStorage.getItem("token")}`,
+          },
+        });
         if (res.ok) {
           const { missing } = await res.json();
           if (missing) {
@@ -92,7 +97,12 @@ export default function TopbarAdmin({
     const load = async () => {
       try {
         const base = (process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:4000/api").replace(/\/+$/g, "");
-        const res = await fetch(`${base}/audit/log`, { headers: { "ngrok-skip-browser-warning": "true" } });
+        const res = await fetch(`${base}/audit/log`, {
+          headers: {
+            "ngrok-skip-browser-warning": "true",
+            "Authorization": `Bearer ${localStorage.getItem("token")}`,
+          },
+        });
         if (!res.ok) throw new Error("Failed to load notifications");
         const data = await res.json();
 

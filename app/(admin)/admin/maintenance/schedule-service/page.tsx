@@ -34,6 +34,7 @@ export default function ScheduleServicePage() {
     setSaving(true);
     setError(null);
     try {
+      const token = sessionStorage.getItem("token") || localStorage.getItem("token");
       const res = await fetch(`${backendBase}/maintenance/schedule`, {
         method: "POST",
         headers: {
@@ -42,6 +43,7 @@ export default function ScheduleServicePage() {
           ...(typeof window !== "undefined" && (sessionStorage.getItem("userEmail") || localStorage.getItem("userEmail"))
             ? { "x-user-email": (sessionStorage.getItem("userEmail") || localStorage.getItem("userEmail")) as string }
             : {}),
+          ...(token ? { "Authorization": `Bearer ${token}` } : {}),
         },
         body: JSON.stringify(form),
       });
@@ -60,7 +62,13 @@ export default function ScheduleServicePage() {
   useEffect(() => {
     const fetchAssets = async () => {
       try {
-        const res = await fetch(`${backendBase}/assets`);
+        const token = sessionStorage.getItem("token") || localStorage.getItem("token");
+        const res = await fetch(`${backendBase}/assets`, {
+          headers: {
+            "ngrok-skip-browser-warning": "true",
+            ...(token ? { "Authorization": `Bearer ${token}` } : {})
+          }
+        });
         const assetsRaw = await res.json();
         const list = Array.isArray(assetsRaw) ? assetsRaw : (assetsRaw.data || []);
         // Map assets and type properly

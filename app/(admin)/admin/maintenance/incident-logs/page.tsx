@@ -72,7 +72,13 @@ export default function IncidentLogsPage() {
     const fetchLogs = async () => {
         setLoading(true);
         try {
-            const res = await fetch(`${apiUrl}/maintenance/logs`, { headers: { "ngrok-skip-browser-warning": "true" } });
+            const token = sessionStorage.getItem("token") || localStorage.getItem("token");
+            const res = await fetch(`${apiUrl}/maintenance/logs`, {
+                headers: {
+                    "ngrok-skip-browser-warning": "true",
+                    ...(token ? { "Authorization": `Bearer ${token}` } : {})
+                }
+            });
             const data = await res.json();
             setLogs(data);
         } catch (err) {
@@ -84,7 +90,13 @@ export default function IncidentLogsPage() {
 
     const fetchAssetsForDropdown = async () => {
         try {
-            const res = await fetch(`${apiUrl}/assets/admin-list?pageSize=1000`, { headers: { "ngrok-skip-browser-warning": "true" } });
+            const token = sessionStorage.getItem("token") || localStorage.getItem("token");
+            const res = await fetch(`${apiUrl}/assets/admin-list?pageSize=1000`, {
+                headers: {
+                    "ngrok-skip-browser-warning": "true",
+                    ...(token ? { "Authorization": `Bearer ${token}` } : {})
+                }
+            });
             const data = await res.json();
             // Backend returns raw array for /admin-list, but pagination wrapper returns { data: [] }
             setAssetOptions(Array.isArray(data) ? data : data.data || []);
@@ -113,7 +125,13 @@ export default function IncidentLogsPage() {
         // Optional: Fetch extra details if not in list (like AMC end)
         try {
             setFetchingAsset(true);
-            const res = await fetch(`${apiUrl}/maintenance/asset-details?name=${encodeURIComponent(name)}`, { headers: { "ngrok-skip-browser-warning": "true" } });
+            const token = sessionStorage.getItem("token") || localStorage.getItem("token");
+            const res = await fetch(`${apiUrl}/maintenance/asset-details?name=${encodeURIComponent(name)}`, {
+                headers: {
+                    "ngrok-skip-browser-warning": "true",
+                    ...(token ? { "Authorization": `Bearer ${token}` } : {})
+                }
+            });
             if (res.ok) {
                 const details = await res.json();
                 setForm(prev => ({
@@ -151,9 +169,14 @@ export default function IncidentLogsPage() {
 
     const mainSubmit = async () => {
         try {
+            const token = sessionStorage.getItem("token") || localStorage.getItem("token");
             await fetch(`${apiUrl}/maintenance/logs`, {
                 method: "POST",
-                headers: { "Content-Type": "application/json", "ngrok-skip-browser-warning": "true" },
+                headers: {
+                    "Content-Type": "application/json",
+                    "ngrok-skip-browser-warning": "true",
+                    ...(token ? { "Authorization": `Bearer ${token}` } : {})
+                },
                 body: JSON.stringify(form)
             });
             setShowModal(false);

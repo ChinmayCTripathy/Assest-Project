@@ -38,7 +38,10 @@ export default function FraudDetectionPage() {
     setLoading(true);
     try {
       const res = await fetch(`${apiUrl}/analytics/fraud?refresh=${refresh}`, {
-        headers: { "ngrok-skip-browser-warning": "true" },
+        headers: {
+          "ngrok-skip-browser-warning": "true",
+          "Authorization": `Bearer ${localStorage.getItem("token")}`,
+        },
       });
       if (res.ok) {
         const json = await res.json();
@@ -60,7 +63,11 @@ export default function FraudDetectionPage() {
     try {
       await fetch(`${apiUrl}/analytics/fraud/resolve`, {
         method: "POST",
-        headers: { "Content-Type": "application/json", "ngrok-skip-browser-warning": "true" },
+        headers: {
+          "Content-Type": "application/json",
+          "ngrok-skip-browser-warning": "true",
+          "Authorization": `Bearer ${localStorage.getItem("token")}`,
+        },
         body: JSON.stringify({ id: alert.id, status: "Resolved" }),
       });
       // Optimistic update

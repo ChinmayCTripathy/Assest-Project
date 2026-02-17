@@ -66,7 +66,8 @@ export default function AmcListPage() {
         headers: {
           "Content-Type": "application/json",
           "ngrok-skip-browser-warning": "true",
-          "x-user-email": sessionStorage.getItem("userEmail") || ""
+          "x-user-email": sessionStorage.getItem("userEmail") || "",
+          "Authorization": `Bearer ${sessionStorage.getItem("token") || localStorage.getItem("token") || ""}`
         },
         body: JSON.stringify({
           startDate: renewStart,
@@ -178,12 +179,12 @@ export default function AmcListPage() {
       y += lineGap;
     };
 
-  /* ================= DATA ================= */
-  drawLine("Asset:", detailAsset.asset);
-  drawLine("Vendor:", detailAsset.vendor);
-  drawLine("Contact:", detailAsset.contact || "N/A");
-drawLine("Start Date:", formatDateDMY(detailAsset.start));
-drawLine("End Date:", formatDateDMY(detailAsset.end));
+    /* ================= DATA ================= */
+    drawLine("Asset:", detailAsset.asset);
+    drawLine("Vendor:", detailAsset.vendor);
+    drawLine("Contact:", detailAsset.contact || "N/A");
+    drawLine("Start Date:", formatDateDMY(detailAsset.start));
+    drawLine("End Date:", formatDateDMY(detailAsset.end));
 
     // Formatting currency to match the '1 20, 000' style if needed, 
     // though standard locale is usually preferred.
@@ -279,23 +280,23 @@ drawLine("End Date:", formatDateDMY(detailAsset.end));
     const load = async () => {
       try {
         setLoading(true);
-        const amcRes = await fetch(`${base}/maintenance/amc`, {
-          headers: { "ngrok-skip-browser-warning": "true" },
-        });
+        const token = sessionStorage.getItem("token") || localStorage.getItem("token");
+        const headers = {
+          "ngrok-skip-browser-warning": "true",
+          ...(token ? { "Authorization": `Bearer ${token}` } : {})
+        };
+
+        const amcRes = await fetch(`${base}/maintenance/amc`, { headers });
         if (!amcRes.ok) throw new Error("Failed to load AMCs");
         const amcData = await amcRes.json();
         setAmcList(amcData || []);
 
-        const res = await fetch(`${base}/maintenance/schedule`, {
-          headers: { "ngrok-skip-browser-warning": "true" },
-        });
+        const res = await fetch(`${base}/maintenance/schedule`, { headers });
         if (!res.ok) throw new Error("Failed to load schedule");
         const data = await res.json();
         setSchedule(data || []);
 
-        const assetRes = await fetch(`${base}/assets?pageSize=1000`, {
-          headers: { "ngrok-skip-browser-warning": "true" },
-        });
+        const assetRes = await fetch(`${base}/assets?pageSize=1000`, { headers });
         if (assetRes.ok) {
           const assetData = await assetRes.json();
           const assetsRaw = Array.isArray(assetData) ? assetData : assetData.data || [];
@@ -375,7 +376,11 @@ drawLine("End Date:", formatDateDMY(detailAsset.end));
     try {
       const res = await fetch(`${base}/maintenance/amc/${assetId}`, {
         method: "DELETE",
-        headers: { "ngrok-skip-browser-warning": "true", "x-user-email": sessionStorage.getItem("userEmail") || "" }
+        headers: {
+          "ngrok-skip-browser-warning": "true",
+          "x-user-email": sessionStorage.getItem("userEmail") || "",
+          "Authorization": `Bearer ${sessionStorage.getItem("token") || localStorage.getItem("token") || ""}`
+        }
       });
       if (!res.ok) throw new Error("Failed to delete");
 
@@ -394,7 +399,11 @@ drawLine("End Date:", formatDateDMY(detailAsset.end));
     try {
       const res = await fetch(`${base}/maintenance/schedule/${id}`, {
         method: "DELETE",
-        headers: { "ngrok-skip-browser-warning": "true", "x-user-email": sessionStorage.getItem("userEmail") || "" }
+        headers: {
+          "ngrok-skip-browser-warning": "true",
+          "x-user-email": sessionStorage.getItem("userEmail") || "",
+          "Authorization": `Bearer ${sessionStorage.getItem("token") || localStorage.getItem("token") || ""}`
+        }
       });
       if (!res.ok) throw new Error("Failed to delete");
       setSchedule(prev => prev.filter(s => s.id !== id));

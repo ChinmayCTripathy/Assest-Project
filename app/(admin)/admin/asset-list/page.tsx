@@ -39,7 +39,7 @@ type SimpleAsset = {
   block?: string;
   locations?: AssetLocation[];
   parentId?: string;
-  createdAt?: string; 
+  createdAt?: string;
 };
 
 
@@ -268,8 +268,15 @@ export default function AssetListPage() {
 
   useEffect(() => {
     if (typeof window !== "undefined" && backendBase) {
-      fetch(`${backendBase}/assets/metadata`)
-        .then((res) => res.json())
+      const token = sessionStorage.getItem("token") || localStorage.getItem("token");
+      const headers: Record<string, string> = {};
+      if (token) headers["Authorization"] = `Bearer ${token}`;
+
+      fetch(`${backendBase}/assets/metadata`, { headers })
+        .then((res) => {
+          if (!res.ok) throw new Error("Failed to load metadata");
+          return res.json();
+        })
         .then((data) => setMetadata(data))
         .catch((err) => console.error("Failed to load metadata", err));
     }
@@ -331,6 +338,8 @@ export default function AssetListPage() {
         if (fromDate) url.searchParams.set("fromDate", fromDate);
         if (toDate) url.searchParams.set("toDate", toDate);
 
+        const token = sessionStorage.getItem("token") || localStorage.getItem("token");
+
         const res = await fetch(url.toString(), {
           headers: {
             "ngrok-skip-browser-warning": "true",
@@ -338,6 +347,7 @@ export default function AssetListPage() {
             ...(userLevel ? { "x-user-level": userLevel } : {}),
             ...(userDistrict ? { "x-user-district": userDistrict } : {}),
             ...(userBlock ? { "x-user-block": userBlock } : {}),
+            ...(token ? { "Authorization": `Bearer ${token}` } : {}),
           },
         });
         if (!res.ok) throw new Error("Failed to load assets");
@@ -383,6 +393,8 @@ export default function AssetListPage() {
         // but backend logic handles it.
       };
 
+      const token = sessionStorage.getItem("token") || localStorage.getItem("token");
+
       const res = await fetch(
         `${backendBase}/assets/${encodeURIComponent(forwardingAsset.id)}/forward`,
         {
@@ -393,6 +405,7 @@ export default function AssetListPage() {
             ...(userLevel ? { "x-user-level": userLevel } : {}),
             ...(userDistrict ? { "x-user-district": userDistrict } : {}),
             ...(userBlock ? { "x-user-block": userBlock } : {}),
+            ...(token ? { "Authorization": `Bearer ${token}` } : {}),
           },
           body: JSON.stringify(payload),
         }
@@ -442,11 +455,13 @@ export default function AssetListPage() {
         setError("Quantity must be at least 1.");
         return;
       }
+      const token = sessionStorage.getItem("token") || localStorage.getItem("token");
       const res = await fetch(`${backendBase}/assets/admin-list/${encodeURIComponent(assetToSave.id)}`, {
         method: "PUT",
         headers: {
           "Content-Type": "application/json",
           ...(userEmail ? { "x-user-email": userEmail } : {}),
+          ...(token ? { "Authorization": `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({
           ...assetToSave,
@@ -477,9 +492,13 @@ export default function AssetListPage() {
   const deleteAsset = async (asset: SimpleAsset) => {
     if (!confirm(`Delete ${asset.name}? This action cannot be undone.`)) return;
     try {
+      const token = sessionStorage.getItem("token") || localStorage.getItem("token");
       const res = await fetch(`${backendBase}/assets/admin-list/${encodeURIComponent(asset.id)}`, {
         method: "DELETE",
-        headers: { ...(userEmail ? { "x-user-email": userEmail } : {}) },
+        headers: {
+          ...(userEmail ? { "x-user-email": userEmail } : {}),
+          ...(token ? { "Authorization": `Bearer ${token}` } : {}),
+        },
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
@@ -1203,7 +1222,7 @@ export default function AssetListPage() {
                   return t > 0 ? `₹${t.toFixed(2)}` : "₹0";
                 })()}
               </p>
-                <p>Created Date: {formatCreatedDate(viewAsset.createdAt)}</p>
+              <p>Created Date: {formatCreatedDate(viewAsset.createdAt)}</p>
 
             </div>
 

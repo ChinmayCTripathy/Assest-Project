@@ -69,7 +69,10 @@ export default function RiskForecastingPage() {
             url = url + params.toString();
 
             const res = await fetch(url, {
-                headers: { "ngrok-skip-browser-warning": "true" },
+                headers: {
+                    "ngrok-skip-browser-warning": "true",
+                    "Authorization": `Bearer ${localStorage.getItem("token")}`,
+                },
             });
 
             const json = await res.json();
@@ -98,7 +101,12 @@ export default function RiskForecastingPage() {
         const fetchRisk = async () => {
             try {
                 const base = (process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:4000/api").replace(/\/+$/g, "");
-                const res = await fetch(`${base}/analytics/risk-forecast`, { headers: { "ngrok-skip-browser-warning": "true" } });
+                const res = await fetch(`${base}/analytics/risk-forecast`, {
+                    headers: {
+                        "ngrok-skip-browser-warning": "true",
+                        "Authorization": `Bearer ${localStorage.getItem("token")}`,
+                    },
+                });
                 const raw = await res.json();
                 setData(raw);
             } catch (err) {
@@ -116,7 +124,12 @@ export default function RiskForecastingPage() {
         setLoading(true);
         try {
             const base = (process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:4000/api").replace(/\/+$/g, "");
-            const res = await fetch(`${base}/analytics/risk-forecast/${district}`, { headers: { "ngrok-skip-browser-warning": "true" } });
+            const res = await fetch(`${base}/analytics/risk-forecast/${district}`, {
+                headers: {
+                    "ngrok-skip-browser-warning": "true",
+                    "Authorization": `Bearer ${localStorage.getItem("token")}`,
+                },
+            });
             if (!res.ok) {
                 setLoading(false);
                 return;

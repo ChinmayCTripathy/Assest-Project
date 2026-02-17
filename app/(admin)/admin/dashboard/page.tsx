@@ -66,9 +66,11 @@ export default function AdminDashboardPage() {
         const level = sessionStorage.getItem("userLevel") || localStorage.getItem("userLevel");
         const district = sessionStorage.getItem("userDistrict") || localStorage.getItem("userDistrict");
         const block = sessionStorage.getItem("userBlock") || localStorage.getItem("userBlock");
+        const token = sessionStorage.getItem("token") || localStorage.getItem("token");
         if (level) headers["x-user-level"] = level;
         if (district) headers["x-user-district"] = district;
         if (block) headers["x-user-block"] = block;
+        if (token) headers["Authorization"] = `Bearer ${token}`;
         const res = await fetch(`${apiBase}/kpis`, { headers });
         if (!res.ok) throw new Error("Failed to load KPIs");
         const data = await res.json();
@@ -184,72 +186,72 @@ export default function AdminDashboardPage() {
         { title: "User Management", description: "Manage users & roles", icon: SettingsIcon, tone: "bg-slate-50 text-slate-700", href: "/admin/settings/user-management" },
       ];
 
- const lineData = useMemo(() => {
-  const now = new Date();
+  const lineData = useMemo(() => {
+    const now = new Date();
 
-  // Last 6 months labels
-  const months = Array.from({ length: 6 }).map((_, i) => {
-    const d = new Date(now.getFullYear(), now.getMonth() - (5 - i), 1);
-    return {
-      label: d.toLocaleString("default", { month: "short" }),
-      month: d.getMonth(),
-      year: d.getFullYear(),
-    };
-  });
-
-  // Initialize counts
-  const activeCounts = Array(6).fill(0);
-  const maintenanceCounts = Array(6).fill(0);
-  const storageCounts = Array(6).fill(0);
-
-  // Count assets month-wise by status
-  typeCategoryAssets.forEach((asset) => {
-    const dateStr = asset.createdAt || (asset as any).purchase_date;
-    if (!dateStr) return;
-
-    const d = new Date(dateStr);
-
-    months.forEach((m, idx) => {
-      if (d.getMonth() === m.month && d.getFullYear() === m.year) {
-        const status = (asset.status || "").toLowerCase();
-
-        if (status === "active") activeCounts[idx]++;
-        else if (status === "maintenance") maintenanceCounts[idx]++;
-        else if (status === "in storage" || status === "storage") storageCounts[idx]++;
-      }
+    // Last 6 months labels
+    const months = Array.from({ length: 6 }).map((_, i) => {
+      const d = new Date(now.getFullYear(), now.getMonth() - (5 - i), 1);
+      return {
+        label: d.toLocaleString("default", { month: "short" }),
+        month: d.getMonth(),
+        year: d.getFullYear(),
+      };
     });
-  });
 
-  return {
-    labels: months.map((m) => m.label),
-    datasets: [
-      {
-        label: "Active",
-        data: activeCounts,
-        borderColor: "#16a34a",
-        backgroundColor: "#16a34a",
-        tension: 0.3,
-        pointRadius: 4,
-      },
-      {
-        label: "Maintenance",
-        data: maintenanceCounts,
-        borderColor: "#f59e0b",
-        backgroundColor: "#f59e0b",
-        tension: 0.3,
-        pointRadius: 4,
-      },
-      {
-        label: "In Storage",
-        data: storageCounts,
-        borderColor: "#2563eb",
-        backgroundColor: "#2563eb",
-        tension: 0.3,
-        pointRadius: 4,
-      },
-    ],
-  };
-}, [typeCategoryAssets]);
+    // Initialize counts
+    const activeCounts = Array(6).fill(0);
+    const maintenanceCounts = Array(6).fill(0);
+    const storageCounts = Array(6).fill(0);
+
+    // Count assets month-wise by status
+    typeCategoryAssets.forEach((asset) => {
+      const dateStr = asset.createdAt || (asset as any).purchase_date;
+      if (!dateStr) return;
+
+      const d = new Date(dateStr);
+
+      months.forEach((m, idx) => {
+        if (d.getMonth() === m.month && d.getFullYear() === m.year) {
+          const status = (asset.status || "").toLowerCase();
+
+          if (status === "active") activeCounts[idx]++;
+          else if (status === "maintenance") maintenanceCounts[idx]++;
+          else if (status === "in storage" || status === "storage") storageCounts[idx]++;
+        }
+      });
+    });
+
+    return {
+      labels: months.map((m) => m.label),
+      datasets: [
+        {
+          label: "Active",
+          data: activeCounts,
+          borderColor: "#16a34a",
+          backgroundColor: "#16a34a",
+          tension: 0.3,
+          pointRadius: 4,
+        },
+        {
+          label: "Maintenance",
+          data: maintenanceCounts,
+          borderColor: "#f59e0b",
+          backgroundColor: "#f59e0b",
+          tension: 0.3,
+          pointRadius: 4,
+        },
+        {
+          label: "In Storage",
+          data: storageCounts,
+          borderColor: "#2563eb",
+          backgroundColor: "#2563eb",
+          tension: 0.3,
+          pointRadius: 4,
+        },
+      ],
+    };
+  }, [typeCategoryAssets]);
 
 
   const assetNamesPerMonth = useMemo(() => {
@@ -343,9 +345,11 @@ export default function AdminDashboardPage() {
         const level = sessionStorage.getItem("userLevel") || localStorage.getItem("userLevel");
         const district = sessionStorage.getItem("userDistrict") || localStorage.getItem("userDistrict");
         const block = sessionStorage.getItem("userBlock") || localStorage.getItem("userBlock");
+        const token = sessionStorage.getItem("token") || localStorage.getItem("token");
         if (level) headers["x-user-level"] = level;
         if (district) headers["x-user-district"] = district;
         if (block) headers["x-user-block"] = block;
+        if (token) headers["Authorization"] = `Bearer ${token}`;
 
         try {
           // Fix: Use correct endpoint /maintenance/logs
@@ -375,7 +379,9 @@ export default function AdminDashboardPage() {
       };
 
       const fetchAuditLogs = async () => {
+        const token = sessionStorage.getItem("token") || localStorage.getItem("token");
         const headers: Record<string, string> = { "ngrok-skip-browser-warning": "true" };
+        if (token) headers["Authorization"] = `Bearer ${token}`;
         try {
           const res = await fetch(`${apiBase}/audit/log`, { headers });
           if (res.ok) {
@@ -401,9 +407,11 @@ export default function AdminDashboardPage() {
     const level = sessionStorage.getItem("userLevel") || localStorage.getItem("userLevel");
     const district = sessionStorage.getItem("userDistrict") || localStorage.getItem("userDistrict");
     const block = sessionStorage.getItem("userBlock") || localStorage.getItem("userBlock");
+    const token = sessionStorage.getItem("token") || localStorage.getItem("token");
     if (level) headers["x-user-level"] = level;
     if (district) headers["x-user-district"] = district;
     if (block) headers["x-user-block"] = block;
+    if (token) headers["Authorization"] = `Bearer ${token}`;
 
     try {
       const res = await fetch(`${apiBase}/audit/log`, { headers });

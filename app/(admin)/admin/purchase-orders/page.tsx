@@ -122,10 +122,12 @@ export default function PurchaseOrdersPage() {
           return;
         }
 
+        const token = sessionStorage.getItem("token") || localStorage.getItem("token");
         const res = await fetch(`${base}/purchase-orders`, {
           headers: {
             "ngrok-skip-browser-warning": "true",
             ...(role ? { "x-user-role": role } : {}),
+            ...(token ? { "Authorization": `Bearer ${token}` } : {})
           },
         });
 

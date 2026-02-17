@@ -23,8 +23,12 @@ export default function StockOutPage() {
   const fetchDetails = async (name: string, idx: number) => {
     if (!name) return;
     try {
+      const token = sessionStorage.getItem("token") || localStorage.getItem("token");
       const res = await fetch(`${base}/inventory/item?name=${encodeURIComponent(name)}`, {
-        headers: { "ngrok-skip-browser-warning": "true" },
+        headers: {
+          "ngrok-skip-browser-warning": "true",
+          ...(token ? { "Authorization": `Bearer ${token}` } : {})
+        },
       });
       if (res.ok) {
         const data = await res.json();
@@ -65,6 +69,7 @@ export default function StockOutPage() {
       const userEmail = sessionStorage.getItem("userEmail") || localStorage.getItem("userEmail") || "";
       const userRole = sessionStorage.getItem("userRole") || localStorage.getItem("userRole") || "";
       const userLevel = sessionStorage.getItem("userLevel") || localStorage.getItem("userLevel") || "";
+      const token = sessionStorage.getItem("token") || localStorage.getItem("token");
       await fetch(`${base}/inventory/stock-out`, {
         method: "POST",
         headers: {
@@ -73,6 +78,7 @@ export default function StockOutPage() {
           ...(userEmail ? { "x-user-email": userEmail } : {}),
           ...(userRole ? { "x-user-role": userRole } : {}),
           ...(userLevel ? { "x-user-level": userLevel } : {}),
+          ...(token ? { "Authorization": `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({
           ...issueInfo,

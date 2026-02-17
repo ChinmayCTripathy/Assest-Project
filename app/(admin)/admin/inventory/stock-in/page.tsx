@@ -89,6 +89,7 @@ export default function StockInPage() {
       const userEmail = sessionStorage.getItem("userEmail") || localStorage.getItem("userEmail") || "";
       const userRole = sessionStorage.getItem("userRole") || localStorage.getItem("userRole") || "";
       const userLevel = sessionStorage.getItem("userLevel") || localStorage.getItem("userLevel") || "";
+      const token = sessionStorage.getItem("token") || localStorage.getItem("token");
 
       const res = await fetch(`${base}/inventory/stock-in`, {
         method: "POST",
@@ -98,6 +99,7 @@ export default function StockInPage() {
           ...(userEmail ? { "x-user-email": userEmail } : {}),
           ...(userRole ? { "x-user-role": userRole } : {}),
           ...(userLevel ? { "x-user-level": userLevel } : {}),
+          ...(token ? { "Authorization": `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({
           ...receipt,
@@ -179,8 +181,12 @@ export default function StockInPage() {
   useEffect(() => {
     const loadCategories = async () => {
       try {
+        const token = sessionStorage.getItem("token") || localStorage.getItem("token");
         const res = await fetch(`${base}/inventory/categories`, {
-          headers: { "ngrok-skip-browser-warning": "true" },
+          headers: {
+            "ngrok-skip-browser-warning": "true",
+            ...(token ? { "Authorization": `Bearer ${token}` } : {})
+          },
         });
         if (!res.ok) return;
         const data = await res.json();
@@ -198,8 +204,12 @@ export default function StockInPage() {
   const fetchItemDetails = async (name: string, idx: number) => {
     if (!name.trim()) return;
     try {
+      const token = sessionStorage.getItem("token") || localStorage.getItem("token");
       const res = await fetch(`${base}/inventory/item?name=${encodeURIComponent(name.trim())}`, {
-        headers: { "ngrok-skip-browser-warning": "true" },
+        headers: {
+          "ngrok-skip-browser-warning": "true",
+          ...(token ? { "Authorization": `Bearer ${token}` } : {})
+        },
       });
       if (!res.ok) {
         setItems((prev) => {

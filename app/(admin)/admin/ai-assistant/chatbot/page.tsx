@@ -60,7 +60,11 @@ export default function ChatbotPage() {
     try {
       const res = await fetch(`${base}/chat`, {
         method: "POST",
-        headers: { "Content-Type": "application/json", "ngrok-skip-browser-warning": "true" },
+        headers: {
+          "Content-Type": "application/json",
+          "ngrok-skip-browser-warning": "true",
+          "Authorization": `Bearer ${localStorage.getItem("token")}`,
+        },
         body: JSON.stringify({ query: content }),
       });
       const data = await res.json();

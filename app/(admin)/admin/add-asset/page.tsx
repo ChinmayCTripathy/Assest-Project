@@ -52,13 +52,13 @@ export default function AddAssetPage() {
   const [filteredSuggestions, setFilteredSuggestions] = useState<string[]>([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
 
-const [typeSuggestions, setTypeSuggestions] = useState<string[]>([]);
-const [filteredTypeSuggestions, setFilteredTypeSuggestions] = useState<string[]>([]);
-const [showTypeSuggestions, setShowTypeSuggestions] = useState(false);
+  const [typeSuggestions, setTypeSuggestions] = useState<string[]>([]);
+  const [filteredTypeSuggestions, setFilteredTypeSuggestions] = useState<string[]>([]);
+  const [showTypeSuggestions, setShowTypeSuggestions] = useState(false);
 
-const [categorySuggestions, setCategorySuggestions] = useState<string[]>([]);
-const [filteredCategorySuggestions, setFilteredCategorySuggestions] = useState<string[]>([]);
-const [showCategorySuggestions, setShowCategorySuggestions] = useState(false);
+  const [categorySuggestions, setCategorySuggestions] = useState<string[]>([]);
+  const [filteredCategorySuggestions, setFilteredCategorySuggestions] = useState<string[]>([]);
+  const [showCategorySuggestions, setShowCategorySuggestions] = useState(false);
 
 
 
@@ -95,12 +95,20 @@ const [showCategorySuggestions, setShowCategorySuggestions] = useState(false);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
-      fetch(`${backendBase}/assets/metadata`)
+      const token = sessionStorage.getItem("token") || localStorage.getItem("token");
+      fetch(`${backendBase}/assets/metadata`, {
+        headers: {
+          "ngrok-skip-browser-warning": "true",
+          ...(token ? { "Authorization": `Bearer ${token}` } : {})
+        }
+      })
         .then((res) => res.json())
         .then((data) => setMetadata(data))
         .catch((err) => console.error("Failed to load metadata", err));
     }
   }, [backendBase]);
+
+  // ... (keeping the middle useEffect for QR generation as is, it doesn't fetch)
 
   useEffect(() => {
     if (showPreviewModal) {
@@ -140,32 +148,38 @@ const [showCategorySuggestions, setShowCategorySuggestions] = useState(false);
     }
   }, [showPreviewModal, form]);
 
-useEffect(() => {
-  fetch(`${backendBase}/assets/admin-list`)
-    .then((res) => res.json())
-    .then((data) => {
-      console.log("Asset list API raw:", data);
-
-      const list = Array.isArray(data)
-        ? data
-        : Array.isArray(data?.data)
-        ? data.data
-        : [];
-
-      const names = list
-        .map((item: any) => item?.name)
-        .filter((n: any) => typeof n === "string" && n.trim() !== "");
-
-      setAssetSuggestions(names);
+  useEffect(() => {
+    const token = sessionStorage.getItem("token") || localStorage.getItem("token");
+    fetch(`${backendBase}/assets/admin-list`, {
+      headers: {
+        "ngrok-skip-browser-warning": "true",
+        ...(token ? { "Authorization": `Bearer ${token}` } : {})
+      }
     })
-    .catch((err) => {
-      console.error("Failed to load asset list", err);
-      setAssetSuggestions([]);
-    });
-}, [backendBase]);
+      .then((res) => res.json())
+      .then((data) => {
+        console.log("Asset list API raw:", data);
+
+        const list = Array.isArray(data)
+          ? data
+          : Array.isArray(data?.data)
+            ? data.data
+            : [];
+
+        const names = list
+          .map((item: any) => item?.name)
+          .filter((n: any) => typeof n === "string" && n.trim() !== "");
+
+        setAssetSuggestions(names);
+      })
+      .catch((err) => {
+        console.error("Failed to load asset list", err);
+        setAssetSuggestions([]);
+      });
+  }, [backendBase]);
 
 
-console.log("assetSuggestions:", assetSuggestions);
+  console.log("assetSuggestions:", assetSuggestions);
 
 
 
@@ -367,11 +381,14 @@ console.log("assetSuggestions:", assetSuggestions);
       }
 
       // ✅ Save asset
+      const token = sessionStorage.getItem("token") || localStorage.getItem("token");
       const res = await fetch(`${backendBase}/assets/admin-list`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          "ngrok-skip-browser-warning": "true",
           ...(userMeta.email ? { "x-user-email": userMeta.email } : {}),
+          ...(token ? { "Authorization": `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({
           ...form,
@@ -450,61 +467,61 @@ console.log("assetSuggestions:", assetSuggestions);
             </div>
 
             <div className="relative">
-  <label className="text-sm font-semibold text-slate-800">
-    Name / Description *
-  </label>
+              <label className="text-sm font-semibold text-slate-800">
+                Name / Description *
+              </label>
 
-  <input
-    required
-    className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm"
-    placeholder="Enter Asset Name"
-    value={form.name}
-  onChange={(e) => {
-  const value = e.target.value;
-  setForm({ ...form, name: value });
+              <input
+                required
+                className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm"
+                placeholder="Enter Asset Name"
+                value={form.name}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  setForm({ ...form, name: value });
 
-  if (value.trim()) {
-    const matches = assetSuggestions
-      .filter((item) =>
-        item.toLowerCase().includes(value.toLowerCase())
-      )
-      .slice(0, 10); // ✅ limit to 10 suggestions
+                  if (value.trim()) {
+                    const matches = assetSuggestions
+                      .filter((item) =>
+                        item.toLowerCase().includes(value.toLowerCase())
+                      )
+                      .slice(0, 10); // ✅ limit to 10 suggestions
 
-    setFilteredSuggestions(matches);
-    setShowSuggestions(matches.length > 0);
-  } else {
-    setFilteredSuggestions([]);
-    setShowSuggestions(false);
-  }
-}}
+                    setFilteredSuggestions(matches);
+                    setShowSuggestions(matches.length > 0);
+                  } else {
+                    setFilteredSuggestions([]);
+                    setShowSuggestions(false);
+                  }
+                }}
 
-    onFocus={() => {
-      if (filteredSuggestions.length > 0) {
-        setShowSuggestions(true);
-      }
-    }}
-    onBlur={() => {
-      setTimeout(() => setShowSuggestions(false), 300);
-    }}
-  />
+                onFocus={() => {
+                  if (filteredSuggestions.length > 0) {
+                    setShowSuggestions(true);
+                  }
+                }}
+                onBlur={() => {
+                  setTimeout(() => setShowSuggestions(false), 300);
+                }}
+              />
 
-  {showSuggestions && filteredSuggestions.length > 0 && (
-    <ul className="absolute z-[9999] mt-1 w-full max-h-40 overflow-y-auto rounded-lg border bg-white shadow-lg">
-      {filteredSuggestions.map((item, index) => (
-        <li
-          key={index}
-          onMouseDown={() => {
-            setForm({ ...form, name: item });
-            setShowSuggestions(false);
-          }}
-          className="cursor-pointer px-3 py-2 text-sm hover:bg-slate-100"
-        >
-          {item}
-        </li>
-      ))}
-    </ul>
-  )}
-</div>
+              {showSuggestions && filteredSuggestions.length > 0 && (
+                <ul className="absolute z-[9999] mt-1 w-full max-h-40 overflow-y-auto rounded-lg border bg-white shadow-lg">
+                  {filteredSuggestions.map((item, index) => (
+                    <li
+                      key={index}
+                      onMouseDown={() => {
+                        setForm({ ...form, name: item });
+                        setShowSuggestions(false);
+                      }}
+                      className="cursor-pointer px-3 py-2 text-sm hover:bg-slate-100"
+                    >
+                      {item}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
 
 
 

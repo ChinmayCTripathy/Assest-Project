@@ -73,25 +73,25 @@ const formatValue = (val: number | string) => {
 const handleDownloadPDF = (receipt: Receipt) => {
   const doc = new jsPDF();
 
-// ✅ helper to remove unwanted symbols like ¹
-const cleanText = (val: any): string => {
-  return String(val ?? "")
-    .normalize("NFKD")
-    .replace(/[¹]/g, "")
-    .replace(/[^\x00-\x7F]/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
-};
+  // ✅ helper to remove unwanted symbols like ¹
+  const cleanText = (val: any): string => {
+    return String(val ?? "")
+      .normalize("NFKD")
+      .replace(/[¹]/g, "")
+      .replace(/[^\x00-\x7F]/g, "")
+      .replace(/\s+/g, " ")
+      .trim();
+  };
 
-// ✅ ADD TITLE HERE
-doc.setFontSize(18);
-doc.text("Inventory Receipts Details", doc.internal.pageSize.getWidth() / 2, 12, {
-  align: "center",
-});
+  // ✅ ADD TITLE HERE
+  doc.setFontSize(18);
+  doc.text("Inventory Receipts Details", doc.internal.pageSize.getWidth() / 2, 12, {
+    align: "center",
+  });
 
-// Header
-doc.setFontSize(16);
-doc.text(cleanText(`Receipt ID: ${receipt.id}`), 10, 20);
+  // Header
+  doc.setFontSize(16);
+  doc.text(cleanText(`Receipt ID: ${receipt.id}`), 10, 20);
 
 
   doc.setFontSize(12);
@@ -243,8 +243,12 @@ export default function InventoryReceiptsPage() {
   useEffect(() => {
     const loadCategories = async () => {
       try {
+        const token = sessionStorage.getItem("token") || localStorage.getItem("token");
         const res = await fetch(`${base}/inventory/categories`, {
-          headers: { "ngrok-skip-browser-warning": "true" },
+          headers: {
+            "ngrok-skip-browser-warning": "true",
+            ...(token ? { "Authorization": `Bearer ${token}` } : {})
+          },
         });
         if (!res.ok) return;
         const data = await res.json();
@@ -270,8 +274,12 @@ export default function InventoryReceiptsPage() {
         const qs = params.toString();
         const url = `${base}/inventory/receipts${qs ? `?${qs}` : ""}`;
 
+        const token = sessionStorage.getItem("token") || localStorage.getItem("token");
         const res = await fetch(url, {
-          headers: { "ngrok-skip-browser-warning": "true" },
+          headers: {
+            "ngrok-skip-browser-warning": "true",
+            ...(token ? { "Authorization": `Bearer ${token}` } : {})
+          },
         });
 
         if (!res.ok) throw new Error("Failed to load receipts");

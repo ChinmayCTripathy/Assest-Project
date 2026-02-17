@@ -48,7 +48,10 @@ export default function MaintenancePredictionPage() {
     setLoading(true);
     try {
       const res = await fetch(`${apiUrl}/maintenance/prediction?refresh=${refresh}`, {
-        headers: { "ngrok-skip-browser-warning": "true" },
+        headers: {
+          "ngrok-skip-browser-warning": "true",
+          "Authorization": `Bearer ${localStorage.getItem("token")}`,
+        },
       });
       if (res.ok) {
         const json = await res.json();

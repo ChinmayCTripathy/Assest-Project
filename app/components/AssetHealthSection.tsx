@@ -22,7 +22,10 @@ export function AssetHealthSection({ base }: { base: string }) {
         const fetchHealth = async () => {
             try {
                 const res = await fetch(`${base}/analytics/asset-health`, {
-                    headers: { "ngrok-skip-browser-warning": "true" }
+                    headers: {
+                        "ngrok-skip-browser-warning": "true",
+                        "Authorization": `Bearer ${localStorage.getItem("token")}`,
+                    }
                 });
                 if (res.ok) {
                     const json = await res.json();
@@ -65,9 +68,9 @@ export function AssetHealthSection({ base }: { base: string }) {
                                 <p className="text-xs text-slate-500">{item.assetId}</p>
                             </div>
                             <span className={`px-2 py-0.5 text-[10px] font-bold rounded uppercase ${item.predictedFailureRisk === 'Critical' ? 'bg-rose-100 text-rose-700' :
-                                    item.predictedFailureRisk === 'High' ? 'bg-orange-100 text-orange-700' :
-                                        item.predictedFailureRisk === 'Medium' ? 'bg-amber-100 text-amber-700' :
-                                            'bg-emerald-100 text-emerald-700'
+                                item.predictedFailureRisk === 'High' ? 'bg-orange-100 text-orange-700' :
+                                    item.predictedFailureRisk === 'Medium' ? 'bg-amber-100 text-amber-700' :
+                                        'bg-emerald-100 text-emerald-700'
                                 }`}>
                                 {item.predictedFailureRisk} Risk
                             </span>
@@ -82,7 +85,7 @@ export function AssetHealthSection({ base }: { base: string }) {
                             <div className="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden">
                                 <div
                                     className={`h-full rounded-full ${item.currentHealthScore < 50 ? 'bg-rose-500' :
-                                            item.currentHealthScore < 80 ? 'bg-amber-500' : 'bg-emerald-500'
+                                        item.currentHealthScore < 80 ? 'bg-amber-500' : 'bg-emerald-500'
                                         }`}
                                     style={{ width: `${item.currentHealthScore}%` }}
                                 />

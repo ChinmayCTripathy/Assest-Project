@@ -42,6 +42,9 @@ export default function PatientLoadUploadModal({ isOpen, onClose, onUploadSucces
         try {
             const res = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL}/patient-load/upload`, {
                 method: "POST",
+                headers: {
+                    "Authorization": `Bearer ${localStorage.getItem("token")}`,
+                },
                 body: formData,
             });
 

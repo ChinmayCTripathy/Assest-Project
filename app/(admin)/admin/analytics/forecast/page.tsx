@@ -44,7 +44,10 @@ export default function DemandForecastPage() {
         setError(null);
         try {
             const res = await fetch(`${base}/forecast/demand`, {
-                headers: { "ngrok-skip-browser-warning": "true" },
+                headers: {
+                    "ngrok-skip-browser-warning": "true",
+                    "Authorization": `Bearer ${localStorage.getItem("token")}`,
+                },
             });
             if (!res.ok) throw new Error("Failed to fetch forecast");
             const data = await res.json();

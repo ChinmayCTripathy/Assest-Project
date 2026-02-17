@@ -17,7 +17,11 @@ export default function AssetTable() {
     const fetchAssets = async () => {
       try {
         const base = process.env.NEXT_PUBLIC_BACKEND_URL || "";
-        const res = await fetch(`${base}/api/assets?pageSize=500`);
+        const res = await fetch(`${base}/api/assets?pageSize=500`, {
+          headers: {
+            "Authorization": `Bearer ${localStorage.getItem("token")}`,
+          },
+        });
         const json = await res.json();
         setAssets(json.data || []);
       } catch (err) {
@@ -37,8 +41,8 @@ export default function AssetTable() {
   const filtered = assets.filter((asset) => {
     const matchesSearch = search
       ? asset.asset_name.toLowerCase().includes(search.toLowerCase()) ||
-        asset.location_name.toLowerCase().includes(search.toLowerCase()) ||
-        asset.district.toLowerCase().includes(search.toLowerCase())
+      asset.location_name.toLowerCase().includes(search.toLowerCase()) ||
+      asset.district.toLowerCase().includes(search.toLowerCase())
       : true;
     const matchesDistrict = filters.district ? asset.district === filters.district : true;
     const matchesCategory = filters.category ? asset.category === filters.category : true;

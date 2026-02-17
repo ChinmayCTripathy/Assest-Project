@@ -137,8 +137,12 @@ export default function OverstockAlertsPage() {
   useEffect(() => {
     const load = async () => {
       try {
+        const token = sessionStorage.getItem("token") || localStorage.getItem("token");
         const res = await fetch(`${base}/inventory/overstock`, {
-          headers: { "ngrok-skip-browser-warning": "true" },
+          headers: {
+            "ngrok-skip-browser-warning": "true",
+            ...(token ? { "Authorization": `Bearer ${token}` } : {})
+          },
         });
         if (!res.ok) throw new Error("Failed to load overstock data");
         const data = await res.json();
@@ -228,11 +232,13 @@ export default function OverstockAlertsPage() {
         remark: remark.trim(),
       };
 
+      const token = sessionStorage.getItem("token") || localStorage.getItem("token");
       const response = await fetch(`${base}/inventory/redistribute`, {
         method: "POST",
         headers: {
           "ngrok-skip-browser-warning": "true",
-          "Content-Type": "application/json"
+          "Content-Type": "application/json",
+          ...(token ? { "Authorization": `Bearer ${token}` } : {})
         },
         body: JSON.stringify(payload),
       });

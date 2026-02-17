@@ -215,8 +215,12 @@ export default function WarehouseInventoryPage() {
         setLoading(true);
         const url = new URL(`${base}/inventory/warehouse`);
         if (search.trim()) url.searchParams.set("q", search.trim());
+        const token = sessionStorage.getItem("token") || localStorage.getItem("token");
         const res = await fetch(url.toString(), {
-          headers: { "ngrok-skip-browser-warning": "true" },
+          headers: {
+            "ngrok-skip-browser-warning": "true",
+            ...(token ? { "Authorization": `Bearer ${token}` } : {})
+          },
         });
         if (!res.ok) throw new Error("Failed to load inventory");
         const data = await res.json();
@@ -260,37 +264,37 @@ export default function WarehouseInventoryPage() {
   };
 
 
-const exportExcel = () => {
-  const data = filtered.map((row, index) => ({
-    "Sl No": index + 1,
-    "Item Name": row.name,
-    Category: row.category,
-    Quantity: getInventoryTotalQuantity(row),
-    Unit: row.unit,
-    Location: row.location,
-    Value: row.value,
-    Status: inventoryStatusLabels[deriveInventoryStatus(row)],
-  }));
+  const exportExcel = () => {
+    const data = filtered.map((row, index) => ({
+      "Sl No": index + 1,
+      "Item Name": row.name,
+      Category: row.category,
+      Quantity: getInventoryTotalQuantity(row),
+      Unit: row.unit,
+      Location: row.location,
+      Value: row.value,
+      Status: inventoryStatusLabels[deriveInventoryStatus(row)],
+    }));
 
-  // Create worksheet
-  const worksheet = XLSX.utils.json_to_sheet(data);
+    // Create worksheet
+    const worksheet = XLSX.utils.json_to_sheet(data);
 
-  // Create workbook
-  const workbook = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(workbook, worksheet, "Warehouse Inventory");
+    // Create workbook
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Warehouse Inventory");
 
-  // Generate file
-  const excelBuffer = XLSX.write(workbook, {
-    bookType: "xlsx",
-    type: "array",
-  });
+    // Generate file
+    const excelBuffer = XLSX.write(workbook, {
+      bookType: "xlsx",
+      type: "array",
+    });
 
-  const fileData = new Blob([excelBuffer], {
-    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-  });
+    const fileData = new Blob([excelBuffer], {
+      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    });
 
-  saveAs(fileData, "warehouse_inventory.xlsx");
-};
+    saveAs(fileData, "warehouse_inventory.xlsx");
+  };
 
 
 
@@ -377,7 +381,7 @@ const exportExcel = () => {
             </div>
           </div>
           <button
-onClick={exportExcel}
+            onClick={exportExcel}
             className="self-start md:self-auto inline-flex items-center gap-2 whitespace-nowrap rounded-lg bg-green-600 px-3 py-2 text-sm font-semibold text-white hover:bg-green-700 transition"
           >
             <Download className="h-4 w-4" />

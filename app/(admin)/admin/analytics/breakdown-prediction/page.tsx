@@ -24,7 +24,12 @@ export default function BreakdownPredictionPage() {
   useEffect(() => {
     const load = async () => {
       try {
-        const res = await fetch(`${base}/maintenance/breakdown-prediction`, { headers: { "ngrok-skip-browser-warning": "true" } });
+        const res = await fetch(`${base}/maintenance/breakdown-prediction`, {
+          headers: {
+            "ngrok-skip-browser-warning": "true",
+            "Authorization": `Bearer ${localStorage.getItem("token")}`,
+          },
+        });
         const json = await res.json();
         setData(json);
       } catch (err) {
@@ -54,7 +59,12 @@ export default function BreakdownPredictionPage() {
       // Try fetching AMC details which contains asset info
       // Support finding by ID or Name
       const identifier = assetId || assetName;
-      const res = await fetch(`${base}/maintenance/amc/${identifier}`, { headers: { "ngrok-skip-browser-warning": "true" } });
+      const res = await fetch(`${base}/maintenance/amc/${identifier}`, {
+        headers: {
+          "ngrok-skip-browser-warning": "true",
+          "Authorization": `Bearer ${localStorage.getItem("token")}`,
+        },
+      });
 
       if (res.ok) {
         const json = await res.json();

@@ -39,7 +39,13 @@ export default function StockDashboardPage() {
   useEffect(() => {
     const load = async () => {
       try {
-        const res = await fetch(`${base}/inventory/stock-dashboard`, { headers: { "ngrok-skip-browser-warning": "true" } });
+        const token = sessionStorage.getItem("token") || localStorage.getItem("token");
+        const headers = {
+          "ngrok-skip-browser-warning": "true",
+          ...(token ? { "Authorization": `Bearer ${token}` } : {})
+        };
+
+        const res = await fetch(`${base}/inventory/stock-dashboard`, { headers });
         if (!res.ok) return;
         const data = await res.json();
         setTotals({
@@ -50,7 +56,7 @@ export default function StockDashboardPage() {
           delta: stockDashboardMock.totals.delta,
         } as any);
         if (data.stockStatusTrend) setStockStatusTrend(data.stockStatusTrend);
-        const inventoryRes = await fetch(`${base}/inventory/warehouse`, { headers: { "ngrok-skip-browser-warning": "true" } });
+        const inventoryRes = await fetch(`${base}/inventory/warehouse`, { headers });
         if (inventoryRes.ok) {
           const inventoryData = await inventoryRes.json();
           setInventoryItems(Array.isArray(inventoryData) ? inventoryData : []);
@@ -65,7 +71,12 @@ export default function StockDashboardPage() {
   useEffect(() => {
     const loadExpiry = async () => {
       try {
-        const res = await fetch(`${base}/inventory/expiry-alerts`, { headers: { "ngrok-skip-browser-warning": "true" } });
+        const token = sessionStorage.getItem("token") || localStorage.getItem("token");
+        const headers = {
+          "ngrok-skip-browser-warning": "true",
+          ...(token ? { "Authorization": `Bearer ${token}` } : {})
+        };
+        const res = await fetch(`${base}/inventory/expiry-alerts`, { headers });
         const data = await res.json();
         setExpiryCount(data?.items?.length || 0);
       } catch (err) {

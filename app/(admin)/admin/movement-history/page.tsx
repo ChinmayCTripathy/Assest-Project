@@ -137,6 +137,7 @@ export default function MovementHistoryPage() {
     const load = async () => {
       try {
         setLoading(true);
+        const token = sessionStorage.getItem("token") || localStorage.getItem("token");
         const res = await fetch(`${backendBase}/assets/movements/all`, {
           headers: {
             "ngrok-skip-browser-warning": "true",
@@ -144,6 +145,7 @@ export default function MovementHistoryPage() {
             ...(userMeta.level ? { "x-user-level": userMeta.level } : {}),
             ...(userMeta.district ? { "x-user-district": userMeta.district } : {}),
             ...(userMeta.block ? { "x-user-block": userMeta.block } : {}),
+            ...(token ? { "Authorization": `Bearer ${token}` } : {}),
           },
         });
         if (!res.ok) throw new Error("Failed to load movements");

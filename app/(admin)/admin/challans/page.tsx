@@ -78,8 +78,12 @@ export default function ChallanHistoryPage() {
     const load = async () => {
       setLoading(true);
       try {
+        const token = sessionStorage.getItem("token") || localStorage.getItem("token");
         const res = await fetch(`${base}/challans`, {
-          headers: { "ngrok-skip-browser-warning": "true" },
+          headers: {
+            "ngrok-skip-browser-warning": "true",
+            ...(token ? { "Authorization": `Bearer ${token}` } : {})
+          },
         });
         if (!res.ok) throw new Error("Failed to load challans");
 
@@ -106,8 +110,12 @@ export default function ChallanHistoryPage() {
   const fetchRealItemId = async (name: string) => {
     if (!name) return null;
     try {
+      const token = sessionStorage.getItem("token") || localStorage.getItem("token");
       const res = await fetch(`${base}/inventory/warehouse?q=${encodeURIComponent(name)}`, {
-        headers: { "ngrok-skip-browser-warning": "true" },
+        headers: {
+          "ngrok-skip-browser-warning": "true",
+          ...(token ? { "Authorization": `Bearer ${token}` } : {})
+        },
       });
       if (res.ok) {
         const data = await res.json();

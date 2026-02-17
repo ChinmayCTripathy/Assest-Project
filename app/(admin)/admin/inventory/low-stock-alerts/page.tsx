@@ -53,8 +53,12 @@ export default function LowStockAlertsPage() {
   useEffect(() => {
     const load = async () => {
       try {
+        const token = sessionStorage.getItem("token") || localStorage.getItem("token");
         const res = await fetch(`${base}/inventory/low-stock`, {
-          headers: { "ngrok-skip-browser-warning": "true" },
+          headers: {
+            "ngrok-skip-browser-warning": "true",
+            ...(token ? { "Authorization": `Bearer ${token}` } : {})
+          },
         });
         const data = await res.json();
         setItems(data || []);
@@ -156,6 +160,8 @@ export default function LowStockAlertsPage() {
           ? sessionStorage.getItem("userEmail") || localStorage.getItem("userEmail")
           : null;
 
+      const token = sessionStorage.getItem("token") || localStorage.getItem("token");
+
       const res = await fetch(`${base}/purchase-orders`, {
         method: "POST",
         headers: {
@@ -163,6 +169,7 @@ export default function LowStockAlertsPage() {
           "ngrok-skip-browser-warning": "true",
           ...(role ? { "x-user-role": role } : {}),
           ...(userEmail ? { "x-user-email": userEmail } : {}),
+          ...(token ? { "Authorization": `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({
           item: selectedItem.item,

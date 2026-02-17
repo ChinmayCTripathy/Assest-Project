@@ -36,8 +36,12 @@ export default function WarrantyAlertsPage() {
   useEffect(() => {
     const load = async () => {
       try {
+        const token = sessionStorage.getItem("token") || localStorage.getItem("token");
         const res = await fetch(`${base}/maintenance/warranty-alerts`, {
-          headers: { "ngrok-skip-browser-warning": "true" },
+          headers: {
+            "ngrok-skip-browser-warning": "true",
+            ...(token ? { "Authorization": `Bearer ${token}` } : {})
+          },
         });
         const data = await res.json();
         setRows(data || []);
@@ -52,8 +56,12 @@ export default function WarrantyAlertsPage() {
 
   const viewDetail = async (asset: string) => {
     try {
+      const token = sessionStorage.getItem("token") || localStorage.getItem("token");
       const res = await fetch(`${base}/maintenance/warranty/${encodeURIComponent(asset)}`, {
-        headers: { "ngrok-skip-browser-warning": "true" },
+        headers: {
+          "ngrok-skip-browser-warning": "true",
+          ...(token ? { "Authorization": `Bearer ${token}` } : {})
+        },
       });
       if (!res.ok) return;
       const data = await res.json();
@@ -72,9 +80,9 @@ export default function WarrantyAlertsPage() {
       const matchesSearch = !q
         ? true
         : row.asset.toLowerCase().includes(q) ||
-          row.purchase.toLowerCase().includes(q) ||
-          row.warrantyEnd.toLowerCase().includes(q) ||
-          row.status.toLowerCase().includes(q);
+        row.purchase.toLowerCase().includes(q) ||
+        row.warrantyEnd.toLowerCase().includes(q) ||
+        row.status.toLowerCase().includes(q);
 
       // Date range filter (based on warranty end date)
       const end = new Date(row.warrantyEnd).getTime();
@@ -162,8 +170,8 @@ export default function WarrantyAlertsPage() {
                           row.status.toLowerCase().includes("expired")
                             ? "error"
                             : row.status.toLowerCase().includes("expiring")
-                            ? "warning"
-                            : "success"
+                              ? "warning"
+                              : "success"
                         }
                       />
                     </td>
@@ -185,45 +193,45 @@ export default function WarrantyAlertsPage() {
 
       {/* Warranty Detail Modal - unchanged */}
       {selected && (
-  <div
-    className="fixed inset-0 z-40 flex items-center justify-center bg-black/50 px-4"
-    onClick={() => setSelected(null)}
-  >
-    {/* Invisible click blocker – no UI impact */}
-    <div
-      className="contents"
-      onClick={(e: React.MouseEvent<HTMLDivElement>) => e.stopPropagation()}
-    >
-      <Card className="w-full max-w-3xl p-6 bg-white shadow-2xl">
-        <div className="flex items-center justify-between mb-4">
-          <div>
-            <p className="text-sm text-slate-500">Warranty Detail</p>
-            <p className="text-xl font-semibold text-slate-900">{selected.asset}</p>
-          </div>
-          <button
-            onClick={() => setSelected(null)}
-            className="rounded-full border border-slate-200 px-3 py-1 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+        <div
+          className="fixed inset-0 z-40 flex items-center justify-center bg-black/50 px-4"
+          onClick={() => setSelected(null)}
+        >
+          {/* Invisible click blocker – no UI impact */}
+          <div
+            className="contents"
+            onClick={(e: React.MouseEvent<HTMLDivElement>) => e.stopPropagation()}
           >
-            Close
-          </button>
-        </div>
+            <Card className="w-full max-w-3xl p-6 bg-white shadow-2xl">
+              <div className="flex items-center justify-between mb-4">
+                <div>
+                  <p className="text-sm text-slate-500">Warranty Detail</p>
+                  <p className="text-xl font-semibold text-slate-900">{selected.asset}</p>
+                </div>
+                <button
+                  onClick={() => setSelected(null)}
+                  className="rounded-full border border-slate-200 px-3 py-1 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  Close
+                </button>
+              </div>
 
-        <div className="grid gap-4 md:grid-cols-2">
-          <Info label="Purchase Date" value={selected.purchaseDate} />
-          <Info label="Warranty Start" value={selected.warrantyStart} />
-          <Info label="Warranty End" value={selected.warrantyEnd} />
-          <Info label="Days Left" value={selected.daysLeft} />
-          <Info label="Status" value={selected.status} />
-          <Info label="Vendor" value={selected.vendor} />
-          <Info label="Contact" value={selected.contact} />
-          {selected.relatedAmc && (
-            <Info label="AMC Vendor" value={selected.relatedAmc.vendor} />
-          )}
+              <div className="grid gap-4 md:grid-cols-2">
+                <Info label="Purchase Date" value={selected.purchaseDate} />
+                <Info label="Warranty Start" value={selected.warrantyStart} />
+                <Info label="Warranty End" value={selected.warrantyEnd} />
+                <Info label="Days Left" value={selected.daysLeft} />
+                <Info label="Status" value={selected.status} />
+                <Info label="Vendor" value={selected.vendor} />
+                <Info label="Contact" value={selected.contact} />
+                {selected.relatedAmc && (
+                  <Info label="AMC Vendor" value={selected.relatedAmc.vendor} />
+                )}
+              </div>
+            </Card>
+          </div>
         </div>
-      </Card>
-    </div>
-  </div>
-)}
+      )}
 
     </div>
   );

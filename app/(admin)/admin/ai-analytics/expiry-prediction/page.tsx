@@ -46,7 +46,10 @@ export default function ExpiryPredictionPage() {
     setLoading(true);
     try {
       const res = await fetch(`${apiUrl}/expiry/prediction?refresh=${refresh}`, {
-        headers: { "ngrok-skip-browser-warning": "true" },
+        headers: {
+          "ngrok-skip-browser-warning": "true",
+          "Authorization": `Bearer ${localStorage.getItem("token")}`,
+        },
       });
       if (res.ok) {
         const json = await res.json();
@@ -134,8 +137,8 @@ export default function ExpiryPredictionPage() {
             <div className="text-center py-10 text-slate-500 bg-slate-50 rounded-xl">No critical items found in this batch.</div>
           ) : (items.map((item) => (
             <Card key={item.id} className={`p-4 border-l-4 ${item.risk === 'Critical' ? 'border-l-rose-500' :
-                item.risk === 'High' ? 'border-l-orange-500' :
-                  item.risk === 'Medium' ? 'border-l-amber-500' : 'border-l-emerald-500'
+              item.risk === 'High' ? 'border-l-orange-500' :
+                item.risk === 'Medium' ? 'border-l-amber-500' : 'border-l-emerald-500'
               }`}>
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div className="flex-1">
