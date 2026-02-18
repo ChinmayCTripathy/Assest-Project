@@ -32,11 +32,17 @@ export default function UserManagementPage() {
     const load = async () => {
       try {
         const userEmail = sessionStorage.getItem("userEmail") || localStorage.getItem("userEmail");
+        const token = sessionStorage.getItem("token") || localStorage.getItem("token");
+        const authHeaders = {
+          "ngrok-skip-browser-warning": "true",
+          "Authorization": `Bearer ${token}`
+        };
+
         const [usersRes, profileRes] = await Promise.all([
-          fetch(`${base}/users`, { headers: { "ngrok-skip-browser-warning": "true" } }),
+          fetch(`${base}/users`, { headers: authHeaders }),
           fetch(`${base}/users/profile`, {
             headers: {
-              "ngrok-skip-browser-warning": "true",
+              ...authHeaders,
               "x-user-email": userEmail || ""
             }
           })
@@ -117,12 +123,14 @@ export default function UserManagementPage() {
       }
 
       const userEmail = sessionStorage.getItem("userEmail") || localStorage.getItem("userEmail");
+      const token = sessionStorage.getItem("token") || localStorage.getItem("token");
       const res = await fetch(`${base}/users/${encodeURIComponent(editing.email)}`, {
         method: "PUT",
         headers: {
           "Content-Type": "application/json",
           "ngrok-skip-browser-warning": "true",
-          "x-user-email": userEmail || ""
+          "x-user-email": userEmail || "",
+          "Authorization": `Bearer ${token}`
         },
         body: JSON.stringify(editing),
       });
@@ -146,11 +154,13 @@ export default function UserManagementPage() {
     if (!confirm("Are you sure you want to delete this user?")) return;
     try {
       const userEmail = sessionStorage.getItem("userEmail") || localStorage.getItem("userEmail");
+      const token = sessionStorage.getItem("token") || localStorage.getItem("token");
       const res = await fetch(`${base}/users/${encodeURIComponent(email)}`, {
         method: "DELETE",
         headers: {
           "ngrok-skip-browser-warning": "true",
-          "x-user-email": userEmail || ""
+          "x-user-email": userEmail || "",
+          "Authorization": `Bearer ${token}`
         },
       });
 
@@ -174,12 +184,14 @@ export default function UserManagementPage() {
       }
 
       const userEmail = sessionStorage.getItem("userEmail") || localStorage.getItem("userEmail");
+      const token = sessionStorage.getItem("token") || localStorage.getItem("token");
       const res = await fetch(`${base}/users`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           "ngrok-skip-browser-warning": "true",
-          "x-user-email": userEmail || ""
+          "x-user-email": userEmail || "",
+          "Authorization": `Bearer ${token}`
         },
         body: JSON.stringify(newUser),
       });

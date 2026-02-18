@@ -473,7 +473,7 @@ export default function ChallanHistoryPage() {
                         <div className="flex flex-col">
                           <span className="font-medium text-slate-900">{c.from.location}</span>
                           <span className="text-xs text-slate-500">
-                            {c.from.level}
+                            {capitalize(c.from.level)}
                             {c.from.district && ` / ${c.from.district}`}
                             {c.from.block && ` / ${c.from.block}`}
                           </span>
@@ -484,7 +484,7 @@ export default function ChallanHistoryPage() {
                         <div className="flex flex-col">
                           <span className="font-medium text-slate-900">{c.to.location}</span>
                           <span className="text-xs text-slate-500">
-                            {c.to.level}
+                            {capitalize(c.from.level)}
                             {c.to.district && ` / ${c.to.district}`}
                             {c.to.block && ` / ${c.to.block}`}
                           </span>
@@ -564,13 +564,13 @@ export default function ChallanHistoryPage() {
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
                   <InfoBox
                     label="FROM"
-                    value={`${selected.from.location ? selected.from.location + '\n' : ''}${selected.from.level}\n${selected.from.district || "-"}\n${selected.from.block || "-"}`}
+                    value={`${selected.from.location ? selected.from.location + '\n' : ''}${capitalize(selected.from.level)}\n${selected.from.district || "-"}\n${selected.from.block || "-"}`}
                     icon={<div className="h-2 w-2 rounded-full bg-amber-500 mt-1.5" />}
                   />
 
                   <InfoBox
                     label="TO"
-                    value={`${selected.to.location ? selected.to.location + '\n' : ''}${selected.to.level}\n${selected.to.district || "-"}\n${selected.to.block || "-"}`}
+                    value={`${selected.to.location ? selected.to.location + '\n' : ''}${capitalize(selected.to.level)}\n${selected.to.district || "-"}\n${selected.to.block || "-"}`}
                     icon={<div className="h-2 w-2 rounded-full bg-emerald-500 mt-1.5" />}
                   />
 
