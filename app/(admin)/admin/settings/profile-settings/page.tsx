@@ -39,9 +39,6 @@ export default function ProfileSettingsPage() {
 
         if (!token) {
           console.warn("No token found, redirecting to login");
-          // Optional: You might want to use useRouter().push("/login") here, 
-          // but we can't easily add useRouter hook inside this useEffect if it's not already top-level. 
-          // Fortunately, window.location works.
           window.location.href = "/login";
           return;
         }
@@ -55,6 +52,10 @@ export default function ProfileSettingsPage() {
         });
         if (res.status === 401) {
           window.location.href = "/login";
+          return;
+        }
+        if (!res.ok) {
+          console.error("Failed to load profile:", res.status);
           return;
         }
         const data = await res.json();
