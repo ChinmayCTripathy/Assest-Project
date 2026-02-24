@@ -8,7 +8,8 @@ import { DateInput } from "@/app/components/DateInput";
 import { formatINR } from "@/app/lib/formatters";
 import * as XLSX from "xlsx";
 import jsPDF from "jspdf";
-import { X } from "lucide-react";
+import { X, UploadCloud } from "lucide-react";
+import ImportModal from "@/app/components/ImportModal";
 import { formatDateDMY } from "@/app/lib/formatters";
 import autoTable from "jspdf-autotable";
 
@@ -53,6 +54,7 @@ export default function AmcListPage() {
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [isIdLocked, setIsIdLocked] = useState(false);
   const [role, setRole] = useState("admin");
+  const [showImport, setShowImport] = useState(false);
   const detailModalRef = useRef<HTMLDivElement>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [vendorDetail, setVendorDetail] = useState<any | null>(null);
@@ -441,6 +443,16 @@ export default function AmcListPage() {
         >
           ⬇ Download Excel
         </button>
+
+        {role !== "auditor" && (
+          <button
+            onClick={() => setShowImport(true)}
+            className="mt-6 inline-flex items-center gap-2 whitespace-nowrap rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 transition"
+          >
+            <UploadCloud className="h-4 w-4" />
+            Import Data
+          </button>
+        )}
 
       </div>
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
@@ -1254,6 +1266,7 @@ export default function AmcListPage() {
           </div>
         )
       }
+      <ImportModal isOpen={showImport} onClose={() => setShowImport(false)} collection="amc" onSuccess={() => { setShowImport(false); window.location.reload(); }} />
     </div >
   );
 }

@@ -4,7 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Card } from "@/app/components/Card";
-import { Download } from "lucide-react";
+import { Download, UploadCloud } from "lucide-react";
+import ImportModal from "@/app/components/ImportModal";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import * as XLSX from "xlsx";
@@ -65,6 +66,7 @@ export default function WarehouseInventoryPage() {
   const [batchInfoItem, setBatchInfoItem] = useState<WarehouseRow | null>(null);
   const [locationsModalItem, setLocationsModalItem] = useState<GroupedItem | null>(null);
   const [role, setRole] = useState("admin"); // Default to admin, update in effect
+  const [showImport, setShowImport] = useState(false);
   const base = process.env.NEXT_PUBLIC_BACKEND_URL || "";
   const formatValue = (val: any) => {
     const num = Number(val) || 0;
@@ -388,6 +390,17 @@ export default function WarehouseInventoryPage() {
             Download Excel
           </button>
 
+          {/* Import Data Button */}
+          {role !== "auditor" && (
+            <button
+              onClick={() => setShowImport(true)}
+              className="self-start md:self-auto inline-flex items-center gap-2 whitespace-nowrap rounded-lg border border-indigo-600 bg-indigo-600 px-3 py-2 text-sm font-semibold text-white hover:bg-indigo-700 transition"
+            >
+              <UploadCloud className="h-4 w-4" />
+              Import Data
+            </button>
+          )}
+
         </div>
         <div className="mt-4 overflow-x-auto">
           <table className="min-w-full text-sm">
@@ -662,7 +675,7 @@ export default function WarehouseInventoryPage() {
           </div>
         </div>
       )}
-
+      <ImportModal isOpen={showImport} onClose={() => setShowImport(false)} collection="inventory" onSuccess={() => { setShowImport(false); window.location.reload(); }} />
     </div>
   );
 }

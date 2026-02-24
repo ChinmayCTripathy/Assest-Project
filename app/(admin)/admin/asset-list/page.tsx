@@ -6,11 +6,12 @@ import { useRouter } from "next/navigation";
 import { Card } from "@/app/components/Card";
 import PageHeader from "@/app/components/PageHeader";
 import { Badge } from "@/app/components/Badge";
-import { Eye, Filter, Pencil, QrCode, Trash2, Download, History } from "lucide-react";
+import { Eye, Filter, Pencil, QrCode, Trash2, Download, History, UploadCloud } from "lucide-react";
 import jsPDF from "jspdf";
 import { X } from "lucide-react";
 // @ts-ignore
 import autoTable from "jspdf-autotable";
+import ImportModal from "@/app/components/ImportModal";
 
 
 
@@ -139,6 +140,7 @@ export default function AssetListPage() {
   const [assets, setAssets] = useState<SimpleAsset[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [showImport, setShowImport] = useState(false);
   const [search, setSearch] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
   const [userLevel, setUserLevel] = useState<"state" | "district" | "block">("state");
@@ -632,6 +634,17 @@ export default function AssetListPage() {
               <Download className="h-4 w-4" />
               Download Excel
             </button>
+
+            {/* Import Data Button */}
+            {role !== "auditor" && (
+              <button
+                onClick={() => setShowImport(true)}
+                className="inline-flex items-center gap-2 rounded-lg border border-indigo-600 bg-indigo-600 px-3 py-2 text-sm font-semibold text-white hover:bg-indigo-700 transition"
+              >
+                <UploadCloud className="h-4 w-4" />
+                Import Data
+              </button>
+            )}
 
           </div>
 
@@ -1275,7 +1288,7 @@ export default function AssetListPage() {
                 </label>
                 <input
                   className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
-                  value={editAsset.name}
+                  value={editAsset.name || ""}
                   onChange={(e) =>
                     setEditAsset({ ...editAsset, name: e.target.value })
                   }
@@ -1288,7 +1301,7 @@ export default function AssetListPage() {
                 </label>
                 <input
                   className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
-                  value={editAsset.type}
+                  value={editAsset.type || ""}
                   onChange={(e) =>
                     setEditAsset({ ...editAsset, type: e.target.value })
                   }
@@ -1301,7 +1314,7 @@ export default function AssetListPage() {
                 </label>
                 <input
                   className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
-                  value={editAsset.category}
+                  value={editAsset.category || ""}
                   onChange={(e) =>
                     setEditAsset({ ...editAsset, category: e.target.value })
                   }
@@ -1378,7 +1391,7 @@ export default function AssetListPage() {
                         <select
                           className="w-full rounded border-slate-300 text-sm"
                           value={
-                            editAsset.locations[editLocationIndex].district
+                            editAsset.locations[editLocationIndex].district || ""
                           }
                           onChange={(e) => {
                             const newLocs = [...editAsset.locations!];
@@ -1404,7 +1417,7 @@ export default function AssetListPage() {
                         </label>
                         <select
                           className="w-full rounded border-slate-300 text-sm"
-                          value={editAsset.locations[editLocationIndex].block}
+                          value={editAsset.locations[editLocationIndex].block || ""}
                           onChange={(e) => {
                             const newLocs = [...editAsset.locations!];
                             newLocs[editLocationIndex] = {
@@ -1432,7 +1445,7 @@ export default function AssetListPage() {
                         <input
                           className="w-full rounded border-slate-300 text-sm"
                           value={
-                            editAsset.locations[editLocationIndex].location
+                            editAsset.locations[editLocationIndex].location || ""
                           }
                           onChange={(e) => {
                             const newLocs = [...editAsset.locations!];
@@ -1516,6 +1529,8 @@ export default function AssetListPage() {
           />
         )
       }
+
+      <ImportModal isOpen={showImport} onClose={() => setShowImport(false)} collection="assets" onSuccess={() => { setShowImport(false); window.location.reload(); }} />
     </div >
   );
 }
