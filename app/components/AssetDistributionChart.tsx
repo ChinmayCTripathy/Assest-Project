@@ -253,30 +253,6 @@ const AssetDistributionChart = forwardRef<AssetDistributionChartHandle, AssetDis
       return isActive ? color : '#e2e8f0';
     };
 
-    const commonPieConfig = {
-      type: 'pie',
-      selectedMode: false, // Controlled by state 'selected' property in data
-      center: ['50%', '50%'], // Centered
-      label: { show: false }, // No labels inside sections as requested
-      emphasis: {
-        scale: true,
-        scaleSize: 15,
-        itemStyle: {
-          shadowBlur: 0,
-          shadowOffsetX: 0,
-          shadowColor: 'rgba(0, 0, 0, 0.5)'
-        }
-      },
-      itemStyle: {
-        borderColor: 'transparent',
-        // THE GLOW EFFECT implementation in ECharts
-        shadowBlur: 0,
-        shadowOffsetX: 0,
-        shadowOffsetY: 0,
-        // We set shadowColor per data item below to match its own color[];
-      }
-    };
-
     // Aggregate by Type -> Categories
     const typeCategoryList: Record<string, { name: string; qty: number }[]> = {};
     categoryOrder.forEach(c => {
@@ -291,78 +267,95 @@ const AssetDistributionChart = forwardRef<AssetDistributionChartHandle, AssetDis
     // Sort existing Category->Asset list
     Object.values(categoryAssetList).forEach(list => list.sort((a, b) => b.qty - a.qty));
 
-    const series = [];
+    // BUILD HIERARCHICAL SUNBURST DATA
+    const sunburstData: any[] = [];
 
-    // Inner Ring: TYPE
-    if (!isDrillDown) {
-      series.push({
-        ...commonPieConfig,
-        name: 'Type',
-        radius: ['0%', '30%'],
-        data: typeOrder.map(t => {
-          const color = typeColors[t];
-          const isSelected = highlighted?.level === 'type' && highlighted.key === t;
-          const finalColor = getColor(color, t, 'type');
-          return {
-            value: typeCounts[t],
-            name: t,
-            breakdown: typeCategoryList[t] || [],
-            selected: isSelected,
-            itemStyle: get3DStyle(finalColor)
-          };
-        })
+    typeOrder.forEach(t => {
+      const typeColor = typeColors[t];
+      const typeSelected = highlighted?.level === 'type' && highlighted.key === t;
+      const typeFinalColor = getColor(typeColor, t, 'type');
+
+      const typeNode = {
+        name: t,
+        value: typeCounts[t],
+        itemStyle: get3DStyle(typeFinalColor),
+        selected: typeSelected,
+        breakdown: typeCategoryList[t] || [],
+        children: [] as any[]
+      };
+
+      // Find children categories mapping to this type
+      const relatedCategories = categoryOrder.filter(c => categoryMap[c] === t);
+      relatedCategories.forEach(c => {
+        const catColor = categoryColors[c];
+        const catSelected = highlighted?.level === 'category' && highlighted.key === c;
+        const catFinalColor = getColor(catColor, c, 'category', t);
+
+        const catNode = {
+          name: categoryNameMap[c],
+          value: categoryCounts[c],
+          itemStyle: get3DStyle(catFinalColor),
+          selected: catSelected,
+          compositeKey: c,
+          breakdown: categoryAssetList[c] || [],
+          children: [] as any[]
+        };
+
+        // Find children statuses mapping to this category
+        const relatedStatuses = statusSlices.filter(s => s.compositeCategory === c);
+        relatedStatuses.forEach(s => {
+          const statusLower = s.status.toLowerCase();
+          let baseColor = '#ccc';
+          if (statusLower === "active") baseColor = "#15803d";
+          else if (statusLower.includes("maintenance") || statusLower === "under maintenance") baseColor = "#f97316";
+          else if (statusLower.includes("in storage") || statusLower === "instorage" || statusLower === "in-store") baseColor = "#2563eb";
+          else baseColor = categoryColors[c] || "#ccc";
+
+          const statusFinalColor = getColor(baseColor, s.id, 'status', c);
+
+          catNode.children.push({
+            name: s.status,
+            value: s.count,
+            compositeCategory: s.compositeCategory,
+            itemStyle: get3DStyle(statusFinalColor)
+          });
+        });
+
+        typeNode.children.push(catNode);
       });
-    }
 
-    // Middle Ring: CATEGORY
-    const categoryData = categoryOrder.map(c => {
-      const color = categoryColors[c];
-      const isSelected = highlighted?.level === 'category' && highlighted.key === c;
-      const finalColor = getColor(color, c, 'category', categoryMap[c]);
-      const style = get3DStyle(finalColor);
-      return {
-        value: categoryCounts[c],
-        name: categoryNameMap[c],
-        compositeKey: c,
-        breakdown: categoryAssetList[c] || [],
-        selected: isSelected,
-        itemStyle: style
-      };
+      sunburstData.push(typeNode);
     });
 
-    series.push({
-      ...commonPieConfig,
-      name: 'Category',
-      radius: isDrillDown ? ['0%', '55%'] : ['30%', '55%'],
-      data: categoryData
-    });
-
-    // Outer Ring: STATUS
-    const statusData = statusSlices.map(s => {
-      const statusLower = s.status.toLowerCase();
-      let baseColor = '#ccc';
-      if (statusLower === "active") baseColor = "#15803d";
-      else if (statusLower.includes("maintenance") || statusLower === "under maintenance") baseColor = "#f97316";
-      else if (statusLower.includes("in storage") || statusLower === "instorage" || statusLower === "in-store") baseColor = "#2563eb";
-      else baseColor = categoryColors[s.compositeCategory] || "#ccc";
-
-      const finalColor = getColor(baseColor, s.id, 'status', s.compositeCategory);
-      const style = get3DStyle(finalColor);
-
-      return {
-        value: s.count,
-        name: s.status,
-        compositeCategory: s.compositeCategory,
-        itemStyle: style
-      };
-    });
-
-    series.push({
-      ...commonPieConfig,
-      name: 'Status',
-      radius: isDrillDown ? ['55%', '90%'] : ['55%', '80%'],
-      data: statusData
-    });
+    const series = [
+      {
+        type: 'sunburst',
+        data: sunburstData,
+        radius: isDrillDown ? ['0%', '90%'] : ['0%', '80%'],
+        sort: null, // Sort null keeps exact array order
+        emphasis: {
+          focus: 'ancestor',
+          itemStyle: {
+            shadowBlur: 10,
+            shadowOffsetX: 0,
+            shadowColor: 'rgba(0, 0, 0, 0.5)'
+          }
+        },
+        label: {
+          show: false // No labels inside the chart, keeping custom tooltip style
+        },
+        itemStyle: {
+          borderColor: '#fff',
+          borderWidth: 1
+        },
+        levels: [
+          {},
+          { r0: isDrillDown ? '0%' : '0%', r: isDrillDown ? '40%' : '30%' }, // Type
+          { r0: isDrillDown ? '40%' : '30%', r: isDrillDown ? '70%' : '55%' }, // Category
+          { r0: isDrillDown ? '70%' : '55%', r: isDrillDown ? '90%' : '80%' }  // Status
+        ]
+      }
+    ];
 
     return {
       tooltip: {
@@ -372,10 +365,16 @@ const AssetDistributionChart = forwardRef<AssetDistributionChartHandle, AssetDis
         extraCssText: 'box-shadow: 0 4px 12px rgba(0,0,0,0.15); border-radius: 8px; border: 1px solid #eee;',
         textStyle: { color: "#333", fontSize: 13 },
         formatter: (params: any) => {
+          const data = params.data;
+          if (!data) return ""; // Root or invalid
+
+          // In Sunburst, treePathInfo contains the hierarchical path
+          // [0] = root, [1] = type, [2] = category, [3] = status
+          const depth = params.treePathInfo ? params.treePathInfo.length - 1 : 1;
+          const level = depth === 1 ? 'type' : depth === 2 ? 'category' : 'status';
+          const key = data.name;
+
           if (highlighted) {
-            const level = params.seriesName.toLowerCase();
-            const key = params.name;
-            const data = params.data;
             let isActive = true;
 
             if (level === 'type') {
@@ -392,8 +391,6 @@ const AssetDistributionChart = forwardRef<AssetDistributionChartHandle, AssetDis
             }
             if (!isActive) return '';
           }
-
-          const data = params.data;
           const rawColor = params.color;
           let color = rawColor;
           if (typeof rawColor === 'object' && rawColor.colorStops) {
@@ -636,6 +633,13 @@ const AssetDistributionChart = forwardRef<AssetDistributionChartHandle, AssetDis
   // Handle Clicks
   const onChartClick = (params: any) => {
     lastClickRef.current = Date.now();
+    const data = params.data;
+    if (!data) return;
+
+    // In Sunburst, treePathInfo contains the hierarchical path
+    // [0] = root, [1] = type, [2] = category, [3] = status
+    const depth = params.treePathInfo ? params.treePathInfo.length - 1 : 1;
+    const level = depth === 1 ? 'type' : depth === 2 ? 'category' : 'status';
 
     // If Drill Category is Active (Item Level Detail View)
     if (drillCategory) {
@@ -657,22 +661,22 @@ const AssetDistributionChart = forwardRef<AssetDistributionChartHandle, AssetDis
       return;
     }
 
-    if (params.seriesName === 'Type') {
-      const type = params.name;
+    if (level === 'type') {
+      const type = data.name;
       if (highlighted?.key === type && highlighted?.level === 'type') {
         setHighlighted(null);
       } else {
         setHighlighted({ key: type, level: 'type', related: new Set() });
       }
-    } else if (params.seriesName === 'Category') {
-      const categoryKey = params.data.compositeKey;
+    } else if (level === 'category') {
+      const categoryKey = data.compositeKey;
       if (highlighted?.key === categoryKey && highlighted?.level === 'category') {
         setHighlighted(null);
       } else {
         setHighlighted({ key: categoryKey, level: 'category', related: new Set() });
       }
     } else {
-      const compCat = params.data.compositeCategory;
+      const compCat = data.compositeCategory;
       if (highlighted?.key === compCat && highlighted?.level === 'category') {
         setHighlighted(null);
       } else {
@@ -682,11 +686,17 @@ const AssetDistributionChart = forwardRef<AssetDistributionChartHandle, AssetDis
   };
 
   const onChartDblClick = (params: any) => {
-    if (!isDrillDown && !drillCategory && params.seriesName === 'Type') {
-      setDrillType(params.name);
-    } else if (params.seriesName === 'Category') {
+    const data = params.data;
+    if (!data) return;
+
+    const depth = params.treePathInfo ? params.treePathInfo.length - 1 : 1;
+    const level = depth === 1 ? 'type' : depth === 2 ? 'category' : 'status';
+
+    if (!isDrillDown && !drillCategory && level === 'type') {
+      setDrillType(data.name);
+    } else if (level === 'category') {
       // Allow drilling into Category from Top Level OR from Type Level
-      const categoryKey = params.data.compositeKey; // has "Type:::Category"
+      const categoryKey = data.compositeKey; // has "Type:::Category"
       setDrillCategory(categoryKey);
     }
   };
