@@ -12,6 +12,7 @@ import { X } from "lucide-react";
 // @ts-ignore
 import autoTable from "jspdf-autotable";
 import ImportModal from "@/app/components/ImportModal";
+import { useSearchParams } from "next/navigation";
 
 
 
@@ -137,6 +138,7 @@ function formatCreatedDate(dateString?: string | null) {
 
 export default function AssetListPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [assets, setAssets] = useState<SimpleAsset[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -157,8 +159,8 @@ export default function AssetListPage() {
   const [statusFilter, setStatusFilter] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
-  const [fromDate, setFromDate] = useState("");
-  const [toDate, setToDate] = useState("");
+  const [fromDate, setFromDate] = useState(searchParams.get("fromDate") || "");
+  const [toDate, setToDate] = useState(searchParams.get("toDate") || "");
 
   // Forwarding & Modals
   const [forwardingId, setForwardingId] = useState<string | null>(null);
@@ -319,14 +321,10 @@ export default function AssetListPage() {
     setUserEmail(sessionStorage.getItem("userEmail") || localStorage.getItem("userEmail") || "");
     const r = sessionStorage.getItem("userRole") || localStorage.getItem("userRole");
     if (r) setRole(r);
-
-    // Read URL params
-    const params = new URLSearchParams(window.location.search);
-    if (params.get("fromDate")) setFromDate(params.get("fromDate")!);
-    if (params.get("toDate")) setToDate(params.get("toDate")!);
   }, []);
 
   useEffect(() => {
+    const abortController = new AbortController();
     const load = async () => {
       try {
         setLoading(true);
@@ -343,6 +341,7 @@ export default function AssetListPage() {
         const token = sessionStorage.getItem("token") || localStorage.getItem("token");
 
         const res = await fetch(url.toString(), {
+          signal: abortController.signal,
           headers: {
             "ngrok-skip-browser-warning": "true",
             ...(userEmail ? { "x-user-email": userEmail } : {}),
@@ -356,12 +355,14 @@ export default function AssetListPage() {
         const data = await res.json();
         setAssets(data || []);
       } catch (err: any) {
+        if (err.name === 'AbortError') return;
         setError(err.message || "Failed to load assets");
       } finally {
         setLoading(false);
       }
     };
     load();
+    return () => abortController.abort();
   }, [backendBase, search, levelFilter, statusFilter, typeFilter, categoryFilter, refreshKey, userEmail, userLevel, userDistrict, userBlock, fromDate, toDate]);
 
   const startForward = (asset: SimpleAsset) => {

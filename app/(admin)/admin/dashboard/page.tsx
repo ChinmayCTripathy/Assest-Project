@@ -543,7 +543,7 @@ export default function AdminDashboardPage() {
 
     // Navigate to Inventory List
     const url = new URL(window.location.origin + '/admin/inventory/warehouse-inventory');
-    url.searchParams.set('fromDate', fmt(fromDate));
+    // Inventory trend is cumulative (represents state at end of month), so we omit fromDate
     url.searchParams.set('toDate', fmt(toDate));
     if (statusKey) {
       url.searchParams.set('status', statusKey);

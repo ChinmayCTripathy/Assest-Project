@@ -100,9 +100,27 @@ export default function WarehouseInventoryPage() {
       const matchesCategory = category ? row.category === category : true;
       const matchesStatus = status ? deriveInventoryStatus(row) === status : true;
 
-      return matchesSearch && matchesCategory && matchesStatus;
+      const fromDate = searchParams.get("fromDate");
+      const toDate = searchParams.get("toDate");
+      let matchesDate = true;
+      if (fromDate || toDate) {
+        // Fallback to Unix epoch if somehow missing dates so it doesn't crash
+        const itemDate = new Date((row as any).createdAt || (row as any).updatedAt || 0).getTime();
+
+        if (fromDate) {
+          const fromTime = new Date(fromDate).getTime();
+          matchesDate = matchesDate && itemDate >= fromTime;
+        }
+        if (toDate) {
+          // Add 24 hours to include the whole end date
+          const toTime = new Date(toDate).getTime() + 86400000;
+          matchesDate = matchesDate && itemDate < toTime;
+        }
+      }
+
+      return matchesSearch && matchesCategory && matchesStatus && matchesDate;
     });
-  }, [items, search, category, status]);
+  }, [items, search, category, status, searchParams]);
 
   // Group filtered items by name, aggregating quantities per location
   const groupedItems = useMemo(() => {
