@@ -22,6 +22,7 @@ export const navGroups: NavGroup[] = [
       // Maintenance items moved here
       { label: "AMC List", href: "/admin/maintenance/amc-list" },
       { label: "Incident Logs", href: "/admin/maintenance/incident-logs" },
+      { label: "Asset Mapping", href: "/admin/asset-mapping" },
     ],
   },
   {
