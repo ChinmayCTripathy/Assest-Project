@@ -17,10 +17,12 @@ export const navGroups: NavGroup[] = [
       { label: "Asset List", href: "/admin/asset-list" },
       { label: "Scan Asset", href: "/admin/scan-asset" },
       { label: "Movement History", href: "/admin/movement-history" },
+      { label: "Update History", href: "/admin/update-history" },
       { label: "Challan History", href: "/admin/challans" },
       // Maintenance items moved here
       { label: "AMC List", href: "/admin/maintenance/amc-list" },
       { label: "Incident Logs", href: "/admin/maintenance/incident-logs" },
+      { label: "Asset Mapping", href: "/admin/asset-mapping" },
     ],
   },
   {
