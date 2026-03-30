@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
-import Link from "next/link";
+import { useEffect, useState, useRef, useCallback } from "react"; import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Card } from "@/app/components/Card";
 import PageHeader from "@/app/components/PageHeader";
@@ -13,7 +12,7 @@ import { X } from "lucide-react";
 import autoTable from "jspdf-autotable";
 import ImportModal from "@/app/components/ImportModal";
 import { useSearchParams } from "next/navigation";
-
+import { Html5QrcodeScanner, Html5Qrcode } from "html5-qrcode";
 
 
 type AssetLocation = {
@@ -192,25 +191,159 @@ export default function AssetListPage() {
     return { active, maintenance, inStorage };
   };
 
+  const [showScanner, setShowScanner] = useState(false);
 
-  const filteredAssets = assets.filter((asset) => {
-    const hasSearch = search.trim() !== "";
-    const hasLocation = levelFilter !== "";
-    const hasStatus = statusFilter !== "";
-    const hasType = typeFilter !== "";
-    const hasCategory = categoryFilter !== "";
-    const filtersActive = hasSearch || hasLocation || hasStatus || hasType || hasCategory;
+  // ... inside your file, but outside the main component
+  const QrScannerComponent = ({ onScanSuccess }: { onScanSuccess: (text: string) => void }) => {
+    const scannerRef = useRef<Html5Qrcode | null>(null);
+    // Track if we are currently starting/stopping to prevent collisions
+    const isTransitioning = useRef(false);
 
-    if (asset.parentId && !filtersActive) {
-      return false;
+    useEffect(() => {
+      let isMounted = true;
+
+      const startScanner = async () => {
+        // 1. Prevent overlapping transitions
+        if (isTransitioning.current) return;
+
+        try {
+          isTransitioning.current = true;
+
+          if (!scannerRef.current) {
+            scannerRef.current = new Html5Qrcode("qr-reader");
+          }
+
+          const config = { fps: 10, qrbox: { width: 250, height: 250 } };
+
+          if (isMounted && !scannerRef.current.isScanning) {
+            await scannerRef.current.start(
+              { facingMode: "environment" },
+              config,
+              (decodedText) => {
+                // Just pass the text up to the parent!
+                onScanSuccess(decodedText);
+              },
+              () => { /* Frame fail */ }
+            );
+          }
+        } catch (err) {
+          console.error("Camera start error:", err);
+        } finally {
+          isTransitioning.current = false;
+        }
+      };
+
+      // Use a small delay to ensure DOM is ready and previous instances are cleared
+      const timeoutId = setTimeout(startScanner, 100);
+
+      return () => {
+        isMounted = false;
+        clearTimeout(timeoutId);
+
+        const stopScanner = async () => {
+          if (scannerRef.current && scannerRef.current.isScanning) {
+            try {
+              // Ensure we don't try to stop if already transitioning
+              if (!isTransitioning.current) {
+                await scannerRef.current.stop();
+                scannerRef.current.clear();
+              }
+            } catch (e) {
+              console.error("Cleanup error", e);
+            }
+          }
+        };
+        stopScanner();
+      };
+    }, [onScanSuccess]);
+
+    return <div id="qr-reader" className="w-full h-full mx-auto overflow-hidden rounded-lg" />;
+  };
+
+const handleScan = (data: any) => {
+  if (!data) return;
+
+  try {
+    let rawText = typeof data === 'string' ? data : (data.text || "");
+
+    // Clean the raw text first
+    rawText = rawText.replace(/\s+/g, ' ').trim();
+
+    // Improved regex to extract only Asset Name
+    let assetName = "";
+
+    // Try different patterns to catch the name properly
+    const nameMatch1 = rawText.match(/Name:\s*([^T]+?)(?=Type:|$)/i);
+    const nameMatch2 = rawText.match(/Name:\s*(.*?)(?=Type:|Category:|$)/i);
+
+    if (nameMatch1 && nameMatch1[1]) {
+      assetName = nameMatch1[1].trim();
+    } else if (nameMatch2 && nameMatch2[1]) {
+      assetName = nameMatch2[1].trim();
     }
 
-    const matchesCategory = categoryFilter ? asset.category === categoryFilter : true;
-    const matchesType = typeFilter ? asset.type === typeFilter : true;
-    const matchesStatus = statusFilter ? asset.status === statusFilter : true;
+    // Final fallback
+    if (!assetName) {
+      // Take text after "Name:" and before next capital letter or "Type"
+      const fallbackMatch = rawText.match(/Name:\s*(.+?)(?=\s*[A-Z][a-z]*:|$)/i);
+      if (fallbackMatch && fallbackMatch[1]) {
+        assetName = fallbackMatch[1].trim();
+      }
+    }
 
-    return matchesCategory && matchesType && matchesStatus;
-  });
+    if (assetName) {
+      // ✅ Sirf Asset Name search box mein set kar rahe hain
+      setSearch(assetName);
+    } else {
+      // Agar name bhi na mile to ID try karo
+      const idMatch = rawText.match(/AST-[\w-]+/i);
+      const assetId = idMatch ? idMatch[0] : rawText.substring(0, 60);
+      setSearch(assetId);
+    }
+
+    setCurrentPage(1);
+    setShowScanner(false);
+  } catch (e) {
+    console.error("Scan error:", e);
+    setShowScanner(false);
+  }
+};
+
+
+const filteredAssets = assets.filter((asset) => {
+  const searchTerm = search.toLowerCase().trim();
+
+  if (!searchTerm) {
+    const otherFiltersActive = levelFilter || statusFilter || typeFilter || categoryFilter;
+    if (asset.parentId && !otherFiltersActive) return false;
+    return true;
+  }
+
+  const assetNameLower = asset.name.toLowerCase();
+  const assetIdLower = asset.id.toLowerCase();
+  const searchLower = searchTerm;
+
+  // Strong name-based matching
+  const matchesSearch = 
+    assetNameLower.includes(searchLower) || 
+    searchLower.includes(assetNameLower) ||
+    assetIdLower.includes(searchLower) || 
+    searchLower.includes(assetIdLower);
+
+  const matchesCategory = categoryFilter ? asset.category === categoryFilter : true;
+  const matchesType = typeFilter ? asset.type === typeFilter : true;
+  const matchesStatus = statusFilter ? asset.status === statusFilter : true;
+
+  const filtersActive = searchTerm !== "" || 
+                       levelFilter !== "" || 
+                       statusFilter !== "" || 
+                       typeFilter !== "" || 
+                       categoryFilter !== "";
+
+  if (asset.parentId && !filtersActive) return false;
+
+  return matchesSearch && matchesCategory && matchesType && matchesStatus;
+});
 
   const usedQty = forwardItems.reduce((s, i) => s + (i.quantity ?? 0), 0);
   const remainingQty = totalQty - usedQty;
@@ -613,12 +746,23 @@ export default function AssetListPage() {
       <Card className="p-4">
         <div className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center gap-2">
-            <input
-              className="w-full rounded-full border border-slate-200 px-4 py-2 text-sm md:flex-1"
-              placeholder="Search assets by name, ID, or location..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
+            {/* Modern Search Bar with Integrated QR Icon */}
+            <div className="relative w-full md:flex-1">
+              <input
+                className="w-full rounded-full border border-slate-200 pl-4 pr-12 py-2 text-sm focus:border-[#00133c] focus:ring-1 focus:ring-[#00133c] outline-none shadow-sm"
+                placeholder="Search assets by name, ID, or location..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+              <button
+                onClick={() => setShowScanner(true)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 text-slate-400 hover:text-[#00133c] transition-colors"
+                title="Scan QR Code"
+              >
+                <QrCode className="h-5 w-5" />
+              </button>
+            </div>
+
             <button
               onClick={() => setShowFilters((v) => !v)}
               className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
@@ -627,7 +771,6 @@ export default function AssetListPage() {
               Filters
             </button>
 
-            {/* Export Button - Downloads CSV to user's Downloads folder */}
             <button
               onClick={exportCsv}
               className="inline-flex items-center gap-2 rounded-lg border border-green-600 bg-green-600 px-3 py-2 text-sm font-semibold text-white hover:bg-green-700 transition"
@@ -636,7 +779,6 @@ export default function AssetListPage() {
               Download Excel
             </button>
 
-            {/* Import Data Button */}
             {role !== "auditor" && (
               <button
                 onClick={() => setShowImport(true)}
@@ -646,7 +788,6 @@ export default function AssetListPage() {
                 Import Data
               </button>
             )}
-
           </div>
 
           {showFilters && (
@@ -1532,6 +1673,28 @@ export default function AssetListPage() {
       }
 
       <ImportModal isOpen={showImport} onClose={() => setShowImport(false)} collection="assets" onSuccess={() => { setShowImport(false); window.location.reload(); }} />
+      {showScanner && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+          <div className="relative w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-bold text-slate-900">Scan QR Code</h3>
+              <button onClick={() => setShowScanner(false)} className="text-slate-500 hover:text-slate-800">
+                <X className="h-6 w-6" />
+              </button>
+            </div>
+
+            <div className="overflow-hidden rounded-xl bg-slate-50 min-h-[300px]">
+              <QrScannerComponent
+                onScanSuccess={handleScan}
+              />
+            </div>
+
+            <p className="mt-4 text-center text-[10px] text-slate-400 uppercase tracking-widest font-bold">
+              AIPMMS Scanner Active
+            </p>
+          </div>
+        </div>
+      )}
     </div >
   );
 }
