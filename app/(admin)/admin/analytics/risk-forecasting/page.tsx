@@ -236,28 +236,43 @@ export default function RiskForecastingPage() {
 
     return (
         <div className="space-y-6">
-            <PageHeader
-                title="Risk Forecasting"
-                subtitle="AI-driven analysis of Supply Chain Risks across Odisha"
-                actions={
-                    <div className="flex gap-2">
-                        {view === "detail" && (
+            <div
+                onClickCapture={(e) => {
+                    const target = e.target as HTMLElement;
+                    // Only intercept the click if we are in "detail" view to go back to the map
+                    if (view === "detail" && (target.closest('a') || target.closest('button'))) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setView("map");
+                        setSelectedDistrict(null);
+                    }
+                    // If view is "map", the default backHref="/admin/dashboard" will work normally
+                }}
+            >
+                <PageHeader
+                    title={view === "detail" ? "District Ranking" : "Risk Forecasting"}
+                    subtitle={view === "map" ? "AI-driven analysis of Supply Chain Risks across Odisha" : undefined}
+
+                    /* If view is "detail", use dummy "#" so the interceptor above handles it.
+                       If view is "map", use the real dashboard link.
+                    */
+                    backHref={view === "detail" ? "#" : "/admin/dashboard"}
+
+                    actions={
+                        <div className="flex gap-2">
                             <button
-                                onClick={() => setView("map")}
-                                className="px-4 py-2 bg-slate-100 border border-slate-200 rounded-lg text-sm text-slate-700 hover:bg-slate-200"
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    window.location.reload();
+                                }}
+                                className="px-4 py-2 bg-white border border-slate-300 rounded-lg text-sm text-slate-600 hover:bg-slate-50"
                             >
-                                Back to Map
+                                Refresh Analysis
                             </button>
-                        )}
-                        <button
-                            onClick={() => window.location.reload()}
-                            className="px-4 py-2 bg-white border border-slate-300 rounded-lg text-sm text-slate-600 hover:bg-slate-50"
-                        >
-                            Refresh Analysis
-                        </button>
-                    </div>
-                }
-            />
+                        </div>
+                    }
+                />
+            </div>
 
             {loading ? (
                 <div className="h-96 flex items-center justify-center bg-white rounded-xl border border-slate-200">

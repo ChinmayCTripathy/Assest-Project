@@ -437,23 +437,25 @@ export default function AmcListPage() {
           backHref="/admin/dashboard"
         />
 
-        <button
-          onClick={downloadExcel}
-          className="mt-6 whitespace-nowrap rounded-lg bg-green-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
-        >
-          ⬇ Download Excel
-        </button>
-
-        {role !== "auditor" && (
+        {/* Group the buttons together in a flex container */}
+        <div className="flex items-center gap-3 md:mt-6">
           <button
-            onClick={() => setShowImport(true)}
-            className="mt-6 inline-flex items-center gap-2 whitespace-nowrap rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 transition"
+            onClick={downloadExcel}
+            className="whitespace-nowrap rounded-lg bg-green-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 transition flex items-center gap-2"
           >
-            <UploadCloud className="h-4 w-4" />
-            Import Data
+            <span>⬇</span> Download Excel
           </button>
-        )}
 
+          {role !== "auditor" && (
+            <button
+              onClick={() => setShowImport(true)}
+              className="inline-flex items-center gap-2 whitespace-nowrap rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 transition"
+            >
+              <UploadCloud className="h-4 w-4" />
+              Import Data
+            </button>
+          )}
+        </div>
       </div>
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         {summary.map((item) => (

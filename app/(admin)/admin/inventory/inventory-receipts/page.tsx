@@ -73,7 +73,7 @@ const formatValue = (val: number | string) => {
 const handleDownloadPDF = (receipt: Receipt) => {
   const doc = new jsPDF();
 
-  // ✅ helper to remove unwanted symbols like ¹
+  // ✅ helper to remove unwanted symbols
   const cleanText = (val: any): string => {
     return String(val ?? "")
       .normalize("NFKD")
@@ -83,105 +83,137 @@ const handleDownloadPDF = (receipt: Receipt) => {
       .trim();
   };
 
-  // ✅ ADD TITLE HERE
-  doc.setFontSize(18);
-  doc.text("Inventory Receipts Details", doc.internal.pageSize.getWidth() / 2, 12, {
+  // --- STYLED HEADER ---
+  // Blue header bar
+  doc.setFillColor(41, 128, 185); // Professional Blue
+  doc.rect(0, 0, doc.internal.pageSize.getWidth(), 25, "F");
+
+  // Title in White
+  doc.setTextColor(255, 255, 255);
+  doc.setFontSize(20);
+  doc.setFont("helvetica", "bold");
+  doc.text("INVENTORY RECEIPT", doc.internal.pageSize.getWidth() / 2, 16, {
     align: "center",
   });
 
-  // Header
-  doc.setFontSize(16);
-  doc.text(cleanText(`Receipt ID: ${receipt.id}`), 10, 20);
+  // Reset Text Color for body
+  doc.setTextColor(40, 40, 40);
 
+  // --- TOP SECTION (META DATA) ---
+  doc.setFontSize(14);
+  doc.setFont("helvetica", "bold");
+  doc.text(cleanText(`Receipt ID: ${receipt.id}`), 10, 35);
+  
+  // Horizontal Line separator
+  doc.setDrawColor(200, 200, 200);
+  doc.line(10, 38, 200, 38);
 
-  doc.setFontSize(12);
-  doc.text(cleanText(`Type: ${formatReceiptType(receipt.type)}`), 10, 30);
-  doc.text(cleanText(`Created At: ${formatTimestamp(receipt.createdAt)}`), 10, 40);
+  doc.setFontSize(10);
+  doc.setFont("helvetica", "normal");
+  doc.text(cleanText(`Type: ${formatReceiptType(receipt.type)}`), 10, 45);
+  doc.text(cleanText(`Created At: ${formatTimestamp(receipt.createdAt)}`), 10, 52);
 
-  doc.text(
-    cleanText(
-      `Created By: ${receipt.user?.role || "—"}${receipt.user?.level ? ` (${receipt.user.level})` : ""
-      }`
-    ),
-    10,
-    50
-  );
+  const userText = `Created By: ${receipt.user?.role || "—"}${
+    receipt.user?.level ? ` (${receipt.user.level})` : ""
+  }`;
+  doc.text(cleanText(userText), 120, 45);
 
   if (receipt.status) {
-    doc.text(cleanText(`Status: ${receipt.status}`), 10, 60);
+    doc.setFont("helvetica", "bold");
+    doc.text(cleanText(`Status: ${receipt.status.toUpperCase()}`), 120, 52);
   }
 
-  let y = 70;
+  let y = 65;
 
-  // Items section
-  doc.setFontSize(14);
-  doc.text("Items:", 10, y);
-  y += 8;
+  // --- ITEMS SECTION ---
+  doc.setFillColor(245, 245, 245); // Light Gray Background for "Items" header
+  doc.rect(10, y - 5, 190, 8, "F");
+  
+  doc.setFontSize(12);
+  doc.setFont("helvetica", "bold");
+  doc.text("ITEMS SUMMARY", 12, y);
+  y += 10;
 
   receipt.items.forEach((item, idx) => {
-    doc.setFontSize(12);
+    // Check for page break
+    if (y > 270) {
+      doc.addPage();
+      y = 20;
+    }
 
-    doc.text(
-      cleanText(`${idx + 1}. ${item.name} (${item.category})`),
-      10,
-      y
-    );
+    doc.setFontSize(11);
+    doc.setFont("helvetica", "bold");
+    doc.text(cleanText(`${idx + 1}. ${item.name}`), 10, y);
+    
+    doc.setFont("helvetica", "italic");
+    doc.setFontSize(10);
+    doc.text(cleanText(`(${item.category})`), 150, y, { align: "right" });
     y += 6;
 
     const qty = cleanNumber(item.quantity);
     const value = cleanNumber(item.value);
 
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(10);
     doc.text(
-      cleanText(
-        `Qty: ${qty} | Value: ${formatValue(value)} | Unit: ${item.unit || "—"}`
-      ),
+      cleanText(`Qty: ${qty} | Value: ${formatValue(value)} | Unit: ${item.unit || "—"}`),
       15,
       y
     );
     y += 6;
 
-    // Batches
+    // Batches with a slight indent and bullet
     if (item.batches && item.batches.length > 0) {
       item.batches.forEach((batch) => {
         const batchQty = cleanNumber(batch.quantity);
-
+        doc.setTextColor(100, 100, 100); // Muted gray for batches
         doc.text(
           cleanText(
-            `Batch: ${batch.batchNumber || "N/A"} | Qty: ${batchQty} | Expiry: ${batch.expiryDate || "N/A"
-            }`
+            `• Batch: ${batch.batchNumber || "N/A"} | Qty: ${batchQty} | Expiry: ${batch.expiryDate || "N/A"}`
           ),
           20,
           y
         );
-        y += 6;
+        y += 5;
       });
+      doc.setTextColor(40, 40, 40); // Reset
     }
 
     y += 4;
-
-    // Page break if needed
-    if (y > 270) {
-      doc.addPage();
-      y = 20;
-    }
   });
 
-  // Totals
+  // --- TOTALS SECTION ---
   const totals = getReceiptTotals(receipt);
   const totalQty = cleanNumber(totals.totalQty);
   const totalValue = cleanNumber(totals.totalValue);
 
-  doc.setFontSize(14);
-  doc.text("Totals:", 10, y);
-  y += 8;
+  // Ensure totals aren't cut off at the bottom
+  if (y > 250) {
+    doc.addPage();
+    y = 20;
+  }
+
+  y += 5;
+  doc.setDrawColor(41, 128, 185);
+  doc.setLineWidth(0.5);
+  doc.line(10, y, 200, y); // Blue line before totals
+  y += 10;
 
   doc.setFontSize(12);
+  doc.setFont("helvetica", "bold");
+  doc.text("TOTALS", 10, y);
+  y += 7;
+
+  doc.setFontSize(11);
+  doc.setFont("helvetica", "normal");
   doc.text(cleanText(`Total Quantity: ${totalQty}`), 10, y);
-  y += 6;
+  
+  doc.setFont("helvetica", "bold");
+  doc.text(cleanText(`Total Value: ${formatValue(totalValue)}`), 120, y);
+  y += 7;
 
-  doc.text(cleanText(`Total Value: ${formatValue(totalValue)}`), 10, y);
-  y += 6;
-
+  doc.setFont("helvetica", "italic");
+  doc.setFontSize(10);
   doc.text(cleanText(`Units Used: ${totals.units.join(", ") || "—"}`), 10, y);
 
   // Save PDF

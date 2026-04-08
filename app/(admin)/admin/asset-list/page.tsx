@@ -13,6 +13,8 @@ import autoTable from "jspdf-autotable";
 import ImportModal from "@/app/components/ImportModal";
 import { useSearchParams } from "next/navigation";
 import { Html5QrcodeScanner, Html5Qrcode } from "html5-qrcode";
+import { QRCodeSVG } from "qrcode.react";
+import QRCode from "qrcode";
 
 
 type AssetLocation = {
@@ -52,61 +54,108 @@ type ForwardItem = {
   source?: string; // "main" or index
 };
 
-const downloadAssetPDF = (asset: any) => {
+const downloadAssetPDF = async (asset: any) => {
   const doc = new jsPDF();
+  const pageWidth = doc.internal.pageSize.getWidth();
 
-  /* ===== Title ===== */
-  doc.setFontSize(18);
-  doc.text("Asset Details", 105, 20, { align: "center" });
+  try {
+    /* ===== 1. Generate QR Code Image ===== */
+    // This generates the QR containing the Name for scanning
+    const qrDataUrl = await QRCode.toDataURL(`Name: ${asset.name}`, {
+      margin: 1,
+      width: 200,
+      color: {
+        dark: "#00133c", // Your theme dark blue
+        light: "#ffffff",
+      },
+    });
 
-  /* ===== Prepare table data ===== */
-  const unitValue =
-    parseFloat((asset.value || "").replace(/[^\d.]/g, "")) || 0;
-  const qty = asset.quantity ?? 1;
-  const totalValue = unitValue * qty;
+    /* ===== 2. Header Design ===== */
+    // Top Background Header
+    doc.setFillColor(0, 19, 60); // Navy Blue
+    doc.rect(0, 0, pageWidth, 45, "F");
 
-  const tableBody = [
-    ["Name", asset.name],
-    ["Asset ID", asset.id],
-    ["Type", asset.type],
-    ["Category", asset.category],
-    ["Location", asset.location],
-    ["District", asset.district || "-"],
-    ["Block", asset.block || "-"],
-    ["Status", asset.status],
-    ["Quantity", qty.toString()],
-    ["Value per Unit", `Rs. ${unitValue.toLocaleString("en-IN")}`],
-    [
-      "Total Value",
-      `Rs. ${totalValue.toLocaleString("en-IN", {
-        minimumFractionDigits: 2,
-      })}`,
-    ],
-  ];
+    // Title
+    doc.setFontSize(22);
+    doc.setTextColor(255, 255, 255);
+    doc.setFont("helvetica", "bold");
+    doc.text("ASSET DETAIL REPORT", 15, 25);
 
-  /* ===== Draw Table ===== */
-  autoTable(doc, {
-    startY: 30,
-    head: [["Field", "Details"]],
-    body: tableBody,
-    theme: "grid",
-    styles: {
-      fontSize: 11,
-      cellPadding: 5,
-    },
-    headStyles: {
-      fillColor: [0, 19, 60], // dark blue
-      textColor: 255,
-      fontStyle: "bold",
-    },
-    columnStyles: {
-      0: { fontStyle: "bold", cellWidth: 60 },
-      1: { cellWidth: "auto" },
-    },
-  });
+    // Subtitle / Date
+    doc.setFontSize(10);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(200, 200, 200);
+    doc.text(`Generated on: ${new Date().toLocaleDateString('en-IN')}`, 15, 33);
 
-  /* ===== Save ===== */
-  doc.save(`Asset_${asset.id}.pdf`);
+    /* ===== 3. QR Code Placement (Top Right) ===== */
+    // White box for QR
+    doc.setFillColor(255, 255, 255);
+    doc.roundedRect(pageWidth - 55, 4, 40, 40, 3, 3, "F");
+
+    doc.addImage(qrDataUrl, "PNG", pageWidth - 53, 6, 36, 36);
+
+    // "SCAN TO SEARCH" text ko bhi thoda adjust kiya taaki barabar dikhe
+    doc.setFontSize(7);
+    doc.setTextColor(255, 255, 255);
+    doc.text("SCAN TO SEARCH", pageWidth - 35, 48, { align: "center" });
+
+    /* ===== 4. Data Preparation ===== */
+    const unitValue = parseFloat((asset.value || "").replace(/[^\d.]/g, "")) || 0;
+    const qty = asset.quantity ?? 1;
+    const totalValue = unitValue * qty;
+
+    const tableBody = [
+      ["Asset Name", asset.name],
+      ["Asset ID", asset.id],
+      ["Type", asset.type],
+      ["Category", asset.category],
+      ["District", asset.district || "-"],
+      ["Block", asset.block || "-"],
+      ["Specific Location", asset.location || "-"],
+      ["Current Status", asset.status],
+      ["Quantity", qty.toString()],
+      ["Value per Unit", `Rs. ${unitValue.toLocaleString("en-IN")}`],
+      ["Total Valuation", `Rs. ${totalValue.toLocaleString("en-IN", { minimumFractionDigits: 2 })}`],
+    ];
+
+    /* ===== 5. Draw Table ===== */
+    autoTable(doc, {
+      startY: 60,
+      head: [["Description", "Details"]],
+      body: tableBody,
+      theme: "striped", // Striped looks cleaner than grid
+      headStyles: {
+        fillColor: [0, 19, 60],
+        fontSize: 12,
+        fontStyle: "bold",
+        cellPadding: 4,
+      },
+      styles: {
+        fontSize: 10,
+        cellPadding: 5,
+        valign: 'middle',
+      },
+      columnStyles: {
+        0: { fontStyle: "bold", cellWidth: 50, textColor: [50, 50, 50] },
+        1: { cellWidth: "auto" },
+      },
+      alternateRowStyles: {
+        fillColor: [245, 247, 250],
+      },
+    });
+
+    /* ===== 6. Footer ===== */
+    const finalY = (doc as any).lastAutoTable.finalY + 15;
+    doc.setFontSize(9);
+    doc.setTextColor(150, 150, 150);
+
+    /* ===== Save ===== */
+    doc.save(`Asset_Report_${asset.id}.pdf`);
+
+  } catch (err) {
+    console.error("Error generating PDF:", err);
+    alert("Failed to generate PDF with QR code.");
+  }
 };
 
 
@@ -260,90 +309,88 @@ export default function AssetListPage() {
     return <div id="qr-reader" className="w-full h-full mx-auto overflow-hidden rounded-lg" />;
   };
 
-const handleScan = (data: any) => {
-  if (!data) return;
+  const handleScan = (data: any) => {
+    if (!data) return;
 
-  try {
-    let rawText = typeof data === 'string' ? data : (data.text || "");
+    try {
+      let rawText = typeof data === 'string' ? data : (data.text || "");
 
-    // Clean the raw text first
-    rawText = rawText.replace(/\s+/g, ' ').trim();
+      // Clean the raw text first
+      rawText = rawText.replace(/\s+/g, ' ').trim();
 
-    // Improved regex to extract only Asset Name
-    let assetName = "";
+      // Improved regex to extract only Asset Name
+      let assetName = "";
 
-    // Try different patterns to catch the name properly
-    const nameMatch1 = rawText.match(/Name:\s*([^T]+?)(?=Type:|$)/i);
-    const nameMatch2 = rawText.match(/Name:\s*(.*?)(?=Type:|Category:|$)/i);
+      // Try different patterns to catch the name properly
+      const nameMatch1 = rawText.match(/Name:\s*([^T]+?)(?=Type:|$)/i);
+      const nameMatch2 = rawText.match(/Name:\s*(.*?)(?=Type:|Category:|$)/i);
 
-    if (nameMatch1 && nameMatch1[1]) {
-      assetName = nameMatch1[1].trim();
-    } else if (nameMatch2 && nameMatch2[1]) {
-      assetName = nameMatch2[1].trim();
-    }
-
-    // Final fallback
-    if (!assetName) {
-      // Take text after "Name:" and before next capital letter or "Type"
-      const fallbackMatch = rawText.match(/Name:\s*(.+?)(?=\s*[A-Z][a-z]*:|$)/i);
-      if (fallbackMatch && fallbackMatch[1]) {
-        assetName = fallbackMatch[1].trim();
+      if (nameMatch1 && nameMatch1[1]) {
+        assetName = nameMatch1[1].trim();
+      } else if (nameMatch2 && nameMatch2[1]) {
+        assetName = nameMatch2[1].trim();
       }
+
+      // Final fallback
+      if (!assetName) {
+        // Take text after "Name:" and before next capital letter or "Type"
+        const fallbackMatch = rawText.match(/Name:\s*(.+?)(?=\s*[A-Z][a-z]*:|$)/i);
+        if (fallbackMatch && fallbackMatch[1]) {
+          assetName = fallbackMatch[1].trim();
+        }
+      }
+
+      if (assetName) {
+        setSearch(assetName);
+      } else {
+        const idMatch = rawText.match(/AST-[\w-]+/i);
+        const assetId = idMatch ? idMatch[0] : rawText.substring(0, 60);
+        setSearch(assetId);
+      }
+
+      setCurrentPage(1);
+      setShowScanner(false);
+    } catch (e) {
+      console.error("Scan error:", e);
+      setShowScanner(false);
+    }
+  };
+
+
+  const filteredAssets = assets.filter((asset) => {
+    const searchTerm = search.toLowerCase().trim();
+
+    if (!searchTerm) {
+      const otherFiltersActive = levelFilter || statusFilter || typeFilter || categoryFilter;
+      if (asset.parentId && !otherFiltersActive) return false;
+      return true;
     }
 
-    if (assetName) {
-      // ✅ Sirf Asset Name search box mein set kar rahe hain
-      setSearch(assetName);
-    } else {
-      // Agar name bhi na mile to ID try karo
-      const idMatch = rawText.match(/AST-[\w-]+/i);
-      const assetId = idMatch ? idMatch[0] : rawText.substring(0, 60);
-      setSearch(assetId);
-    }
+    const assetNameLower = asset.name.toLowerCase();
+    const assetIdLower = asset.id.toLowerCase();
+    const searchLower = searchTerm;
 
-    setCurrentPage(1);
-    setShowScanner(false);
-  } catch (e) {
-    console.error("Scan error:", e);
-    setShowScanner(false);
-  }
-};
+    // Strong name-based matching
+    const matchesSearch =
+      assetNameLower.includes(searchLower) ||
+      searchLower.includes(assetNameLower) ||
+      assetIdLower.includes(searchLower) ||
+      searchLower.includes(assetIdLower);
 
+    const matchesCategory = categoryFilter ? asset.category === categoryFilter : true;
+    const matchesType = typeFilter ? asset.type === typeFilter : true;
+    const matchesStatus = statusFilter ? asset.status === statusFilter : true;
 
-const filteredAssets = assets.filter((asset) => {
-  const searchTerm = search.toLowerCase().trim();
+    const filtersActive = searchTerm !== "" ||
+      levelFilter !== "" ||
+      statusFilter !== "" ||
+      typeFilter !== "" ||
+      categoryFilter !== "";
 
-  if (!searchTerm) {
-    const otherFiltersActive = levelFilter || statusFilter || typeFilter || categoryFilter;
-    if (asset.parentId && !otherFiltersActive) return false;
-    return true;
-  }
+    if (asset.parentId && !filtersActive) return false;
 
-  const assetNameLower = asset.name.toLowerCase();
-  const assetIdLower = asset.id.toLowerCase();
-  const searchLower = searchTerm;
-
-  // Strong name-based matching
-  const matchesSearch = 
-    assetNameLower.includes(searchLower) || 
-    searchLower.includes(assetNameLower) ||
-    assetIdLower.includes(searchLower) || 
-    searchLower.includes(assetIdLower);
-
-  const matchesCategory = categoryFilter ? asset.category === categoryFilter : true;
-  const matchesType = typeFilter ? asset.type === typeFilter : true;
-  const matchesStatus = statusFilter ? asset.status === statusFilter : true;
-
-  const filtersActive = searchTerm !== "" || 
-                       levelFilter !== "" || 
-                       statusFilter !== "" || 
-                       typeFilter !== "" || 
-                       categoryFilter !== "";
-
-  if (asset.parentId && !filtersActive) return false;
-
-  return matchesSearch && matchesCategory && matchesType && matchesStatus;
-});
+    return matchesSearch && matchesCategory && matchesType && matchesStatus;
+  });
 
   const usedQty = forwardItems.reduce((s, i) => s + (i.quantity ?? 0), 0);
   const remainingQty = totalQty - usedQty;
@@ -525,8 +572,6 @@ const filteredAssets = assets.filter((asset) => {
           source: f.source || "main",
           location: f.location
         })),
-        // toDistrict/toBlock are redundant if forwards array is used, 
-        // but backend logic handles it.
       };
 
       const token = sessionStorage.getItem("token") || localStorage.getItem("token");
@@ -539,8 +584,6 @@ const filteredAssets = assets.filter((asset) => {
             "Content-Type": "application/json",
             ...(userEmail ? { "x-user-email": userEmail } : {}),
             ...(userLevel ? { "x-user-level": userLevel } : {}),
-            ...(userDistrict ? { "x-user-district": userDistrict } : {}),
-            ...(userBlock ? { "x-user-block": userBlock } : {}),
             ...(token ? { "Authorization": `Bearer ${token}` } : {}),
           },
           body: JSON.stringify(payload),
@@ -549,18 +592,26 @@ const filteredAssets = assets.filter((asset) => {
 
       if (!res.ok) {
         const err = await res.json();
-        alert(err.message || "Failed to forward asset");
+        setError(err.message || "Failed to forward asset");
         return;
       }
 
-      await res.json();
-      setActionMessage("Asset forwarded successfully");
-      setTimeout(() => setActionMessage(null), 3000);
+      // 1. Show Success Message
+      setActionMessage("Asset Forwarded Successfully");
+
+      // 2. Close the forwarding modal immediately
+      const assetIdForHistory = forwardingAsset.id; // Store ID before clearing
       setForwardingAsset(null);
-      setRefreshKey((k) => k + 1); // Reload list
+
+      // 3. Wait 1.5 seconds so user can see the success message, then redirect
+      setTimeout(() => {
+        setActionMessage(null);
+        router.push(`/admin/movement-history?assetId=${encodeURIComponent(assetIdForHistory)}`);
+      }, 1500);
+
     } catch (err) {
       console.error(err);
-      alert("An error occurred while forwarding");
+      setError("An error occurred while forwarding");
     }
   };
 
@@ -727,6 +778,18 @@ const filteredAssets = assets.filter((asset) => {
 
   return (
     <div className="space-y-4">
+      {actionMessage && (
+        <div className="fixed top-10 left-1/2 -translate-x-1/2 z-[200] animate-in fade-in zoom-in duration-300">
+          <div className="bg-emerald-600 text-white px-8 py-4 rounded-2xl shadow-2xl flex items-center gap-3 border border-emerald-500">
+            <div className="bg-white/20 rounded-full p-1">
+              <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M5 13l4 4L19 7" />
+              </svg>
+            </div>
+            <span className="font-bold tracking-wide">{actionMessage}</span>
+          </div>
+        </div>
+      )}
       <PageHeader
         title="Asset List"
         subtitle="Manage and track all organizational assets"
@@ -746,17 +809,16 @@ const filteredAssets = assets.filter((asset) => {
       <Card className="p-4">
         <div className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center gap-2">
-            {/* Modern Search Bar with Integrated QR Icon */}
             <div className="relative w-full md:flex-1">
               <input
-                className="w-full rounded-full border border-slate-200 pl-4 pr-12 py-2 text-sm focus:border-[#00133c] focus:ring-1 focus:ring-[#00133c] outline-none shadow-sm"
+                className="w-full rounded-full border border-slate-200 pl-4 pr-12 py-2 text-sm focus:border-[#00133c] focus:ring-1 focus:ring-[#00133c] outline-none shadow-sm transition-all"
                 placeholder="Search assets by name, ID, or location..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
               <button
                 onClick={() => setShowScanner(true)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 text-slate-400 hover:text-[#00133c] transition-colors"
+                className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 text-slate-400 hover:text-[#00133c] transition-all duration-200 hover:scale-125 active:scale-95 origin-center flex items-center justify-center"
                 title="Scan QR Code"
               >
                 <QrCode className="h-5 w-5" />
@@ -874,13 +936,13 @@ const filteredAssets = assets.filter((asset) => {
             <p className="text-sm font-semibold text-slate-700">
               All Assets ({filteredAssets.length})
             </p>
-            <Link
+            {/* <Link
               href="/admin/scan-asset"
               className="inline-flex items-center gap-2 rounded-lg border border-[#00133c] px-3 py-2 text-sm font-semibold text-[#00133c] hover:bg-[#00133c]/5"
             >
               <QrCode className="h-4 w-4" />
               Scan QR
-            </Link>
+            </Link> */}
           </div>
         </div>
 
@@ -1117,15 +1179,19 @@ const filteredAssets = assets.filter((asset) => {
           >
             {/* Header */}
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-xl font-bold text-slate-900">
-                Forward Asset
-              </h3>
+              <div>
+                <h3 className="text-xl font-bold text-slate-900">
+                  Forward Asset
+                </h3>
+                {/* ADD THIS LINE */}
+                <p className="text-sm font-semibold text-blue-600 uppercase tracking-wide">
+                  {forwardingAsset.name}
+                </p>
+              </div>
 
-              {/* Close Icon */}
               <button
                 onClick={() => setForwardingAsset(null)}
-                className="rounded-md p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition"
-                aria-label="Close"
+                className="rounded-md p-1 text-slate-500 hover:bg-slate-100 transition"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -1254,18 +1320,17 @@ const filteredAssets = assets.filter((asset) => {
                           <input
                             type="number"
                             min={1}
-                            value={item.quantity ?? ""}
-                            onChange={(e) =>
+                            placeholder="Qty" // The placeholder
+                            value={item.quantity === undefined || item.quantity === null ? "" : item.quantity}
+                            onChange={(e) => {
+                              const val = e.target.value;
                               updateItem(index, {
-                                quantity:
-                                  e.target.value === ""
-                                    ? undefined
-                                    : Number(e.target.value),
-                              })
-                            }
-                            className={`border rounded-md px-3 py-2 text-sm ${(item.quantity || 0) > maxQty
+                                quantity: val === "" ? undefined : Number(val),
+                              });
+                            }}
+                            className={`border rounded-md px-3 py-2 text-sm w-full outline-none transition-all ${(item.quantity || 0) > maxQty
                               ? "border-rose-300 bg-rose-50 text-rose-700"
-                              : "border-slate-300"
+                              : "border-slate-300 focus:border-[#00133c]"
                               }`}
                           />
                         </div>
@@ -1330,64 +1395,102 @@ const filteredAssets = assets.filter((asset) => {
       {/* View Asset Modal */}
       {viewAsset && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4"
-          onClick={() => setViewAsset(null)} // click outside closes
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4 backdrop-blur-sm"
+          onClick={() => setViewAsset(null)}
         >
           <div
-            className="relative w-full max-w-md rounded-2xl bg-white p-4 shadow-xl"
-            onClick={(e) => e.stopPropagation()} // prevent close on inside click
+            className="relative w-full max-w-2xl rounded-[32px] bg-white p-8 shadow-2xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
           >
-            {/* Header */}
-            <div className="flex items-center justify-between">
-              <h3 className="text-lg font-semibold text-slate-900 text-center">
-                Asset Details
-              </h3>
-
-              {/* Cancel Icon */}
+            <div className="flex items-center justify-between mb-6">
+              <h3 className="text-2xl font-bold text-[#1e293b]">Asset Details</h3>
               <button
                 onClick={() => setViewAsset(null)}
-                className="rounded-md p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+                className="rounded-full bg-slate-50 p-2 text-slate-400 hover:text-slate-600 transition-colors border border-slate-100"
               >
-                <X className="h-5 w-5" />
+                <X className="h-6 w-6" />
               </button>
             </div>
 
-            {/* Content */}
-            <div className="mt-3 space-y-2 text-sm text-slate-700">
-              <p className="font-semibold">{viewAsset.name}</p>
-              <p>ID: {viewAsset.id}</p>
-              <p>Type: {viewAsset.type}</p>
-              <p>Category: {viewAsset.category}</p>
-              <p>Location: {viewAsset.location}</p>
-              {/* <p>Level: {viewAsset.level || "state"}</p> */}
-              {viewAsset.district && <p>District: {viewAsset.district}</p>}
-              {viewAsset.block && <p>Block: {viewAsset.block}</p>}
-              <p>Status: {viewAsset.status}</p>
-              <p>Quantity: {viewAsset.quantity ?? 1}</p>
-              <p>Value per Unit: {formatValue(viewAsset.value)}</p>
+            <div className="flex flex-col md:flex-row gap-8">
+              {/* LEFT: QR CODE + DOWNLOAD BUTTON */}
+              <div className="flex flex-col items-center justify-center p-6 bg-[#f8fafc] rounded-[24px] border border-slate-100 border-dashed min-w-[220px]">
+                <div id="qr-code-download" className="bg-white p-3 rounded-xl shadow-sm mb-3">
+                  <QRCodeSVG
+                    value={`Name: ${viewAsset.name}`}
+                    size={130}
+                    level={"H"}
+                  />
+                </div>
 
-              <p>
-                Total Value:{" "}
-                {(() => {
-                  const v = parseFloat(
-                    (viewAsset.value || "").replace(/[^0-9.]/g, "") || "0"
-                  );
-                  const q = viewAsset.quantity ?? 1;
-                  const t = v * q;
-                  return t > 0 ? `₹${t.toFixed(2)}` : "₹0";
-                })()}
-              </p>
-              <p>Created Date: {formatCreatedDate(viewAsset.createdAt)}</p>
+                <button
+                  onClick={() => {
+                    const svg = document.querySelector("#qr-code-download svg") as SVGElement;
+                    if (!svg) return;
+                    const svgData = new XMLSerializer().serializeToString(svg);
+                    const canvas = document.createElement("canvas");
+                    const ctx = canvas.getContext("2d");
+                    const img = new Image();
+                    img.onload = () => {
+                      canvas.width = img.width;
+                      canvas.height = img.height;
+                      ctx?.drawImage(img, 0, 0);
+                      const pngFile = canvas.toDataURL("image/png");
+                      const downloadLink = document.createElement("a");
+                      downloadLink.download = `QR_${viewAsset.id}.png`;
+                      downloadLink.href = pngFile;
+                      downloadLink.click();
+                    };
+                    img.src = "data:image/svg+xml;base64," + btoa(svgData);
+                  }}
+                  className="flex items-center gap-1.5 text-[10px] font-bold text-blue-600 hover:text-blue-800 transition-colors uppercase tracking-widest mb-3 bg-blue-50 px-3 py-1.5 rounded-full"
+                >
+                  <Download className="h-3 w-3" />
+                  Download QR
+                </button>
 
+                <p className="text-[10px] font-bold text-[#94a3b8] uppercase tracking-[0.15em] text-center">
+                  Scan to search asset
+                </p>
+              </div>
+
+              {/* RIGHT: DATA GRID */}
+              <div className="flex-1">
+                <h4 className="text-[22px] font-bold text-[#334155] mb-4">{viewAsset.name}</h4>
+                <div className="grid grid-cols-2 gap-x-6 gap-y-4 text-[15px]">
+                  <p className="text-[#64748b]">ID: <span className="text-[#334155] font-semibold ml-1">{viewAsset.id}</span></p>
+                  <p className="text-[#64748b]">Type: <span className="text-[#334155] font-semibold ml-1">{viewAsset.type}</span></p>
+                  <p className="text-[#64748b]">Category: <span className="text-[#334155] font-semibold ml-1">{viewAsset.category}</span></p>
+                  <p className="text-[#64748b]">Status: <span className="text-[#334155] font-semibold ml-1">{viewAsset.status}</span></p>
+                  <p className="text-[#64748b]">District: <span className="text-[#334155] font-semibold ml-1">{viewAsset.district || "-"}</span></p>
+                  <p className="text-[#64748b]">Block: <span className="text-[#334155] font-semibold ml-1">{viewAsset.block || "-"}</span></p>
+                  <p className="text-[#64748b]">Quantity: <span className="text-[#334155] font-semibold ml-1">{viewAsset.quantity ?? 1}</span></p>
+                  <p className="text-[#64748b]">Value/Unit: <span className="text-[#334155] font-semibold ml-1">{formatValue(viewAsset.value)}</span></p>
+                  <p className="text-[#64748b] col-span-2">Location: <span className="text-[#334155] font-semibold ml-1">{viewAsset.location}</span></p>
+
+                  <div className="col-span-2 pt-4 mt-2 border-t border-slate-100 flex justify-between items-center">
+                    <p className="text-[#64748b]">Total Value:
+                      <span className="text-[#0f172a] font-bold ml-2 text-lg">
+                        {(() => {
+                          const v = parseFloat((viewAsset.value || "").replace(/[^0-9.]/g, "") || "0");
+                          const q = viewAsset.quantity ?? 1;
+                          return `₹${(v * q).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`;
+                        })()}
+                      </span>
+                    </p>
+                    <p className="text-[#64748b] text-sm">Created: <span className="text-[#334155] font-medium ml-1">{formatCreatedDate(viewAsset.createdAt)}</span></p>
+                  </div>
+                </div>
+              </div>
             </div>
 
-            {/* Footer (only PDF button now) */}
-            <div className="mt-4 flex justify-end">
+            <div className="mt-8">
               <button
-                className="rounded-lg bg-[#00133c] px-4 py-2 text-sm font-semibold text-white"
+                className="w-full rounded-2xl bg-[#00133c] py-4 text-[15px] font-bold text-white hover:bg-[#0a1d4a] transition-all flex items-center justify-center gap-2 shadow-lg shadow-blue-900/10"
                 onClick={() => downloadAssetPDF(viewAsset)}
               >
-                Download PDF
+                <Download className="h-5 w-5" />
+                Download PDF Report
               </button>
             </div>
           </div>
