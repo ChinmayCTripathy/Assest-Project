@@ -4,25 +4,31 @@ import PageHeader from "@/app/components/PageHeader";
 import { Card } from "@/app/components/Card";
 import { Badge } from "@/app/components/Badge";
 import { useRouter } from "next/navigation";
-import { X } from "lucide-react";
+import { BrainCircuit, Loader2, RefreshCcw, AlertCircle, X } from "lucide-react";
 import { formatINR } from "@/app/lib/formatters";
 
 type BreakdownData = {
   kpis: { label: string; value: number }[];
-  risks: { assetId: string /* Added */; asset: string; score: number; risk: string; department: string; action: string; reason: string; lastIncident: string }[];
+  risks: { assetId: string; asset: string; score: number; risk: string; department: string; action: string; reason: string; lastIncident: string }[];
 };
 
 export default function BreakdownPredictionPage() {
   const base = process.env.NEXT_PUBLIC_BACKEND_URL || "";
   const router = useRouter();
   const [data, setData] = useState<BreakdownData | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [generated, setGenerated] = useState(false);
 
   // Modal State
   const [detailAsset, setDetailAsset] = useState<any | null>(null);
   const detailModalRef = useRef<HTMLDivElement>(null);
 
+  // Auto-load cached prediction on mount
   useEffect(() => {
-    const load = async () => {
+    const loadCached = async () => {
+      setLoading(true);
+      setError(null);
       try {
         const res = await fetch(`${base}/maintenance/breakdown-prediction`, {
           headers: {
@@ -30,14 +36,39 @@ export default function BreakdownPredictionPage() {
             "Authorization": `Bearer ${localStorage.getItem("token")}`,
           },
         });
+        if (!res.ok) throw new Error("Failed to load predictions");
         const json = await res.json();
         setData(json);
-      } catch (err) {
-        console.error(err);
+        setGenerated(true);
+      } catch (err: any) {
+        console.error("Failed to load cached predictions:", err);
+      } finally {
+        setLoading(false);
       }
     };
-    if (base) load();
+    if (base) loadCached();
   }, [base]);
+
+  const generatePrediction = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch(`${base}/maintenance/breakdown-prediction?refresh=true`, {
+        headers: {
+          "ngrok-skip-browser-warning": "true",
+          "Authorization": `Bearer ${localStorage.getItem("token")}`,
+        },
+      });
+      if (!res.ok) throw new Error("Failed to generate predictions");
+      const json = await res.json();
+      setData(json);
+      setGenerated(true);
+    } catch (err: any) {
+      setError(err.message || "AI Analysis failed. Please try again later.");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   // Click outside to close modal
   useEffect(() => {
@@ -94,52 +125,78 @@ export default function BreakdownPredictionPage() {
   const highRiskAssets = data.kpis?.find(k => k.label.includes("High-Risk"))?.value || 0;
   const criticalDepts = data.kpis?.find(k => k.label.includes("Critical Departments"))?.value || 0;
 
-  const risks = data.risks || [];
+  const risks = data?.risks || [];
 
   return (
     <div className="space-y-6 pb-20">
-      <PageHeader title="Breakdown Prediction" subtitle="AI-powered failure prediction & prevention" backHref="/admin/ai-analytics/insights" />
-
-      <div className="grid gap-4 md:grid-cols-3">
-        <Card className="p-4 bg-rose-50 border-rose-100">
-          <p className="text-sm font-semibold text-rose-700">Predicted Failures (Month)</p>
-          <p className="mt-2 text-3xl font-bold text-rose-900">{predictedFailures}</p>
-        </Card>
-        <Card className="p-4 bg-amber-50 border-amber-100">
-          <p className="text-sm font-semibold text-amber-700">High-Risk Assets</p>
-          <p className="mt-2 text-3xl font-bold text-amber-900">{highRiskAssets}</p>
-        </Card>
-        <Card className="p-4 bg-blue-50 border-blue-100">
-          <p className="text-sm font-semibold text-blue-700">Critical Departments</p>
-          <p className="mt-2 text-3xl font-bold text-blue-900">{criticalDepts}</p>
-        </Card>
+      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+        <PageHeader title="Breakdown Prediction" subtitle="AI-powered failure prediction & prevention" backHref="/admin/ai-analytics/insights" />
+        <button
+          onClick={generatePrediction}
+          disabled={loading}
+          className="flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-white hover:bg-emerald-700 disabled:opacity-50"
+        >
+          {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCcw className="h-4 w-4" />}
+          {generated ? "Regenerate Prediction" : "Generate Prediction"}
+        </button>
       </div>
 
-      <Card className="p-4">
-        <div className="flex items-center gap-2 text-sm font-semibold text-slate-800 mb-4">
-          <span>🧠</span> AI Failure Insights
+      {error && (
+        <div className="rounded-lg bg-rose-50 p-4 text-rose-600 flex items-center gap-2 border border-rose-100">
+          <AlertCircle className="h-5 w-5" />
+          {error}
         </div>
-        <div className="overflow-x-auto">
-          <table className="min-w-full text-sm">
-            <thead className="bg-slate-50 border-b border-slate-200">
-              <tr className="text-left text-slate-500">
-                <th className="py-3 px-4">Asset</th>
-                <th className="py-3 px-4">AI Analysis</th>
-                <th className="py-3 px-4">Risk Level</th>
-                <th className="py-3 px-4">Risk Score</th>
-                <th className="py-3 px-4">Last Incident</th>
-                <th className="py-3 px-4 w-1/4">Recommended Action</th>
-                <th className="py-3 px-4 text-center">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {risks.map((row, idx) => (
-                <tr key={idx} className="hover:bg-slate-50 transition">
-                  <td className="py-3 px-4">
-                    <div className="font-semibold text-slate-800">{row.asset}</div>
-                    <div className="text-xs text-slate-500">{row.department}</div>
-                    <div className="text-[10px] text-slate-400">{row.assetId}</div>
-                  </td>
+      )}
+
+      {loading && (
+        <div className="flex h-64 flex-col items-center justify-center rounded-2xl bg-white shadow-sm border border-slate-200">
+          <Loader2 className="mb-4 h-10 w-10 animate-spin text-emerald-600" />
+          <p className="text-slate-600">Analyzing asset failure patterns...</p>
+        </div>
+      )}
+
+      {data && !loading && (
+        <>
+          <div className="grid gap-4 md:grid-cols-3">
+            <Card className="p-4 bg-rose-50 border-rose-100">
+              <p className="text-sm font-semibold text-rose-700">Predicted Failures (Month)</p>
+              <p className="mt-2 text-3xl font-bold text-rose-900">{predictedFailures}</p>
+            </Card>
+            <Card className="p-4 bg-amber-50 border-amber-100">
+              <p className="text-sm font-semibold text-amber-700">High-Risk Assets</p>
+              <p className="mt-2 text-3xl font-bold text-amber-900">{highRiskAssets}</p>
+            </Card>
+            <Card className="p-4 bg-blue-50 border-blue-100">
+              <p className="text-sm font-semibold text-blue-700">Critical Departments</p>
+              <p className="mt-2 text-3xl font-bold text-blue-900">{criticalDepts}</p>
+            </Card>
+          </div>
+
+          <Card className="p-4">
+            <div className="flex items-center gap-2 text-sm font-semibold text-slate-800 mb-4">
+              <span>🧠</span> AI Failure Insights
+            </div>
+            <div className="overflow-x-auto">
+              <table className="min-w-full text-sm">
+                <thead className="bg-slate-50 border-b border-slate-200">
+                  <tr className="text-left text-slate-500">
+                    <th className="py-3 px-4">Asset</th>
+                    <th className="py-3 px-4">AI Analysis</th>
+                    <th className="py-3 px-4">Risk Level</th>
+                    <th className="py-3 px-4">Risk Score</th>
+                    <th className="py-3 px-4">Last Incident</th>
+                    <th className="py-3 px-4 w-1/4">Recommended Action</th>
+                    <th className="py-3 px-4 text-center">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {risks.map((row, idx) => (
+                    <tr key={idx} className="hover:bg-slate-50 transition">
+                      <td className="py-3 px-4">
+                        <div className="font-semibold text-slate-800">{row.asset}</div>
+                        <div className="text-xs text-slate-500">{row.department}</div>
+                        <div className="text-[10px] text-slate-400">{row.assetId}</div>
+                      </td>
                   <td className="py-3 px-4 text-slate-600 max-w-xs">
                     <div className="text-xs text-slate-700 leading-relaxed font-medium">
                       {row.reason}
@@ -187,6 +244,8 @@ export default function BreakdownPredictionPage() {
           </table>
         </div>
       </Card>
+        </>
+      )}
 
       {/* Asset/AMC Detail Modal */}
       {detailAsset && (
