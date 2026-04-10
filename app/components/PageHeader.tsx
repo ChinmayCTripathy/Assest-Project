@@ -1,7 +1,6 @@
 'use client';
 
 import { ChevronLeft } from "lucide-react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -9,11 +8,13 @@ export default function PageHeader({
   title,
   subtitle,
   backHref,
+  onBack,
   actions,
 }: {
   title: string;
   subtitle?: string;
   backHref?: string;
+  onBack?: () => void;
   actions?: React.ReactNode;
 }) {
   const router = useRouter();
@@ -25,7 +26,9 @@ export default function PageHeader({
   }, []);
 
   const handleBack = () => {
-    if (canGoBack) {
+    if (onBack) {
+      onBack();
+    } else if (canGoBack) {
       router.back();
     } else if (backHref) {
       router.push(backHref);
@@ -35,7 +38,7 @@ export default function PageHeader({
   return (
     <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
       <div className="flex items-center gap-3">
-        {backHref && (
+        {(backHref || onBack) && (
           <button
             onClick={handleBack}
             className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-700 hover:bg-slate-200"

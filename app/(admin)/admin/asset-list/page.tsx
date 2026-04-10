@@ -15,6 +15,7 @@ import { useSearchParams } from "next/navigation";
 import { Html5QrcodeScanner, Html5Qrcode } from "html5-qrcode";
 import { QRCodeSVG } from "qrcode.react";
 import QRCode from "qrcode";
+import { buildAssetQrPayload, parseAssetQrPayload } from "@/app/lib/asset-qr";
 
 
 type AssetLocation = {
@@ -54,14 +55,27 @@ type ForwardItem = {
   source?: string; // "main" or index
 };
 
+const getAssetQrValue = (asset: SimpleAsset) =>
+  buildAssetQrPayload({
+    assetId: asset.id,
+    name: asset.name,
+    type: asset.type,
+    category: asset.category,
+    location: asset.location,
+    status: asset.status,
+    value: asset.value,
+    quantity: asset.quantity ?? 1,
+    district: asset.district,
+    block: asset.block,
+  });
+
 const downloadAssetPDF = async (asset: any) => {
   const doc = new jsPDF();
   const pageWidth = doc.internal.pageSize.getWidth();
 
   try {
     /* ===== 1. Generate QR Code Image ===== */
-    // This generates the QR containing the Name for scanning
-    const qrDataUrl = await QRCode.toDataURL(`Name: ${asset.name}`, {
+    const qrDataUrl = await QRCode.toDataURL(getAssetQrValue(asset), {
       margin: 1,
       width: 200,
       color: {
@@ -315,38 +329,16 @@ export default function AssetListPage() {
     try {
       let rawText = typeof data === 'string' ? data : (data.text || "");
 
-      // Clean the raw text first
-      rawText = rawText.replace(/\s+/g, ' ').trim();
-
-      // Improved regex to extract only Asset Name
-      let assetName = "";
-
-      // Try different patterns to catch the name properly
-      const nameMatch1 = rawText.match(/Name:\s*([^T]+?)(?=Type:|$)/i);
-      const nameMatch2 = rawText.match(/Name:\s*(.*?)(?=Type:|Category:|$)/i);
-
-      if (nameMatch1 && nameMatch1[1]) {
-        assetName = nameMatch1[1].trim();
-      } else if (nameMatch2 && nameMatch2[1]) {
-        assetName = nameMatch2[1].trim();
-      }
-
-      // Final fallback
-      if (!assetName) {
-        // Take text after "Name:" and before next capital letter or "Type"
-        const fallbackMatch = rawText.match(/Name:\s*(.+?)(?=\s*[A-Z][a-z]*:|$)/i);
-        if (fallbackMatch && fallbackMatch[1]) {
-          assetName = fallbackMatch[1].trim();
-        }
-      }
-
-      if (assetName) {
-        setSearch(assetName);
-      } else {
-        const idMatch = rawText.match(/AST-[\w-]+/i);
-        const assetId = idMatch ? idMatch[0] : rawText.substring(0, 60);
-        setSearch(assetId);
-      }
+      const parsed = parseAssetQrPayload(rawText);
+      setSearch(
+        parsed.assetId ||
+        parsed.serialNumber ||
+        parsed.name ||
+        parsed.location ||
+        parsed.category ||
+        parsed.type ||
+        parsed.rawText.substring(0, 60)
+      );
 
       setCurrentPage(1);
       setShowScanner(false);
@@ -366,16 +358,23 @@ export default function AssetListPage() {
       return true;
     }
 
-    const assetNameLower = asset.name.toLowerCase();
-    const assetIdLower = asset.id.toLowerCase();
     const searchLower = searchTerm;
+    const searchableValues = [
+      asset.name,
+      asset.id,
+      asset.type,
+      asset.category,
+      asset.location,
+      asset.status,
+      asset.district,
+      asset.block,
+    ]
+      .filter(Boolean)
+      .map((value) => String(value).toLowerCase());
 
-    // Strong name-based matching
-    const matchesSearch =
-      assetNameLower.includes(searchLower) ||
-      searchLower.includes(assetNameLower) ||
-      assetIdLower.includes(searchLower) ||
-      searchLower.includes(assetIdLower);
+    const matchesSearch = searchableValues.some(
+      (value) => value.includes(searchLower) || searchLower.includes(value)
+    );
 
     const matchesCategory = categoryFilter ? asset.category === categoryFilter : true;
     const matchesType = typeFilter ? asset.type === typeFilter : true;
@@ -1417,9 +1416,12 @@ export default function AssetListPage() {
               <div className="flex flex-col items-center justify-center p-6 bg-[#f8fafc] rounded-[24px] border border-slate-100 border-dashed min-w-[220px]">
                 <div id="qr-code-download" className="bg-white p-3 rounded-xl shadow-sm mb-3">
                   <QRCodeSVG
-                    value={`Name: ${viewAsset.name}`}
-                    size={130}
+                    value={getAssetQrValue(viewAsset)}
+                    size={160}
                     level={"H"}
+                    includeMargin={true}
+                    bgColor="#ffffff"
+                    fgColor="#00133c"
                   />
                 </div>
 
@@ -1793,7 +1795,7 @@ export default function AssetListPage() {
             </div>
 
             <p className="mt-4 text-center text-[10px] text-slate-400 uppercase tracking-widest font-bold">
-              AIPMMS Scanner Active
+              AIAMS Scanner Active
             </p>
           </div>
         </div>
