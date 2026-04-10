@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { BrainCircuit, Loader2, TrendingUp, AlertCircle, RefreshCcw, Search, Filter } from "lucide-react";
 import { Card } from "@/app/components/Card";
 import { AssetHealthSection } from "@/app/components/AssetHealthSection";
@@ -39,11 +39,38 @@ export default function DemandForecastPage() {
     // Inventory Context Filters
     const [inventoryFilter, setInventoryFilter] = useState({ category: "All", condition: "All" });
 
+    // Auto-load cached forecast on mount
+    useEffect(() => {
+        const loadCached = async () => {
+            setLoading(true);
+            setError(null);
+            try {
+                const res = await fetch(`${base}/forecast/demand`, {
+                    headers: {
+                        "ngrok-skip-browser-warning": "true",
+                        "Authorization": `Bearer ${localStorage.getItem("token")}`,
+                    },
+                });
+                if (!res.ok) throw new Error("Failed to load forecast");
+                const data = await res.json();
+                setForecasts(data);
+                setGenerated(true);
+            } catch (err: any) {
+                // Silently fail on initial load — user can click Regenerate
+                console.error("Failed to load cached forecast:", err);
+            } finally {
+                setLoading(false);
+            }
+        };
+        loadCached();
+    }, [base]);
+
+    // Regenerate: calls Gemini fresh
     const generateForecast = async () => {
         setLoading(true);
         setError(null);
         try {
-            const res = await fetch(`${base}/forecast/demand`, {
+            const res = await fetch(`${base}/forecast/demand?refresh=true`, {
                 headers: {
                     "ngrok-skip-browser-warning": "true",
                     "Authorization": `Bearer ${localStorage.getItem("token")}`,

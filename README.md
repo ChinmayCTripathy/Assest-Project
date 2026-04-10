@@ -1,6 +1,6 @@
 # AI-Enabled Asset Management System (AI-AMS) for OSMCL
 
-A small demo showing how Odisha State Medical Corporation Limited (OSMCL) can use AI + RAG for asset tracking, inventory, maintenance planning, and chat-based insights. Built with Next.js (App Router, TypeScript), Tailwind CSS, react-chartjs-2, and Gemini (gemini-2.5-flash via @google/genai).
+A small demo showing how Odisha State Medical Corporation Limited (OSMCL) can use AI + RAG for asset tracking, inventory, maintenance planning, and chat-based insights. Built with Next.js (App Router, TypeScript), Tailwind CSS, react-chartjs-2, and Gemini (gemini-3.1-flash-lite-preview via @google/genai).
 
 ## Tech Stack
 - **Framework**: Next.js 14 (App Router) + React 18 + TypeScript
@@ -28,7 +28,7 @@ A small demo showing how Odisha State Medical Corporation Limited (OSMCL) can us
 
 ## RAG Flow
 1. `scripts/prepareData.ts` reads markdown docs and `data/osmcl_assets.csv`, converts CSV rows into sentences, chunks docs, tokenizes, and creates a TF-IDF index (`data/index.json`).
-2. `/api/chat` tokenizes the incoming query, retrieves top-matching chunks with cosine similarity, builds a grounded prompt, and calls Gemini `gemini-2.5-flash`.
+2. `/api/chat` tokenizes the incoming query, retrieves top-matching chunks with cosine similarity, builds a grounded prompt, and calls Gemini `gemini-3.1-flash-lite-preview`.
 3. Responses return `{ answer, sources }` with chunk IDs and origins.
 
 ## API Endpoints
