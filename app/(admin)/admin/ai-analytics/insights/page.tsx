@@ -40,7 +40,7 @@ export default function AiInsightsPage() {
     <div className="space-y-4">
       <PageHeader title="AI Insights" subtitle="AI-powered analytics and predictions for smarter asset management" backHref="/admin/dashboard" />
       <div className="grid gap-4 md:grid-cols-3">
-        {data.aiInsightKpis.filter(k => k.label !== "Prediction Accuracy").map((kpi) => (
+        {data.aiInsightKpis.filter((k: any) => !k.hidden).map((kpi: any) => (
           <Card key={kpi.label} className="p-4">
             <p className="text-sm font-semibold text-slate-700">{kpi.label}</p>
             <p className="mt-2 text-2xl font-bold text-slate-900">{kpi.value}</p>
