@@ -233,7 +233,7 @@ export default function AddAssetPage() {
       if (parsed.location) scannedData.location = parsed.location;
       if (parsed.status) scannedData.status = parsed.status;
       if (parsed.serialNumber) scannedData.serialNumber = parsed.serialNumber;
-      if (parsed.quantity) scannedData.quantity = parsed.quantity;
+      if (parsed.quantity) scannedData.quantity = String(parsed.quantity);
       if (parsed.value) {
         const cleanValue = parsed.value.replace(/[^\d.]/g, "").trim();
         if (!isNaN(Number(cleanValue))) {
