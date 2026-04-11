@@ -4,7 +4,11 @@ import { useEffect, useState } from "react";
 import { Card } from "@/app/components/Card";
 import PageHeader from "@/app/components/PageHeader";
 import { Badge } from "@/app/components/Badge";
-import { Loader2, Plus, Search, Filter, RefreshCw, Info } from "lucide-react";
+import { Loader2, Plus, Search, Filter, RefreshCw, Info, Download } from "lucide-react";
+import * as XLSX from "xlsx";
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
+
 
 interface UpdateLog {
     _id: string;
@@ -99,8 +103,198 @@ export default function UpdateHistoryPage() {
         remarks: ""
     });
 
+    const exportToExcel = () => {
+        if (filteredLogs.length === 0) {
+            alert("No data to export");
+            return;
+        }
+
+        const worksheetData = filteredLogs.map((log) => ({
+            "Date": formatDate(log.performedDate),
+            "Asset Name": log.assetName,
+            "Asset ID": log.assetId,
+            "Type": log.updateType,
+            "Title": log.updateTitle,
+            "Previous State": log.previousState || "—",
+            "New State": log.newState || "—",
+            "Units": log.unitsUpdated,
+            "Performed By": log.performedBy,
+            "Location": `${log.location} ${log.district ? `· ${log.district}` : ""}`,
+            "Remarks": log.remarks || "—"
+        }));
+
+        const worksheet = XLSX.utils.json_to_sheet(worksheetData);
+        const workbook = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(workbook, worksheet, "Updates");
+        XLSX.writeFile(workbook, `Update_History_${new Date().toISOString().split('T')[0]}.xlsx`);
+    };
+
+    const downloadLogDetailsPdf = () => {
+        if (!selectedLogForDetails) return;
+
+        const doc = new jsPDF("p", "mm", "a4");
+        const pageWidth = doc.internal.pageSize.getWidth();
+        const maxTextWidth = pageWidth - 28;
+        const generatedOn = new Date().toLocaleString();
+        let y = 44;
+
+        const addLine = (label: string, value?: string | number | null) => {
+            const safeValue = value === null || value === undefined || value === "" ? "—" : String(value);
+            const lines = doc.splitTextToSize(`${label}: ${safeValue}`, maxTextWidth);
+            doc.text(lines, 14, y);
+            y += lines.length * 6;
+        };
+
+        const addSectionTitle = (title: string) => {
+            if (y > 265) {
+                doc.addPage();
+                y = 20;
+            }
+            doc.setFont("helvetica", "bold");
+            doc.setFontSize(12);
+            doc.text(title, 14, y);
+            y += 8;
+            doc.setFont("helvetica", "normal");
+            doc.setFontSize(10);
+        };
+
+        doc.setFillColor(15, 35, 75);
+        doc.rect(0, 0, pageWidth, 32, "F");
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(16);
+        doc.setTextColor(255, 255, 255);
+        doc.text("Asset Update Log Details", 14, 14);
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(10);
+        doc.text(`Generated On: ${generatedOn}`, 14, 22);
+        doc.setTextColor(31, 41, 55);
+
+        addSectionTitle("Update Information");
+        addLine("Title", selectedLogForDetails.updateTitle);
+        addLine("Update Type", selectedLogForDetails.updateType);
+        addLine("Description", selectedLogForDetails.description);
+        addLine("Previous State", selectedLogForDetails.previousState);
+        addLine("New State", selectedLogForDetails.newState);
+        addLine("Units Updated", selectedLogForDetails.unitsUpdated);
+        addLine("Performed By", selectedLogForDetails.performedBy);
+        addLine("Performed Date", formatDate(selectedLogForDetails.performedDate));
+        addLine("Remarks", selectedLogForDetails.remarks);
+
+        y += 4;
+        addSectionTitle("Asset Information");
+        addLine("Asset Name", selectedLogForDetails.assetName);
+        addLine("Asset ID", selectedLogForDetails.assetId);
+        addLine("Type", selectedLogForDetails.type);
+        addLine("Category", selectedLogForDetails.category);
+        addLine("Location", selectedLogForDetails.location);
+        addLine("District", selectedLogForDetails.district);
+        addLine("Block", selectedLogForDetails.block);
+        addLine("Status", selectedLogForDetails.status);
+
+        doc.save(`Update_Log_${selectedLogForDetails.assetId || selectedLogForDetails._id}.pdf`);
+    };
+
     const [assetOptions, setAssetOptions] = useState<any[]>([]);
     const [fetchingAsset, setFetchingAsset] = useState(false);
+
+    const downloadLogDetailsPdfStyled = () => {
+        if (!selectedLogForDetails) return;
+
+        const doc = new jsPDF("p", "pt", "a4");
+        const pageWidth = doc.internal.pageSize.getWidth();
+        const generatedOn = new Date().toLocaleString();
+        const details = selectedLogForDetails;
+        const dash = "—";
+
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(18);
+        doc.setTextColor(15, 23, 42);
+        doc.text("Asset Update Log Details", pageWidth / 2, 40, { align: "center" });
+
+        const infoStartY = 68;
+        doc.setFillColor(245, 247, 250);
+        doc.setDrawColor(220);
+        doc.roundedRect(40, infoStartY, pageWidth - 80, 132, 6, 6, "FD");
+
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(11);
+        doc.setTextColor(40);
+        doc.text("Generated On:", 55, infoStartY + 28);
+        doc.text(generatedOn, 145, infoStartY + 28);
+        doc.text("Update Type:", 320, infoStartY + 28);
+        doc.text(details.updateType || dash, 410, infoStartY + 28);
+
+        doc.text("Title:", 55, infoStartY + 53);
+        doc.text(doc.splitTextToSize(details.updateTitle || dash, 420), 145, infoStartY + 53);
+
+        doc.text("Performed By:", 55, infoStartY + 78);
+        doc.text(details.performedBy || dash, 145, infoStartY + 78);
+        doc.text("Performed Date:", 320, infoStartY + 78);
+        doc.text(formatDate(details.performedDate) || dash, 420, infoStartY + 78);
+
+        doc.text("Units Updated:", 55, infoStartY + 103);
+        doc.text(String(details.unitsUpdated ?? dash), 145, infoStartY + 103);
+        doc.text("Status:", 320, infoStartY + 103);
+        doc.text(details.status || dash, 410, infoStartY + 103);
+
+        doc.text("Description:", 55, infoStartY + 128);
+        doc.text(doc.splitTextToSize(details.description || dash, pageWidth - 200), 145, infoStartY + 128);
+
+        autoTable(doc, {
+            startY: infoStartY + 165,
+            head: [["Field", "Value"]],
+            body: [
+                ["Previous State", details.previousState || dash],
+                ["New State", details.newState || dash],
+                ["Remarks", details.remarks || dash],
+            ],
+            styles: {
+                fontSize: 10,
+                cellPadding: 7,
+            },
+            headStyles: {
+                fillColor: [0, 19, 60],
+                textColor: 255,
+                fontStyle: "bold",
+            },
+            alternateRowStyles: {
+                fillColor: [248, 250, 252],
+            },
+            margin: { left: 40, right: 40 },
+        });
+
+        const updateTableEndY = (doc as any).lastAutoTable.finalY || infoStartY + 285;
+
+        autoTable(doc, {
+            startY: updateTableEndY + 24,
+            head: [["Asset Name", "Asset ID", "Type", "Category", "Location", "District", "Block", "Status"]],
+            body: [[
+                details.assetName || dash,
+                details.assetId || dash,
+                details.type || dash,
+                details.category || dash,
+                details.location || dash,
+                details.district || dash,
+                details.block || dash,
+                details.status || dash,
+            ]],
+            styles: {
+                fontSize: 9,
+                cellPadding: 7,
+            },
+            headStyles: {
+                fillColor: [0, 19, 60],
+                textColor: 255,
+                fontStyle: "bold",
+            },
+            alternateRowStyles: {
+                fillColor: [248, 250, 252],
+            },
+            margin: { left: 40, right: 40 },
+        });
+
+        doc.save(`Update_Log_${details.assetId || details._id}.pdf`);
+    };
 
     const formatDate = (dateString: string) => {
         if (!dateString) return "";
@@ -262,9 +456,9 @@ export default function UpdateHistoryPage() {
 
     const filteredLogs = logs.filter(l => {
         const matchesSearch = l.assetName.toLowerCase().includes(search.toLowerCase()) ||
-                              l.updateTitle.toLowerCase().includes(search.toLowerCase()) ||
-                              l.assetId.toLowerCase().includes(search.toLowerCase()) ||
-                              (l.type && l.type.toLowerCase().includes(search.toLowerCase()));
+            l.updateTitle.toLowerCase().includes(search.toLowerCase()) ||
+            l.assetId.toLowerCase().includes(search.toLowerCase()) ||
+            (l.type && l.type.toLowerCase().includes(search.toLowerCase()));
 
         const matchesType = typeFilter === "All" || l.updateType === typeFilter;
         const matchesCategory = categoryFilter === "All" || l.category === categoryFilter;
@@ -332,12 +526,27 @@ export default function UpdateHistoryPage() {
     return (
         <div className="space-y-6 pb-20">
             <div className="flex items-center justify-between">
-                <PageHeader title="Asset Update History" subtitle="Track all changes, upgrades, repairs, and maintenance performed on assets" backHref="/admin/asset-list" />
-                <div className="flex gap-3">
+                <PageHeader
+                    title="Asset Update History"
+                    subtitle="Track all changes, upgrades, repairs, and maintenance performed on assets"
+                    backHref="/admin/asset-list"
+                />
+
+                {/* BUTTONS GROUP */}
+                <div className="flex items-center gap-3">
+                    {/* DOWNLOAD BUTTON - Placed before Log Update */}
+                    <button
+                        onClick={exportToExcel}
+                        className="flex items-center gap-2 rounded-lg border border-emerald-700 bg-emerald-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-all hover:bg-emerald-700"
+                    >
+                        <Download className="h-4 w-4 text-white" />
+                        Download Excel
+                    </button>
+
                     {role !== "auditor" && (
                         <button
                             onClick={() => setShowModal(true)}
-                            className="flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 shadow-sm"
+                            className="flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 shadow-sm transition-all"
                         >
                             <Plus className="h-4 w-4" />
                             Log Update
@@ -477,7 +686,7 @@ export default function UpdateHistoryPage() {
                                     <td className="px-4 py-3 text-slate-600 text-xs">{log.location}{log.district ? ` · ${log.district}` : ""}{log.block ? ` · ${log.block}` : ""}</td>
                                     <td className="px-4 py-3 text-slate-500 text-xs max-w-[200px] truncate">{log.remarks || "—"}</td>
                                     <td className="px-4 py-3 text-center">
-                                        <button 
+                                        <button
                                             onClick={() => handleViewDetails(log)}
                                             className="p-1.5 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded transition-colors"
                                             title="View Details"
@@ -715,11 +924,25 @@ export default function UpdateHistoryPage() {
                             <h3 className="font-bold text-lg text-slate-800 flex items-center gap-2">
                                 <Info className="h-5 w-5 text-emerald-600" /> Log Entry Details
                             </h3>
-                            <button onClick={() => setSelectedLogForDetails(null)} className="text-slate-400 hover:text-slate-600 text-xl">✕</button>
+                            <div className="flex items-center gap-3">
+                                <button
+                                    onClick={downloadLogDetailsPdfStyled}
+                                    className="flex items-center gap-2 rounded-lg border border-emerald-700 bg-emerald-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-all hover:bg-emerald-700"
+                                >
+                                    <Download className="h-4 w-4 text-white" />
+                                    Download PDF
+                                </button>
+                                <button
+                                    onClick={() => setSelectedLogForDetails(null)}
+                                    className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-500 transition-colors hover:bg-slate-200"
+                                >
+                                    <span className="text-xl leading-none">✕</span>
+                                </button>
+                            </div>
                         </div>
 
                         <div className="p-6 max-h-[75vh] overflow-y-auto space-y-6">
-                            
+
                             {/* General Update Info */}
                             <div>
                                 <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3">Update Information</h4>
@@ -744,7 +967,7 @@ export default function UpdateHistoryPage() {
                                         <p className="text-xs text-slate-500 mb-1">Units Updated</p>
                                         <p className="font-medium text-slate-700">{selectedLogForDetails.unitsUpdated}</p>
                                     </div>
-                                    
+
                                     {(selectedLogForDetails.previousState || selectedLogForDetails.newState) && (
                                         <div className="col-span-2 flex items-center gap-3 p-3 bg-white rounded-md border border-slate-200">
                                             <div className="flex-1">
@@ -758,7 +981,7 @@ export default function UpdateHistoryPage() {
                                             </div>
                                         </div>
                                     )}
-                                    
+
                                     <div className="col-span-2">
                                         <p className="text-xs text-slate-500 mb-1">Description</p>
                                         <p className="text-sm text-slate-700 bg-white p-3 rounded-md border border-slate-200">
@@ -821,7 +1044,7 @@ export default function UpdateHistoryPage() {
                                                     })()}
                                                 </p>
                                             </div>
-                                            
+
                                             {amcDetailsForModal.vendor && amcDetailsForModal.vendor !== "No Active AMC" && amcDetailsForModal.vendor !== "Unknown Vendor (System)" && (
                                                 <div>
                                                     <p className="text-[10px] uppercase text-slate-500 font-semibold">Vendor</p>
@@ -835,7 +1058,7 @@ export default function UpdateHistoryPage() {
                                                     <p className="text-sm text-slate-700">{formatDate(amcDetailsForModal.start)}</p>
                                                 </div>
                                             )}
-                                            
+
                                             {amcDetailsForModal.end && amcDetailsForModal.end !== "-" && (
                                                 <div>
                                                     <p className="text-[10px] uppercase text-slate-500 font-semibold">Contract Expiry</p>
@@ -854,12 +1077,6 @@ export default function UpdateHistoryPage() {
                                 </div>
                             </div>
 
-                        </div>
-                        
-                        <div className="bg-slate-50 border-t border-slate-200 p-4 flex justify-end">
-                            <button onClick={() => setSelectedLogForDetails(null)} className="px-5 py-2 text-sm font-medium bg-white text-slate-600 border border-slate-300 hover:bg-slate-100 rounded-lg shadow-sm">
-                                Close
-                            </button>
                         </div>
                     </div>
                 </div>

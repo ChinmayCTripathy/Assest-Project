@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import PageHeader from "@/app/components/PageHeader";
 import { Card } from "@/app/components/Card";
 import { QrCode, Camera, CameraOff, AlertCircle, RefreshCw } from "lucide-react";
+import { parseAssetQrPayload } from "@/app/lib/asset-qr";
 
 // Dynamic import to avoid SSR issues
 const Scanner = dynamic(
@@ -30,17 +31,7 @@ export default function ScanAssetPage() {
   const handleScan = (detectedCodes: any[]) => {
     if (detectedCodes?.length > 0) {
       const raw = detectedCodes[0].rawValue;
-
-      const lines = raw.split("\n");
-
-      const parsed: any = {};
-
-      lines.forEach((line: string) => {
-        const [key, ...rest] = line.split(":");
-        if (!key || !rest.length) return;
-
-        parsed[key.trim()] = rest.join(":").trim();
-      });
+      const parsed = parseAssetQrPayload(raw);
 
       setAssetDetails(parsed);
       setScannedResult(raw);
@@ -67,6 +58,8 @@ export default function ScanAssetPage() {
 
   const handleManualSearch = () => {
     if (manualCode.trim()) {
+      const parsed = parseAssetQrPayload(manualCode.trim());
+      setAssetDetails(parsed);
       setScannedResult(manualCode.trim());
       setError(null);
       console.log("Manual code:", manualCode.trim());
@@ -195,13 +188,13 @@ export default function ScanAssetPage() {
           {scannedResult ? (
             <div className="w-full max-w-sm space-y-6">
               <div className="rounded-xl bg-green-50 p-6 border border-green-200">
-                <p className="text-lg font-semibold text-green-800">Scan Successful!</p>
+                  <p className="text-lg font-semibold text-green-800">Scan Successful!</p>
                 <div className="mt-4 space-y-2 text-left text-sm text-green-900">
-                  <p><strong>ID:</strong> {assetDetails?.ID}</p>
-                  <p><strong>Name:</strong> {assetDetails?.Name}</p>
-                  <p><strong>Type:</strong> {assetDetails?.Type}</p>
-                  <p><strong>Category:</strong> {assetDetails?.Category}</p>
-                  <p><strong>Value per Unit:</strong> {assetDetails?.["Value per Unit"]}</p>
+                  <p><strong>ID:</strong> {assetDetails?.assetId || "-"}</p>
+                  <p><strong>Name:</strong> {assetDetails?.name || "-"}</p>
+                  <p><strong>Type:</strong> {assetDetails?.type || "-"}</p>
+                  <p><strong>Category:</strong> {assetDetails?.category || "-"}</p>
+                  <p><strong>Value per Unit:</strong> {assetDetails?.value || "-"}</p>
                 </div>
 
               </div>

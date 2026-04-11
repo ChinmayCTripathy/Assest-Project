@@ -7,6 +7,7 @@ import PageHeader from "@/app/components/PageHeader";
 import { Card } from "@/app/components/Card";
 import { Camera, CameraOff, AlertCircle, QrCode, Download } from "lucide-react";
 import QRCode from "qrcode";
+import { buildAssetQrPayload, parseAssetQrPayload } from "@/app/lib/asset-qr";
 
 const Scanner = dynamic(
   () => import("@yudiel/react-qr-scanner").then((mod) => mod.Scanner),
@@ -115,19 +116,17 @@ export default function AddAssetPage() {
       const generateQR = async () => {
         if (!form.assetId && !form.name) return;
 
-        const qrData = [
-          form.assetId ? `ID: ${form.assetId}` : "",
-          form.name ? `Name: ${form.name}` : "",
-          form.type ? `Type: ${form.type}` : "",
-          form.category ? `Category: ${form.category}` : "",
-          form.serialNumber ? `Serial: ${form.serialNumber}` : "",
-          form.location ? `Location: ${form.location}` : "",
-          form.status ? `Status: ${form.status}` : "",
-          form.value ? `Value per Unit: ₹${form.value}` : "",
-          form.quantity ? `Quantity: ${form.quantity}` : "",
-        ]
-          .filter(Boolean)
-          .join("\n");
+        const qrData = buildAssetQrPayload({
+          assetId: form.assetId,
+          name: form.name,
+          type: form.type,
+          category: form.category,
+          serialNumber: form.serialNumber,
+          location: form.location,
+          status: form.status,
+          value: form.value,
+          quantity: form.quantity,
+        });
 
         const canvas = qrCanvasRef.current;
         if (canvas) {
@@ -224,8 +223,23 @@ export default function AddAssetPage() {
   const handleScan = useCallback((detectedCodes: any[]) => {
     if (detectedCodes && detectedCodes.length > 0) {
       const rawText = detectedCodes[0].rawValue.trim();
-      let scannedData: Partial<typeof form> = {};
-      const feedback: string[] = [];
+      const parsed = parseAssetQrPayload(rawText);
+      const scannedData: Partial<typeof form> = {};
+
+      if (parsed.assetId) scannedData.assetId = parsed.assetId;
+      if (parsed.name) scannedData.name = parsed.name;
+      if (parsed.type) scannedData.type = parsed.type;
+      if (parsed.category) scannedData.category = parsed.category;
+      if (parsed.location) scannedData.location = parsed.location;
+      if (parsed.status) scannedData.status = parsed.status;
+      if (parsed.serialNumber) scannedData.serialNumber = parsed.serialNumber;
+      if (parsed.quantity) scannedData.quantity = parsed.quantity;
+      if (parsed.value) {
+        const cleanValue = parsed.value.replace(/[^\d.]/g, "").trim();
+        if (!isNaN(Number(cleanValue))) {
+          scannedData.value = cleanValue;
+        }
+      }
 
       try {
         const json = JSON.parse(rawText);
@@ -305,15 +319,17 @@ export default function AddAssetPage() {
     const canvas = targetCanvas ?? qrCanvasRef.current;
     if (!canvas) return;
 
-    const qrData = [
-      form.assetId ? `ID: ${form.assetId}` : "",
-      form.name ? `Name: ${form.name}` : "",
-      form.type ? `Type: ${form.type}` : "",
-      form.category ? `Category: ${form.category}` : "",
-      form.value ? `Value per Unit: ₹${form.value}` : "",
-    ]
-      .filter(Boolean)
-      .join("\n");
+    const qrData = buildAssetQrPayload({
+      assetId: form.assetId,
+      name: form.name,
+      type: form.type,
+      category: form.category,
+      serialNumber: form.serialNumber,
+      location: form.location,
+      status: form.status,
+      value: form.value,
+      quantity: form.quantity,
+    });
 
     await QRCode.toCanvas(canvas, qrData, {
       width: 400,
