@@ -34,6 +34,8 @@ export default function OverstockAlertsPage() {
   const [remark, setRemark] = useState("");
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
   const [enterLocation, setEnterLocation] = useState("");
+  const [warehouseItems, setWarehouseItems] = useState<any[]>([]);
+  const [selectedLocationDropdown, setSelectedLocationDropdown] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
 
@@ -156,6 +158,27 @@ export default function OverstockAlertsPage() {
     if (base) load();
   }, [base]);
 
+  // Load warehouse data for locations and statuses
+  useEffect(() => {
+    const loadWarehouse = async () => {
+      try {
+        const token = sessionStorage.getItem("token") || localStorage.getItem("token");
+        const res = await fetch(`${base}/inventory/warehouse`, {
+          headers: {
+            "ngrok-skip-browser-warning": "true",
+            ...(token ? { "Authorization": `Bearer ${token}` } : {})
+          },
+        });
+        if (!res.ok) throw new Error("Failed to load warehouse inventory");
+        const data = await res.json();
+        setWarehouseItems(data || []);
+      } catch (err) {
+        console.error("Failed to load warehouse data:", err);
+      }
+    };
+    if (base) loadWarehouse();
+  }, [base]);
+
   // Search filter (includes category)
   useEffect(() => {
     if (!searchQuery.trim()) {
@@ -172,11 +195,83 @@ export default function OverstockAlertsPage() {
     setFilteredItems(results);
   }, [searchQuery, items]);
 
+  // Find all distinct locations in warehouse inventory, excluding the selectedItem's current location
+  const otherLocs = selectedItem
+    ? Array.from(
+        new Set(
+          warehouseItems
+            .map((i) => i.location)
+            .filter((loc) => loc && loc !== selectedItem.location)
+        )
+      )
+    : [];
+
+  const getStatusForLocation = (locName: string) => {
+    if (!selectedItem) return "no-stock";
+    const matches = warehouseItems.filter(
+      (i) =>
+        i.location === locName &&
+        i.name.toLowerCase() === selectedItem.name.toLowerCase()
+    );
+    if (matches.length === 0) return "no-stock";
+    
+    const totalQty = matches.reduce((sum, i) => sum + (i.quantity || 0), 0);
+    const minLevel = matches[0].minLevel ?? matches[0].minRequired ?? 0;
+    const maxLimit = matches[0].maxLimit ?? 0;
+
+    if (totalQty === 0) return "no-stock";
+    if (totalQty < minLevel) return "low-stock";
+    if (maxLimit > 0 && totalQty > maxLimit) return "overstocked";
+    return "in-stock";
+  };
+
+  const formatStatusLabel = (status: string) => {
+    if (status === "in-stock") return "In Stock";
+    if (status === "no-stock") return "No Stock";
+    if (status === "low-stock") return "Low Stock";
+    if (status === "overstocked") return "Overstocked";
+    return status;
+  };
+
+  const handleLocationSelect = (loc: string) => {
+    setSelectedLocationDropdown(loc);
+    if (loc === "other") {
+      setEnterLocation("");
+      setToDistrict("");
+      setToBlock("");
+      return;
+    }
+
+    setEnterLocation(loc);
+
+    // Auto-parse district and block
+    const matchedDistrict = districts.find(d => 
+      loc.toLowerCase().includes(d.toLowerCase())
+    );
+    if (matchedDistrict) {
+      setToDistrict(matchedDistrict);
+      const blocks = blocksByDistrict[matchedDistrict] || [];
+      const matchedBlock = blocks.find(b => 
+        loc.toLowerCase().includes(b.toLowerCase())
+      );
+      if (matchedBlock) {
+        setToBlock(matchedBlock);
+      } else {
+        setToBlock("");
+      }
+    } else {
+      setToDistrict("");
+      setToBlock("");
+    }
+  };
+
   const openModal = (item: any) => {
     setSelectedItem(item);
     setFromLocation(item.location || "");
     setToDistrict("");
     setToBlock("");
+    setSelectedLocationDropdown("");
+    setEnterLocation("");
     setDate(new Date().toISOString().split("T")[0]);
     setItemName(item.name);
     setQuantity(String(item.currentStock - item.maxLimit)); // Overstock amount
@@ -199,7 +294,8 @@ export default function OverstockAlertsPage() {
       !toDistrict ||
       !toBlock ||
       !quantity.trim() ||
-      !date
+      !date ||
+      !enterLocation.trim()
     ) {
       setMessage("Please fill all required fields.");
       return;
@@ -223,7 +319,7 @@ export default function OverstockAlertsPage() {
         name: itemName.trim(),
         quantity: qty,
         fromLocation: fromLocation.trim(),
-        toLocation: `${toDistrict} - ${toBlock}`,
+        toLocation: enterLocation.trim(),
         toDistrict,
         toBlock,
         initiatedBy: initiatedBy.trim() || "Unknown",
@@ -492,19 +588,44 @@ export default function OverstockAlertsPage() {
                 />
               </div>
 
-              {/* Enter Location */}
+              {/* Select Location Dropdown */}
               <div>
                 <label className="block font-semibold text-slate-700 mb-0.5">
-                  Enter Location
+                  Select Location *
                 </label>
-                <input
-                  type="text"
-                  value={enterLocation}
-                  onChange={(e) => setEnterLocation(e.target.value)}
-                  placeholder="Enter specific location"
-                  className="w-full px-2.5 py-1.5 rounded border border-slate-300 focus:ring-1 focus:ring-amber-500"
-                />
+                <select
+                  value={selectedLocationDropdown}
+                  onChange={(e) => handleLocationSelect(e.target.value)}
+                  className="w-full px-2.5 py-1.5 rounded border border-slate-300 focus:ring-1 focus:ring-amber-500 bg-white"
+                >
+                  <option value="">Select Destination</option>
+                  {otherLocs.map((loc) => {
+                    const status = getStatusForLocation(loc);
+                    return (
+                      <option key={loc} value={loc}>
+                        {loc} ({formatStatusLabel(status)})
+                      </option>
+                    );
+                  })}
+                  <option value="other">Other (Enter manually)</option>
+                </select>
               </div>
+
+              {/* Enter Custom Location */}
+              {selectedLocationDropdown === "other" && (
+                <div className="col-span-2">
+                  <label className="block font-semibold text-slate-700 mb-0.5">
+                    Enter Custom Location *
+                  </label>
+                  <input
+                    type="text"
+                    value={enterLocation}
+                    onChange={(e) => setEnterLocation(e.target.value)}
+                    placeholder="Enter specific location name"
+                    className="w-full px-2.5 py-1.5 rounded border border-slate-300 focus:ring-1 focus:ring-amber-500"
+                  />
+                </div>
+              )}
 
               {/* To District */}
               <div>
