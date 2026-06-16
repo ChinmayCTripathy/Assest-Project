@@ -1,4 +1,14 @@
-import { LayoutDashboard, Boxes, Warehouse, LineChart, Bot, FileText, Settings } from "lucide-react";
+import {
+  LayoutDashboard,
+  Boxes,
+  Warehouse,
+  LineChart,
+  Bot,
+  FileText,
+  Settings,
+  Video,
+  ShoppingCart
+} from "lucide-react";
 
 export type NavItem = { label: string; href: string; icon?: any };
 export type NavGroup = { label: string; icon?: any; items: NavItem[]; href?: string };
@@ -16,6 +26,7 @@ export const navGroups: NavGroup[] = [
     items: [
       { label: "Asset List", href: "/admin/asset-list" },
       { label: "Scan Asset", href: "/admin/scan-asset" },
+      { label: "Asset Tracking", href: "/admin/asset-tracking" },
       { label: "Movement History", href: "/admin/movement-history" },
       { label: "Update History", href: "/admin/update-history" },
       { label: "Challan History", href: "/admin/challans" },
@@ -38,6 +49,21 @@ export const navGroups: NavGroup[] = [
       { label: "Overstock Alerts", href: "/admin/inventory/overstock-alerts" },
       { label: "Purchase Orders", href: "/admin/purchase-orders" },
     ],
+  },
+  {
+    label: "Procurement",
+    icon: ShoppingCart,
+    items: [
+      { label: "Asset Requisition", href: "/admin/procurement/requisitions" },
+      { label: "Asset Procurement", href: "/admin/procurement/procurement" },
+      { label: "Contract Evaluation", href: "/admin/procurement/contracts" },
+    ],
+  },
+  {
+    label: "Meetings",
+    icon: Video,
+    href: "/admin/meetings",
+    items: [],
   },
   {
     label: "AI Analytics",
