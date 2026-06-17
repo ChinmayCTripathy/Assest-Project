@@ -46,6 +46,11 @@ type LocationStat = {
   maintenance: number;
   storage: number;
   total: number;
+  addedDetails: {
+    date: string;
+    quantity: number;
+    status: string;
+  }[];
 };
 
 type MovementHist = {
@@ -448,11 +453,26 @@ export default function ProcurementReviewPage() {
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                           {reqContext.locations.map((loc, idx) => (
                             <div key={idx} className="bg-white p-3 rounded-xl border border-slate-200/60 shadow-sm flex flex-col justify-between gap-2 text-xs">
-                              <span className="font-bold text-slate-800 flex items-center gap-1">
-                                <Building className="h-3.5 w-3.5 text-slate-400" />
-                                {loc.location}
-                              </span>
-                              <div className="grid grid-cols-3 gap-1 text-[10px] font-bold text-center">
+                              <div>
+                                <span className="font-bold text-slate-800 flex items-center gap-1">
+                                  <Building className="h-3.5 w-3.5 text-slate-400" />
+                                  {loc.location}
+                                </span>
+                                
+                                {loc.addedDetails && loc.addedDetails.length > 0 && (
+                                  <div className="mt-2 space-y-1 bg-slate-50/50 p-2 rounded-lg border border-slate-100">
+                                    <span className="text-[8.5px] font-bold text-slate-400 uppercase tracking-wider block">Registration History</span>
+                                    {loc.addedDetails.map((det, detIdx) => (
+                                      <div key={detIdx} className="flex justify-between items-center text-[10px] text-slate-500">
+                                        <span className="font-medium">{det.quantity} qty ({det.status})</span>
+                                        <span className="font-bold text-slate-600">{det.date}</span>
+                                      </div>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+                              
+                              <div className="grid grid-cols-3 gap-1 text-[10px] font-bold text-center mt-1">
                                 <div className="bg-emerald-50 text-emerald-700 p-1 rounded">
                                   <span>{loc.active}</span>
                                   <span className="block text-[8px] font-normal opacity-70">Active</span>
