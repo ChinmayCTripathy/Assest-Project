@@ -132,7 +132,7 @@ export default function WarehouseInventoryPage() {
           name: row.name,
           category: row.category,
           unit: row.unit,
-          value: Number(row.value) || 0,
+          value: 0,
           totalQuantity: 0,
           locations: [],
           representativeRow: row,

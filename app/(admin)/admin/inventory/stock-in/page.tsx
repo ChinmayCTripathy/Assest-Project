@@ -496,11 +496,14 @@ export default function StockInPage() {
       const userEmail = sessionStorage.getItem("userEmail") || localStorage.getItem("userEmail") || "";
       const userRole = sessionStorage.getItem("userRole") || localStorage.getItem("userRole") || "";
       const userLevel = sessionStorage.getItem("userLevel") || localStorage.getItem("userLevel") || "";
-      await fetch(`${base}/inventory/stock-in`, {
+      const token = sessionStorage.getItem("token") || localStorage.getItem("token");
+      
+      const res = await fetch(`${base}/inventory/stock-in`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           "ngrok-skip-browser-warning": "true",
+          ...(token ? { "Authorization": `Bearer ${token}` } : {}),
           ...(userEmail ? { "x-user-email": userEmail } : {}),
           ...(userRole ? { "x-user-role": userRole } : {}),
           ...(userLevel ? { "x-user-level": userLevel } : {}),
@@ -528,11 +531,21 @@ export default function StockInPage() {
           })),
         }),
       });
+
+      if (!res.ok) {
+        const errorData = await res.json().catch(() => ({}));
+        throw new Error(errorData.error || "Failed to record stock in");
+      }
+
       setMessage("Stock in recorded successfully.");
       setItems([createItem()]);
       setReceipt({ receiptDate: "", vendorName: "", vendorContact: "", invoiceNumber: "", warehouseLocation: "" });
-    } catch (err) {
-      setMessage("Failed to record stock in");
+      
+      setTimeout(() => {
+        router.push("/admin/inventory/warehouse-inventory");
+      }, 1500);
+    } catch (err: any) {
+      setFormError(err.message || "Failed to record stock in");
     } finally {
       setSaving(false);
     }

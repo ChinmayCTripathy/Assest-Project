@@ -2,10 +2,10 @@
 
 import { useEffect, useState, useRef } from "react";
 import { createPortal } from "react-dom";
-import { Bell, Menu, X, ChevronDown, LogOut, Settings } from "lucide-react";
+import { Bell, Menu, X, ChevronDown, LogOut, Settings, Bot } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import assetLogo from "./asset_logo.jpeg";
 
 import PatientLoadUploadModal from "./PatientLoadUploadModal";
@@ -25,13 +25,14 @@ export default function TopbarAdmin({
   onLogout: () => void;
 }) {
   const pathname = usePathname();
+  const router = useRouter();
   const [userName, setUserName] = useState("Admin User");
   const [userRoleLabel, setUserRoleLabel] = useState("Admin");
   const [userEmail, setUserEmail] = useState("user@osmcl.com");
   const [showNotifications, setShowNotifications] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
-  const [notifications, setNotifications] = useState<{ timestamp: string; action: string; details: string; type?: string }[]>([]);
-  const [selectedNotification, setSelectedNotification] = useState<{ timestamp: string; action: string; details: string; type?: string } | null>(null);
+  const [notifications, setNotifications] = useState<{ timestamp: string; action: string; details: string; type?: string; href?: string }[]>([]);
+  const [selectedNotification, setSelectedNotification] = useState<{ timestamp: string; action: string; details: string; type?: string; href?: string } | null>(null);
   const [showUploadModal, setShowUploadModal] = useState(false);
   const [mounted, setMounted] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -92,24 +93,53 @@ export default function TopbarAdmin({
     checkPatientLoad();
   }, []);
 
+  // Check AI Analytics Notifications on mount
+  useEffect(() => {
+    const checkAiNotifications = async () => {
+      try {
+        const token = sessionStorage.getItem("token") || localStorage.getItem("token");
+        const base = (process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:4000/api").replace(/\/+$/g, "");
+        const res = await fetch(`${base}/analytics/notification-summary`, {
+          headers: {
+            "ngrok-skip-browser-warning": "true",
+            "Authorization": `Bearer ${token}`,
+          },
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (Array.isArray(data) && data.length > 0) {
+            setNotifications(prev => {
+              const nonAi = prev.filter(n => !['amc_expiry', 'maintenance_prediction', 'demand_forecast', 'inventory_expiry'].includes(n.type || ''));
+              return [...data, ...nonAi];
+            });
+          }
+        }
+      } catch (err) {
+        console.error("Failed to fetch AI notifications:", err);
+      }
+    };
+    checkAiNotifications();
+  }, []);
+
   useEffect(() => {
     if (!showNotifications) return;
     const load = async () => {
       try {
+        const token = sessionStorage.getItem("token") || localStorage.getItem("token");
         const base = (process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:4000/api").replace(/\/+$/g, "");
         const res = await fetch(`${base}/audit/log`, {
           headers: {
             "ngrok-skip-browser-warning": "true",
-            "Authorization": `Bearer ${localStorage.getItem("token")}`,
+            "Authorization": `Bearer ${token}`,
           },
         });
         if (!res.ok) throw new Error("Failed to load notifications");
         const data = await res.json();
 
-        // Merge audit logs with local high-priority notifications (like patient load)
+        // Merge audit logs with existing special/AI notifications
         setNotifications(prev => {
-          const systemNotes = prev.filter(n => n.type === "patient_load_missing");
-          return [...systemNotes, ...((data || []).slice(0, 5))];
+          const specialNotes = prev.filter(n => ['patient_load_missing', 'amc_expiry', 'maintenance_prediction', 'demand_forecast', 'inventory_expiry'].includes(n.type || ''));
+          return [...specialNotes, ...((data || []).slice(0, 5))];
         });
       } catch (err) {
         console.error(err);
@@ -144,6 +174,9 @@ export default function TopbarAdmin({
     if (n.type === "patient_load_missing") {
       setShowUploadModal(true);
       setShowNotifications(false);
+    } else if (n.href) {
+      router.push(n.href);
+      setShowNotifications(false);
     } else {
       setSelectedNotification(n);
     }
@@ -175,7 +208,7 @@ export default function TopbarAdmin({
                 className="relative rounded-full border border-slate-200 bg-white p-2 text-slate-600 shadow-sm hover:border-brand-500 hover:text-brand-600"
               >
                 <Bell className="h-5 w-5" />
-                {notifications.some(n => n.type === 'patient_load_missing') && <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-rose-500 animate-pulse"></span>}
+                {notifications.some(n => ['patient_load_missing', 'amc_expiry', 'maintenance_prediction', 'demand_forecast', 'inventory_expiry'].includes(n.type || '')) && <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-rose-500 animate-pulse"></span>}
               </button>
               {/* Mobile dropdown content same as desktop... omitted for brevity in replace, but will try to keep structure */}
               {showNotifications && (
@@ -187,21 +220,33 @@ export default function TopbarAdmin({
                   </div>
                   {notifications.length === 0 ? <p className="text-xs text-slate-500">No recent activity.</p> : (
                     <ul className="space-y-2">
-                      {notifications.map((n, i) => (
-                        <li
-                          key={`${n.timestamp}-${n.action}-${i}`}
-                          className={`rounded-lg px-3 py-2 text-xs hover:bg-slate-100 cursor-pointer ${n.type === 'patient_load_missing' ? 'bg-rose-50 border border-rose-100' : 'bg-slate-50 text-slate-700'}`}
-                          onClick={() => handleNotificationClick(n)}
-                        >
-                          <div className="flex items-center gap-2">
-                            {n.type === 'patient_load_missing' && <UploadCloud size={14} className="text-rose-600" />}
-                            <p className={`font-semibold ${n.type === 'patient_load_missing' ? 'text-rose-700' : 'text-slate-800'}`}>{n.action}</p>
-                          </div>
-                          <p className="line-clamp-2">{n.details}</p>
-                          <p className="text-[10px] text-slate-500">{new Date(n.timestamp).toLocaleString()}</p>
-                          {n.type === 'patient_load_missing' && <span className="text-xs font-bold text-blue-600 mt-1 block">Click to Upload</span>}
-                        </li>
-                      ))}
+                      {notifications.map((n, i) => {
+                        const isPatientLoad = n.type === 'patient_load_missing';
+                        const isAi = ['amc_expiry', 'maintenance_prediction', 'demand_forecast', 'inventory_expiry'].includes(n.type || '');
+                        const bgClass = isPatientLoad
+                          ? 'bg-rose-50 border border-rose-100 text-rose-700'
+                          : isAi
+                          ? 'bg-indigo-50 border border-indigo-100 text-indigo-700 font-medium'
+                          : 'bg-slate-50 text-slate-700';
+
+                        return (
+                          <li
+                            key={`${n.timestamp}-${n.action}-${i}`}
+                            className={`rounded-lg px-3 py-2 text-xs hover:bg-slate-100 cursor-pointer ${bgClass}`}
+                            onClick={() => handleNotificationClick(n)}
+                          >
+                            <div className="flex items-center gap-2">
+                              {isPatientLoad && <UploadCloud size={14} className="text-rose-600" />}
+                              {isAi && <Bot size={14} className="text-indigo-600 animate-bounce" />}
+                              <p className={`font-semibold ${isPatientLoad ? 'text-rose-700' : isAi ? 'text-indigo-800' : 'text-slate-800'}`}>{n.action}</p>
+                            </div>
+                            <p className="line-clamp-2 mt-1">{n.details}</p>
+                            <p className="text-[10px] text-slate-400 mt-1">{new Date(n.timestamp).toLocaleString()}</p>
+                            {isPatientLoad && <span className="text-[10px] font-bold text-blue-600 mt-1 block">Click to Upload</span>}
+                            {isAi && n.href && <span className="text-[10px] font-bold text-indigo-600 mt-1 block">Click to View Analytics</span>}
+                          </li>
+                        );
+                      })}
                     </ul>
                   )}
                 </div>
@@ -218,7 +263,7 @@ export default function TopbarAdmin({
               className="relative rounded-full border border-slate-200 bg-white p-2 text-slate-600 shadow-sm hover:border-brand-500 hover:text-brand-600"
             >
               <Bell className="h-5 w-5" />
-              {notifications.some(n => n.type === 'patient_load_missing') && <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-rose-500 animate-pulse"></span>}
+              {notifications.some(n => ['patient_load_missing', 'amc_expiry', 'maintenance_prediction', 'demand_forecast', 'inventory_expiry'].includes(n.type || '')) && <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-rose-500 animate-pulse"></span>}
             </button>
 
             {showNotifications && (
@@ -239,23 +284,35 @@ export default function TopbarAdmin({
                   <p className="text-xs text-slate-500">No recent activity.</p>
                 ) : (
                   <ul className="space-y-2">
-                    {notifications.map((n, i) => (
-                      <li
-                        key={`${n.timestamp}-${n.action}-${i}`}
-                        className={`rounded-lg px-3 py-2 text-xs hover:bg-slate-100 cursor-pointer ${n.type === 'patient_load_missing' ? 'bg-rose-50 border border-rose-100' : 'bg-slate-50 text-slate-700'}`}
-                        onClick={() => handleNotificationClick(n)}
-                      >
-                        <div className="flex items-center gap-2">
-                          {n.type === 'patient_load_missing' && <UploadCloud size={14} className="text-rose-600" />}
-                          <p className={`font-semibold ${n.type === 'patient_load_missing' ? 'text-rose-700' : 'text-slate-800'}`}>{n.action}</p>
-                        </div>
-                        <p className="line-clamp-2">{n.details}</p>
-                        <p className="text-[10px] text-slate-500">
-                          {new Date(n.timestamp).toLocaleString()}
-                        </p>
-                        {n.type === 'patient_load_missing' && <span className="text-xs font-bold text-blue-600 mt-1 block">Click to Upload</span>}
-                      </li>
-                    ))}
+                    {notifications.map((n, i) => {
+                      const isPatientLoad = n.type === 'patient_load_missing';
+                      const isAi = ['amc_expiry', 'maintenance_prediction', 'demand_forecast', 'inventory_expiry'].includes(n.type || '');
+                      const bgClass = isPatientLoad
+                        ? 'bg-rose-50 border border-rose-100 text-rose-700'
+                        : isAi
+                        ? 'bg-indigo-50 border border-indigo-100 text-indigo-700 font-medium'
+                        : 'bg-slate-50 text-slate-700';
+
+                      return (
+                        <li
+                          key={`${n.timestamp}-${n.action}-${i}`}
+                          className={`rounded-lg px-3 py-2 text-xs hover:bg-slate-100 cursor-pointer ${bgClass}`}
+                          onClick={() => handleNotificationClick(n)}
+                        >
+                          <div className="flex items-center gap-2">
+                            {isPatientLoad && <UploadCloud size={14} className="text-rose-600" />}
+                            {isAi && <Bot size={14} className="text-indigo-600 animate-bounce" />}
+                            <p className={`font-semibold ${isPatientLoad ? 'text-rose-700' : isAi ? 'text-indigo-800' : 'text-slate-800'}`}>{n.action}</p>
+                          </div>
+                          <p className="line-clamp-2 mt-1">{n.details}</p>
+                          <p className="text-[10px] text-slate-400 mt-1">
+                            {new Date(n.timestamp).toLocaleString()}
+                          </p>
+                          {isPatientLoad && <span className="text-[10px] font-bold text-blue-600 mt-1 block">Click to Upload</span>}
+                          {isAi && n.href && <span className="text-[10px] font-bold text-indigo-600 mt-1 block">Click to View Analytics</span>}
+                        </li>
+                      );
+                    })}
                   </ul>
                 )}
               </div>

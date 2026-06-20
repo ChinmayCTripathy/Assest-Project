@@ -151,12 +151,12 @@ export default function MovementHistoryPage() {
         if (!res.ok) throw new Error("Failed to load movements");
         const data = await res.json();
         setBundles(data || []);
-        // if (assetIdParam && data?.length) {
-        //   const exists = data.find((b: any) => b.assetId === assetIdParam);
-        //   setOpenId(exists ? assetIdParam : data[0]?.assetId || null);
-        // } else if (data?.length) {
-        //   setOpenId(data[0].assetId);
-        // }
+        if (assetIdParam && data?.length) {
+          const exists = data.find((b: any) => b.assetId === assetIdParam);
+          setOpenId(exists ? assetIdParam : data[0]?.assetId || null);
+        } else if (data?.length) {
+          setOpenId(data[0].assetId);
+        }
       } catch (err: any) {
         setError(err.message || "Failed to load movement history");
       } finally {
