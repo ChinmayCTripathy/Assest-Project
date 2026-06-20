@@ -212,14 +212,14 @@ export default function TopbarAdmin({
               </button>
               {/* Mobile dropdown content same as desktop... omitted for brevity in replace, but will try to keep structure */}
               {showNotifications && (
-                <div ref={dropdownRef} className="absolute right-0 mt-2 w-72 rounded-2xl border border-slate-200 bg-white p-3 shadow-xl z-50">
+                <div ref={dropdownRef} className="absolute right-0 mt-2 w-[calc(100vw-2rem)] sm:w-96 md:w-[420px] rounded-2xl border border-slate-200 bg-white p-3 shadow-xl z-50">
                   {/* ... header ... */}
                   <div className="mb-2 flex items-center justify-between">
                     <p className="text-sm font-semibold text-slate-800">Notifications</p>
                     <button onClick={() => setShowNotifications(false)} className="text-xs font-semibold text-slate-500 hover:text-slate-700">Close</button>
                   </div>
                   {notifications.length === 0 ? <p className="text-xs text-slate-500">No recent activity.</p> : (
-                    <ul className="space-y-2">
+                    <ul className="space-y-2 max-h-[360px] overflow-y-auto pr-1">
                       {notifications.map((n, i) => {
                         const isPatientLoad = n.type === 'patient_load_missing';
                         const isAi = ['amc_expiry', 'maintenance_prediction', 'demand_forecast', 'inventory_expiry'].includes(n.type || '');
@@ -269,7 +269,7 @@ export default function TopbarAdmin({
             {showNotifications && (
               <div
                 ref={dropdownRef}
-                className="absolute right-0 mt-2 w-72 rounded-2xl border border-slate-200 bg-white p-3 shadow-xl z-50"
+                className="absolute right-0 mt-2 w-96 md:w-[440px] rounded-2xl border border-slate-200 bg-white p-3 shadow-xl z-50"
               >
                 <div className="mb-2 flex items-center justify-between">
                   <p className="text-sm font-semibold text-slate-800">Notifications</p>
@@ -283,7 +283,7 @@ export default function TopbarAdmin({
                 {notifications.length === 0 ? (
                   <p className="text-xs text-slate-500">No recent activity.</p>
                 ) : (
-                  <ul className="space-y-2">
+                  <ul className="space-y-2 max-h-[480px] overflow-y-auto pr-1">
                     {notifications.map((n, i) => {
                       const isPatientLoad = n.type === 'patient_load_missing';
                       const isAi = ['amc_expiry', 'maintenance_prediction', 'demand_forecast', 'inventory_expiry'].includes(n.type || '');

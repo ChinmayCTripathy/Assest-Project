@@ -34,6 +34,7 @@ type StockInItem = StockInBaseItem & {
 export default function StockInPage() {
   const router = useRouter();
   const base = process.env.NEXT_PUBLIC_BACKEND_URL || "";
+  const generateInvoiceNumber = () => `INV-${Date.now()}`;
   const createItem = (): StockInItem => ({
     ...(stockInDefaultItem as StockInBaseItem),
     isExisting: false,
@@ -49,7 +50,7 @@ export default function StockInPage() {
     receiptDate: "",
     vendorName: "",
     vendorContact: "",
-    invoiceNumber: "",
+    invoiceNumber: generateInvoiceNumber(),
     warehouseLocation: "",
   });
   const [saving, setSaving] = useState(false);
@@ -539,7 +540,7 @@ export default function StockInPage() {
 
       setMessage("Stock in recorded successfully.");
       setItems([createItem()]);
-      setReceipt({ receiptDate: "", vendorName: "", vendorContact: "", invoiceNumber: "", warehouseLocation: "" });
+      setReceipt({ receiptDate: "", vendorName: "", vendorContact: "", invoiceNumber: generateInvoiceNumber(), warehouseLocation: "" });
       
       setTimeout(() => {
         router.push("/admin/inventory/warehouse-inventory");
@@ -835,9 +836,12 @@ export default function StockInPage() {
                   </div>
                 ) : (
                   <input
-                    className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                    className={`mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm ${
+                      field.key === "invoiceNumber" ? "bg-slate-50 text-slate-500 font-mono" : ""
+                    }`}
                     placeholder={field.placeholder}
                     value={(receipt as any)[field.key]}
+                    readOnly={field.key === "invoiceNumber"}
                     onChange={(e) => setReceipt((prev) => ({ ...prev, [field.key]: e.target.value }))}
                   />
                 )}
@@ -865,7 +869,7 @@ export default function StockInPage() {
                     receiptDate: "",
                     vendorName: "",
                     vendorContact: "",
-                    invoiceNumber: "",
+                    invoiceNumber: generateInvoiceNumber(),
                     warehouseLocation: "",
                   });
                   setItems([createItem()]); // Reset items to single default item
