@@ -358,7 +358,7 @@ export default function MeetingDetailPage({ params }: { params: Promise<{ id: st
   };
 
   const getUniqueSpeakers = () => {
-    if (!meeting) return [];
+    if (!meeting || !meeting.transcriptSegments) return [];
     const speakers = meeting.transcriptSegments.map(s => s.speaker);
     return Array.from(new Set(speakers));
   };
@@ -411,6 +411,12 @@ export default function MeetingDetailPage({ params }: { params: Promise<{ id: st
   }
 
   const uniqueSpeakers = getUniqueSpeakers();
+  const hasSpeakersMapped = uniqueSpeakers.length === 0 || (
+    meeting &&
+    meeting.speakerMap &&
+    Object.keys(meeting.speakerMap).length > 0 &&
+    uniqueSpeakers.every(spk => meeting.speakerMap && meeting.speakerMap[spk] && meeting.speakerMap[spk] !== "")
+  );
 
   return (
     <div className="space-y-6">
@@ -485,7 +491,7 @@ export default function MeetingDetailPage({ params }: { params: Promise<{ id: st
                       className="text-xs font-medium bg-transparent border border-slate-200 rounded px-2 py-1 outline-none focus:border-indigo-500"
                     >
                       <option value="">Identify speaker...</option>
-                      {meeting.participants.map((p, idx) => (
+                      {(meeting.participants || []).map((p, idx) => (
                         <option key={idx} value={p}>{p}</option>
                       ))}
                     </select>
@@ -529,13 +535,13 @@ export default function MeetingDetailPage({ params }: { params: Promise<{ id: st
                     <p className="text-xs text-slate-400 mt-1">Parsing conversation segments and mapping unique voices. This might take a few moments.</p>
                   </div>
                 </div>
-              ) : meeting.transcriptSegments.length === 0 ? (
+              ) : (!meeting.transcriptSegments || meeting.transcriptSegments.length === 0) ? (
                 <div className="h-full flex items-center justify-center text-slate-400 italic text-sm">
                   Transcript is empty.
                 </div>
               ) : (
                 <div className="space-y-4 relative before:absolute before:inset-y-0 before:left-7 before:w-0.5 before:bg-slate-100">
-                  {meeting.transcriptSegments.map((seg, idx) => {
+                  {(meeting.transcriptSegments || []).map((seg, idx) => {
                     const speakerLabel = seg.speakerName || seg.speaker;
                     const speakerBadgeColor = getSpeakerColor(seg.speaker);
                     return (
@@ -610,16 +616,22 @@ export default function MeetingDetailPage({ params }: { params: Promise<{ id: st
                 </div>
                 <div className="flex-1">
                   <h4 className="text-sm font-semibold text-slate-900">MOM & Summary Generation</h4>
-                  <p className="text-xs text-slate-500 mt-0.5">Extract action items, decisions, and overview via Gemini.</p>
+                  <p className="text-xs text-slate-500 mt-0.5">Extract action items, decisions, and overview.</p>
                   {(meeting.status === "transcribed" || meeting.status === "summarized") && (
-                    <button
-                      onClick={handleSummarize}
-                      disabled={actionLoading}
-                      className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 text-xs font-semibold shadow-sm transition"
-                    >
-                      {actionLoading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                      Generate Summary & MOM
-                    </button>
+                    hasSpeakersMapped ? (
+                      <button
+                        onClick={handleSummarize}
+                        disabled={actionLoading}
+                        className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 text-xs font-semibold shadow-sm transition"
+                      >
+                        {actionLoading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                        Generate Summary & MOM
+                      </button>
+                    ) : (
+                      <p className="text-xs text-amber-600 font-semibold mt-3 bg-amber-50/50 border border-amber-200/60 p-2.5 rounded-lg">
+                        ⚠️ Please select and "Confirm Speakers" to enable Summary & MOM generation.
+                      </p>
+                    )
                   )}
                 </div>
               </div>
