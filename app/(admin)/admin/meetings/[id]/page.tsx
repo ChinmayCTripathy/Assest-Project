@@ -550,7 +550,7 @@ export default function MeetingDetailPage({ params }: { params: Promise<{ id: st
                         <div className={`z-10 h-14 w-14 rounded-full flex flex-col items-center justify-center text-[10px] font-bold border shadow-sm shrink-0 bg-white ${speakerBadgeColor}`}>
                           <span>{getSpeakerAvatarLabel(speakerLabel)}</span>
                           <span className="text-[8px] font-normal opacity-70">
-                            {seg.start.toFixed(1)}s
+                            {Number(seg.start).toFixed(1)}s
                           </span>
                         </div>
 
@@ -561,7 +561,7 @@ export default function MeetingDetailPage({ params }: { params: Promise<{ id: st
                               {speakerLabel}
                             </span>
                             <span className="text-[10px] text-slate-400 font-semibold bg-white px-2 py-0.5 rounded-full border border-slate-100">
-                              {seg.start.toFixed(1)}s – {seg.end.toFixed(1)}s
+                              {Number(seg.start).toFixed(1)}s – {Number(seg.end).toFixed(1)}s
                             </span>
                           </div>
                           <p className="text-sm text-slate-700 leading-relaxed font-normal">
