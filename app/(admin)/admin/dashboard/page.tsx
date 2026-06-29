@@ -212,7 +212,7 @@ export default function AdminDashboardPage() {
       const d = new Date(dateStr);
 
       months.forEach((m, idx) => {
-        if (d.getMonth() === m.month && d.getFullYear() === m.year) {
+        if (d.getFullYear() < m.year || (d.getFullYear() === m.year && d.getMonth() <= m.month)) {
           const status = (asset.status || "").toLowerCase();
 
           if (status === "active") activeCounts[idx]++;
@@ -277,7 +277,10 @@ export default function AdminDashboardPage() {
         const date = new Date(dateStr);
         return date.getMonth() === target.month && date.getFullYear() === target.year;
       });
-      return assetsInMonth.map((a) => a.name || "Unknown Asset");
+      return assetsInMonth.map((a) => ({
+        name: a.name || "Unknown Asset",
+        status: a.status || "",
+      }));
     });
   }, [lineData.labels, typeCategoryAssets]);
 
