@@ -37,7 +37,7 @@ interface EnlargeableLineChartProps {
         }[];
     };
     onPointClick?: (index: number, label: string, datasetIndex?: number) => void;
-    extraTooltipData?: string[][];
+    extraTooltipData?: any[][];
     title: string;
     heightClass?: string;
 }
@@ -69,12 +69,33 @@ export default function EnlargeableLineChart({ data, title, extraTooltipData, he
                 callbacks: {
                     afterLabel: function (context: any) {
                         if (!extraTooltipData || !extraTooltipData[context.dataIndex]) return [];
-                        const names = extraTooltipData[context.dataIndex];
-                        if (names.length === 0) return [];
+                        const items = extraTooltipData[context.dataIndex];
+                        if (items.length === 0) return [];
+
+                        const datasetLabel = (context.dataset.label || "").toLowerCase();
+
+                        // Filter items that match the current dataset status
+                        const filteredNames = items.map((item: any) => {
+                            if (!item) return null;
+                            if (typeof item === "string") {
+                                return item;
+                            }
+                            const itemStatus = (item.status || "").toLowerCase();
+                            if (datasetLabel === "in storage") {
+                                if (itemStatus === "in storage" || itemStatus === "storage") {
+                                    return item.name;
+                                }
+                            } else if (itemStatus === datasetLabel) {
+                                return item.name;
+                            }
+                            return null;
+                        }).filter((name): name is string => name !== null);
+
+                        if (filteredNames.length === 0) return [];
 
                         const limit = 5;
-                        const displayNames = names.slice(0, limit);
-                        const remainder = names.length - limit;
+                        const displayNames = filteredNames.slice(0, limit);
+                        const remainder = filteredNames.length - limit;
 
                         const lines = displayNames.map((name: string) => `• ${name}`);
                         if (remainder > 0) {

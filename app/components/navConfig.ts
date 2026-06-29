@@ -101,6 +101,12 @@ export const navGroups: NavGroup[] = [
     items: [],
   },
   {
+    label: "Dataset Configuration",
+    icon: Settings,
+    href: "/admin/settings/dataset-config",
+    items: [],
+  },
+  {
     label: "Profile Settings",
     icon: Settings,
     href: "/admin/settings/profile-settings",

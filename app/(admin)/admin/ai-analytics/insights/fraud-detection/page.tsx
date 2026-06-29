@@ -110,7 +110,7 @@ export default function FraudDetectionPage() {
         </button>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-4">
+      <div className="grid gap-4 md:grid-cols-3">
         <Card className="p-4">
           <p className="text-sm font-semibold text-slate-700">Active Alerts</p>
           <p className="mt-2 text-2xl font-bold text-slate-900">{kpis.activeAlerts}</p>
@@ -118,10 +118,6 @@ export default function FraudDetectionPage() {
         <Card className="p-4">
           <p className="text-sm font-semibold text-slate-700">Resolved (Month)</p>
           <p className="mt-2 text-2xl font-bold text-slate-900">{kpis.resolvedMonth}</p>
-        </Card>
-        <Card className="p-4">
-          <p className="text-sm font-semibold text-slate-700">AI Accuracy</p>
-          <p className="mt-2 text-2xl font-bold text-emerald-600">{kpis.accuracy}</p>
         </Card>
         <Card className="p-4">
           <p className="text-sm font-semibold text-slate-700">Fraud Prevented</p>

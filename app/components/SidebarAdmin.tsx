@@ -9,6 +9,13 @@ import { navGroups } from "./navConfig";
 export default function SidebarAdmin({ open = true, onLogout, role = "admin" }: { open?: boolean; onLogout?: () => void; role?: "admin" | "warehouse" | "auditor" }) {
   const pathname = usePathname();
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
+  const [isSuperAdmin, setIsSuperAdmin] = useState(false);
+
+  useEffect(() => {
+    const email = sessionStorage.getItem("userEmail") || localStorage.getItem("userEmail") || "";
+    const isSuper = email.toLowerCase() === "ivtex.admin.state@gmail.com" || email.toLowerCase() === "trishita.c@ivtexsolutions.com";
+    setIsSuperAdmin(isSuper);
+  }, []);
 
   const toggle = (label: string) => {
     setOpenGroups((prev) => {
@@ -23,7 +30,11 @@ export default function SidebarAdmin({ open = true, onLogout, role = "admin" }: 
   };
 
   const filteredGroups = useMemo(() => {
-    const groups = navGroups.map((g) => ({ ...g, items: [...g.items] }));
+    let groups = navGroups.map((g) => ({ ...g, items: [...g.items] }));
+
+    if (!isSuperAdmin) {
+      groups = groups.filter((g) => g.label !== "Dataset Configuration");
+    }
 
     if (role === "warehouse") {
       return groups
@@ -106,7 +117,7 @@ export default function SidebarAdmin({ open = true, onLogout, role = "admin" }: 
       }
       return g;
     }).filter(g => g.label !== "Profile Settings");
-  }, [role]);
+  }, [role, isSuperAdmin]);
 
   useEffect(() => {
     if (Object.keys(openGroups).length > 0) return;
