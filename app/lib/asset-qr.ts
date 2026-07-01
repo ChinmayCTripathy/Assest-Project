@@ -8,6 +8,9 @@ export type AssetQrData = {
   value?: string;
   quantity?: string | number;
   serialNumber?: string;
+  model?: string;
+  batchNumber?: string;
+  batchDate?: string;
   district?: string;
   block?: string;
   rawText: string;
@@ -45,6 +48,10 @@ const normalizeObject = (source: Record<string, unknown>, rawText: string): Asse
     quantity: quantityValue,
     serialNumber: cleanText(source.serialNumber as string | undefined)
       ?? cleanText(source.serial as string | undefined),
+    model: cleanText(source.model as string | undefined),
+    batchNumber: cleanText(source.batchNumber as string | undefined)
+      ?? cleanText(source.batch as string | undefined),
+    batchDate: cleanText(source.batchDate as string | undefined),
     district: cleanText(source.district as string | undefined),
     block: cleanText(source.block as string | undefined),
     rawText,
@@ -62,6 +69,9 @@ export const buildAssetQrPayload = (input: AssetQrInput) => {
     value: cleanText(input.value),
     quantity: cleanText(input.quantity) ?? cleanText(input.qty),
     serialNumber: cleanText(input.serialNumber) ?? cleanText(input.serial),
+    model: cleanText(input.model),
+    batchNumber: cleanText(input.batchNumber),
+    batchDate: cleanText(input.batchDate),
     district: cleanText(input.district),
     block: cleanText(input.block),
   };
@@ -111,6 +121,9 @@ export const parseAssetQrPayload = (rawValue: string): AssetQrData => {
       value: lineData["value per unit"] ?? lineData.value ?? lineData.price ?? lineData.amount,
       quantity: lineData.quantity ?? lineData.qty,
       serialNumber: lineData["serial number"] ?? lineData.serial,
+      model: lineData.model,
+      batchNumber: lineData["batch number"] ?? lineData.batch,
+      batchDate: lineData["batch date"],
       district: lineData.district,
       block: lineData.block,
     },
