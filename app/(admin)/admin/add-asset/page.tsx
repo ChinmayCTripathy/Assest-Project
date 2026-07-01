@@ -27,6 +27,8 @@ export default function AddAssetPage() {
   const qrDownloadRef = useRef<HTMLCanvasElement>(null); // For download
   const qrCanvasRef = useRef<HTMLCanvasElement>(null); // Single canvas for both preview and download
 
+  const [activeDomain, setActiveDomain] = useState<string>("medical");
+
   const [form, setForm] = useState({
     assetId: "",
     name: "",
@@ -37,6 +39,9 @@ export default function AddAssetPage() {
     value: "",
     quantity: "",
     serialNumber: "",
+    model: "",
+    batchNumber: "",
+    batchDate: "",
   });
 
   const [saving, setSaving] = useState(false);
@@ -106,6 +111,20 @@ export default function AddAssetPage() {
         .then((res) => res.json())
         .then((data) => setMetadata(data))
         .catch((err) => console.error("Failed to load metadata", err));
+
+      fetch(`${backendBase}/settings/dataset-context`, {
+        headers: {
+          "ngrok-skip-browser-warning": "true",
+          ...(token ? { "Authorization": `Bearer ${token}` } : {})
+        }
+      })
+        .then((res) => res.json())
+        .then((data) => {
+          if (data && data.domain) {
+            setActiveDomain(data.domain);
+          }
+        })
+        .catch((err) => console.error("Failed to load dataset context", err));
     }
   }, [backendBase]);
 
@@ -122,6 +141,9 @@ export default function AddAssetPage() {
           type: form.type,
           category: form.category,
           serialNumber: form.serialNumber,
+          model: form.model,
+          batchNumber: form.batchNumber,
+          batchDate: form.batchDate,
           location: form.location,
           status: form.status,
           value: form.value,
@@ -325,6 +347,9 @@ export default function AddAssetPage() {
       type: form.type,
       category: form.category,
       serialNumber: form.serialNumber,
+      model: form.model,
+      batchNumber: form.batchNumber,
+      batchDate: form.batchDate,
       location: form.location,
       status: form.status,
       value: form.value,
@@ -364,6 +389,13 @@ export default function AddAssetPage() {
     if (!form.value.trim()) {
       setError("Asset Value is required.");
       return;
+    }
+
+    if (activeDomain === "corporate") {
+      if (!form.serialNumber.trim() || !form.model.trim() || !form.batchNumber.trim() || !form.batchDate.trim()) {
+        setError("Serial/Model Number, Model, Batch Number, and Batch Date are required.");
+        return;
+      }
     }
 
     const qty = Number(form.quantity);
@@ -704,6 +736,54 @@ export default function AddAssetPage() {
                 }
               />
             </div>
+
+            {activeDomain === "corporate" && (
+              <>
+                <div>
+                  <label className="text-sm font-semibold text-slate-800">Serial / Model Number *</label>
+                  <input
+                    required
+                    className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm focus:ring-2 focus:ring-[#00133c]"
+                    placeholder="Enter Serial/Model Number"
+                    value={form.serialNumber}
+                    onChange={(e) => setForm({ ...form, serialNumber: e.target.value })}
+                  />
+                </div>
+
+                <div>
+                  <label className="text-sm font-semibold text-slate-800">Model *</label>
+                  <input
+                    required
+                    className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm focus:ring-2 focus:ring-[#00133c]"
+                    placeholder="Enter Model"
+                    value={form.model}
+                    onChange={(e) => setForm({ ...form, model: e.target.value })}
+                  />
+                </div>
+
+                <div>
+                  <label className="text-sm font-semibold text-slate-800">Batch Number *</label>
+                  <input
+                    required
+                    className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm focus:ring-2 focus:ring-[#00133c]"
+                    placeholder="Enter Batch Number"
+                    value={form.batchNumber}
+                    onChange={(e) => setForm({ ...form, batchNumber: e.target.value })}
+                  />
+                </div>
+
+                <div>
+                  <label className="text-sm font-semibold text-slate-800">Batch Date *</label>
+                  <input
+                    required
+                    type="date"
+                    className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm focus:ring-2 focus:ring-[#00133c]"
+                    value={form.batchDate}
+                    onChange={(e) => setForm({ ...form, batchDate: e.target.value })}
+                  />
+                </div>
+              </>
+            )}
 
             <div className="md:col-span-2">
               <span className="text-[15px] tracking-wide text-slate-800 font-semibold">
