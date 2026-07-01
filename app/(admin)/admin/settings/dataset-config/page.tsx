@@ -19,7 +19,8 @@ export default function DatasetConfigPage() {
     const userEmail = sessionStorage.getItem("userEmail") || localStorage.getItem("userEmail") || "";
     const isSuperAdmin = 
       userEmail.toLowerCase() === "ivtex.admin.state@gmail.com" || 
-      userEmail.toLowerCase() === "trishita.c@ivtexsolutions.com";
+      userEmail.toLowerCase() === "trishita.c@ivtexsolutions.com" ||
+      userEmail.toLowerCase() === "info_tech@ivtexsolutions.com";
 
     if (!isSuperAdmin) {
       setAuthorized(false);
@@ -141,6 +142,15 @@ export default function DatasetConfigPage() {
       inventory: "Thermal Receipt Rolls, Cheque Books, Security Seals, Passbooks",
       admin: "bm@ivtexsolutions.com",
       accent: "border-emerald-500 bg-emerald-50/20"
+    },
+    {
+      id: "corporate",
+      title: "Corporate (IVTEX Solutions)",
+      subtitle: "Enterprise IT Assets & Operations Management",
+      assets: "Dell G15 Laptops, HP Laserjet Printers, Cisco Switches, APC UPS, Tower Servers",
+      inventory: "Cat6 Ethernet Cables, Logitech Keyboards & Mice, Toner Cartridges, A4 Paper Reams",
+      admin: "info_tech@ivtexsolutions.com",
+      accent: "border-blue-500 bg-blue-50/20"
     }
   ];
 
@@ -163,7 +173,7 @@ export default function DatasetConfigPage() {
           </p>
         </div>
 
-        <div className="grid gap-4 md:grid-cols-3">
+        <div className="grid gap-4 md:grid-cols-4">
           {options.map((opt) => {
             const isSelected = selectedDomain === opt.id;
             const isActive = activeDomain === opt.id;
