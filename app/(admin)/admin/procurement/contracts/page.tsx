@@ -38,6 +38,7 @@ export default function ContractsPage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [rfpFile, setRfpFile] = useState<File | null>(null);
+  const [extracting, setExtracting] = useState(false);
   
   // Requirements builder
   const [clauseInput, setClauseInput] = useState("");
@@ -57,6 +58,45 @@ export default function ContractsPage() {
       ...(token ? { "Authorization": `Bearer ${token}` } : {}),
       ...(email ? { "x-user-email": email } : {})
     };
+  };
+
+  const handleExtractRequirements = async () => {
+    if (!rfpFile) {
+      setError("Please select an RFP file to extract requirements.");
+      return;
+    }
+    setError("");
+    setExtracting(true);
+
+    try {
+      const formData = new FormData();
+      formData.append("rfpFile", rfpFile);
+
+      const res = await fetch(`${base}/contracts/extract-requirements`, {
+        method: "POST",
+        headers: {
+          "ngrok-skip-browser-warning": "true",
+          ...(sessionStorage.getItem("token") || localStorage.getItem("token")
+            ? { "Authorization": `Bearer ${sessionStorage.getItem("token") || localStorage.getItem("token")}` }
+            : {})
+        },
+        body: formData
+      });
+
+      if (!res.ok) {
+        const errData = await res.json();
+        throw new Error(errData.error || "Failed to extract requirements from RFP");
+      }
+
+      const data = await res.json();
+      if (data && Array.isArray(data.requirements)) {
+        setRequirements(data.requirements);
+      }
+    } catch (err: any) {
+      setError(err.message || "Failed to parse RFP");
+    } finally {
+      setExtracting(false);
+    }
   };
 
   const loadEvaluations = async () => {
@@ -175,7 +215,7 @@ export default function ContractsPage() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <PageHeader
           title="AI Bid & Contract Evaluation"
-          subtitle="Evaluate and cross-verify vendor bids against RFP requirements using Gemini AI analysis."
+          subtitle="Evaluate and cross-verify vendor bids against RFP requirements using advanced AI analysis."
         />
         <button
           onClick={() => setIsModalOpen(true)}
@@ -311,16 +351,38 @@ export default function ContractsPage() {
                 <label className="block text-sm font-medium text-slate-700 mb-1">
                   Upload RFP Guidelines (PDF/Word/Text)
                 </label>
-                <input
-                  type="file"
-                  accept=".pdf,.doc,.docx,.txt"
-                  onChange={(e) => {
-                    if (e.target.files && e.target.files[0]) {
-                      setRfpFile(e.target.files[0]);
-                    }
-                  }}
-                  className="w-full text-xs font-semibold text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100"
-                />
+                <div className="flex gap-3 items-center">
+                  <input
+                    type="file"
+                    accept=".pdf,.doc,.docx,.txt"
+                    onChange={(e) => {
+                      if (e.target.files && e.target.files[0]) {
+                        setRfpFile(e.target.files[0]);
+                      }
+                    }}
+                    className="flex-1 text-xs font-semibold text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100"
+                  />
+                  {rfpFile && (
+                    <button
+                      type="button"
+                      disabled={extracting}
+                      onClick={handleExtractRequirements}
+                      className="rounded-lg bg-indigo-50 border border-indigo-200 text-xs font-bold text-indigo-700 hover:bg-indigo-100 px-3 py-2 transition flex items-center gap-1.5 shrink-0"
+                    >
+                      {extracting ? (
+                        <>
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          Extracting...
+                        </>
+                      ) : (
+                        <>
+                          <FileCheck className="h-3.5 w-3.5" />
+                          Auto-Extract Requirements
+                        </>
+                      )}
+                    </button>
+                  )}
+                </div>
               </div>
 
               {/* Requirements Builder */}
