@@ -12,3 +12,7 @@ pnpm-debug.log*
 .env
 .env.local
 .env.example
+
+# TypeScript build cache
+*.tsbuildinfo
+tsconfig.tsbuildinfo
