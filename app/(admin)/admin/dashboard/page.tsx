@@ -275,7 +275,8 @@ export default function AdminDashboardPage() {
         const dateStr = asset.createdAt || (asset as any).purchase_date;
         if (!dateStr) return false;
         const date = new Date(dateStr);
-        return date.getMonth() === target.month && date.getFullYear() === target.year;
+        // Cumulative check: assets created on or before the target month
+        return date.getFullYear() < target.year || (date.getFullYear() === target.year && date.getMonth() <= target.month);
       });
       return assetsInMonth.map((a) => ({
         name: a.name || "Unknown Asset",
