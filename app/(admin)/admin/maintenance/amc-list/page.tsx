@@ -580,14 +580,22 @@ export default function AmcListPage() {
           <>
             <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between mb-4">
               <h3 className="text-lg font-semibold text-slate-900">Scheduled Services ({schedule.length})</h3>
-              {role !== "auditor" && (
-                <button
-                  onClick={() => window.location.href = "/admin/maintenance/schedule-service"}
-                  className="self-start rounded-lg bg-[#00133c] px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-[#102a63]"
-                >
-                  + Schedule Service
-                </button>
-              )}
+              {role !== "auditor" && (() => {
+                const hasActiveAmc = amcList.some((a) => !a.status?.includes("expired"));
+                return (
+                  <button
+                    onClick={() => window.location.href = "/admin/maintenance/schedule-service"}
+                    disabled={!hasActiveAmc}
+                    title={!hasActiveAmc ? "No active AMC contracts. Add or renew an AMC first." : "Schedule a maintenance service"}
+                    className={`self-start rounded-lg px-3 py-2 text-sm font-semibold shadow-sm transition ${hasActiveAmc
+                      ? "bg-[#00133c] text-white hover:bg-[#102a63]"
+                      : "bg-slate-200 text-slate-400 cursor-not-allowed"
+                    }`}
+                  >
+                    + Schedule Service
+                  </button>
+                );
+              })()}
             </div>
             <div className="overflow-x-auto">
               <table className="min-w-full text-sm">
