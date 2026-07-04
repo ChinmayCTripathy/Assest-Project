@@ -126,6 +126,15 @@ export default function DatasetConfigPage() {
       accent: "border-indigo-500 bg-indigo-50/20"
     },
     {
+      id: "osmcl_v2",
+      title: "OSMCL v2 (Full-Feature)",
+      subtitle: "Medical + Office + All Modules Enabled",
+      assets: "MRI, Ventilators + Office Tables, ACs, CCTV, DG Sets, Lifts, Desktops",
+      inventory: "Surgical Gloves, Saline + Toner, A4 Paper, Cleaning Supplies",
+      admin: "ivtex.admin.state@gmail.com",
+      accent: "border-purple-500 bg-purple-50/20"
+    },
+    {
       id: "discom",
       title: "Electricity Distribution (Discom Grid)",
       subtitle: "Power Transmission & Substations Maintenance",
