@@ -86,9 +86,9 @@ export default function Sidebar() {
 
   const items = useMemo(() => {
     if (activeDomain === "osmcl_v2") {
-      // Hide Inventory and AI Assistant on public sidebar
+      // Hide Inventory on public sidebar
       return navItems
-        .filter((item) => item.href !== "/inventory" && item.href !== "/assistant")
+        .filter((item) => item.href !== "/inventory")
         .map((item) => {
           if (item.href === "/") {
             return { ...item, label: "Fixed Asset Dashboard" };
