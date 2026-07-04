@@ -3,18 +3,45 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronDown, LogOut } from "lucide-react";
+import {
+  ChevronDown,
+  LogOut,
+  UserCheck,
+  ArrowLeftRight,
+  ShieldCheck,
+  Wrench,
+  Trash2,
+  CalendarCheck
+} from "lucide-react";
 import { navGroups } from "./navConfig";
 
 export default function SidebarAdmin({ open = true, onLogout, role = "admin" }: { open?: boolean; onLogout?: () => void; role?: "admin" | "warehouse" | "auditor" }) {
   const pathname = usePathname();
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
+  const [activeDomain, setActiveDomain] = useState<string>("medical");
 
   useEffect(() => {
     const email = sessionStorage.getItem("userEmail") || localStorage.getItem("userEmail") || "";
     const isSuper = email.toLowerCase() === "ivtex.admin.state@gmail.com" || email.toLowerCase() === "trishita.c@ivtexsolutions.com";
     setIsSuperAdmin(isSuper);
+
+    // Fetch active domain context dynamically
+    const base = process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:8000/api";
+    const token = sessionStorage.getItem("token") || localStorage.getItem("token");
+    fetch(`${base}/settings/dataset-context`, {
+      headers: {
+        "ngrok-skip-browser-warning": "true",
+        ...(token ? { "Authorization": `Bearer ${token}` } : {})
+      }
+    })
+      .then((res) => res.json())
+      .then((data) => {
+        if (data && data.domain) {
+          setActiveDomain(data.domain);
+        }
+      })
+      .catch((err) => console.error("Failed to load dataset context in sidebar", err));
   }, []);
 
   const toggle = (label: string) => {
@@ -34,6 +61,135 @@ export default function SidebarAdmin({ open = true, onLogout, role = "admin" }: 
 
     if (!isSuperAdmin) {
       groups = groups.filter((g) => g.label !== "Dataset Configuration");
+    }
+
+    if (activeDomain === "osmcl_v2") {
+      const osmclGroups: typeof groups = [];
+
+      // 0. Dashboard
+      const overviewGroup = groups.find((g) => g.label === "Dashboard");
+      if (overviewGroup) {
+        osmclGroups.push({ ...overviewGroup, label: "Fixed Asset Dashboard" });
+      }
+
+      // 1. Asset Registry
+      const assetGroup = groups.find((g) => g.label === "Asset Management");
+      if (assetGroup) {
+        osmclGroups.push({
+          ...assetGroup,
+          label: "Asset Registry",
+          items: [
+            { label: "Asset List", href: "/admin/asset-list" },
+            { label: "Scan Asset", href: "/admin/scan-asset" },
+            { label: "Asset Tracking", href: "/admin/asset-tracking" },
+            { label: "Update History", href: "/admin/update-history" },
+            { label: "Asset Mapping", href: "/admin/asset-mapping" },
+          ],
+        });
+      }
+
+      // 2. Asset Allocation
+      osmclGroups.push({
+        label: "Asset Allocation",
+        icon: UserCheck,
+        items: [
+          { label: "Assign Asset", href: "/admin/allocation/assign" },
+          { label: "Employee-wise Allocation", href: "/admin/allocation/employee-wise" },
+          { label: "Department-wise Allocation", href: "/admin/allocation/department-wise" },
+          { label: "Location-wise Allocation", href: "/admin/allocation/location-wise" },
+          { label: "Return Asset", href: "/admin/allocation/return" },
+        ],
+      });
+
+      // 3. Asset Transfer
+      osmclGroups.push({
+        label: "Asset Transfer",
+        icon: ArrowLeftRight,
+        items: [
+          { label: "Inter-Department Transfer", href: "/admin/transfer/inter-department" },
+          { label: "Inter-Office Transfer", href: "/admin/transfer/inter-office" },
+          { label: "Transfer Requests", href: "/admin/transfer/requests" },
+          { label: "Transfer History", href: "/admin/movement-history" },
+        ],
+      });
+
+      // 4. Physical Verification
+      osmclGroups.push({
+        label: "Physical Verification",
+        icon: ShieldCheck,
+        items: [
+          { label: "Asset Verification", href: "/admin/verification/verify" },
+          { label: "Missing Assets", href: "/admin/verification/missing" },
+          { label: "Verification Reports", href: "/admin/verification/reports" },
+        ],
+      });
+
+      // 5. Warranty & AMC
+      osmclGroups.push({
+        label: "Warranty & AMC",
+        icon: CalendarCheck,
+        items: [
+          { label: "Warranty Details", href: "/admin/warranty-alerts" },
+          { label: "AMC Details", href: "/admin/maintenance/amc-list" },
+          { label: "Service Contracts", href: "/admin/maintenance/service-contracts" },
+        ],
+      });
+
+      // 6. Maintenance
+      osmclGroups.push({
+        label: "Maintenance",
+        icon: Wrench,
+        items: [
+          { label: "Preventive Maintenance", href: "/admin/maintenance/preventive" },
+          { label: "Corrective Maintenance", href: "/admin/maintenance/corrective" },
+          { label: "Asset Incident Log", href: "/admin/maintenance/incident-logs" },
+          { label: "Vendor Service History", href: "/admin/maintenance/vendor-history" },
+        ],
+      });
+
+      // 7. Condemnation & Disposal
+      osmclGroups.push({
+        label: "Condemnation & Disposal",
+        icon: Trash2,
+        items: [
+          { label: "Raise Condemnation", href: "/admin/disposal/raise" },
+          { label: "Condemned Queue", href: "/admin/disposal/queue" },
+          { label: "Approved/Disposed Queue", href: "/admin/disposal/history" },
+        ],
+      });
+
+      // 8. AI Analytics
+      const aiGroup = groups.find((g) => g.label === "AI Analytics");
+      if (aiGroup) {
+        osmclGroups.push({
+          ...aiGroup,
+          items: aiGroup.items.filter((item) => item.label !== "Demand Forecast"),
+        });
+      }
+
+      // 9. Audit & Reports
+      const auditGroup = groups.find((g) => g.label === "Audit & Reports");
+      if (auditGroup) {
+        osmclGroups.push({
+          ...auditGroup,
+          items: auditGroup.items.map((item) => {
+            if (item.label === "Audit Log") {
+              return { ...item, label: "Asset Register Report" };
+            }
+            return item;
+          }),
+        });
+      }
+
+      // 10. Settings (User Management)
+      const userGroup = groups.find((g) => g.label === "User Management");
+      if (userGroup) osmclGroups.push(userGroup);
+
+      // 11. Settings (Dataset Configuration)
+      const configGroup = groups.find((g) => g.label === "Dataset Configuration");
+      if (configGroup && isSuperAdmin) osmclGroups.push(configGroup);
+
+      return osmclGroups;
     }
 
     if (role === "warehouse") {
@@ -117,7 +273,7 @@ export default function SidebarAdmin({ open = true, onLogout, role = "admin" }: 
       }
       return g;
     }).filter(g => g.label !== "Profile Settings");
-  }, [role, isSuperAdmin]);
+  }, [role, isSuperAdmin, activeDomain]);
 
   useEffect(() => {
     if (Object.keys(openGroups).length > 0) return;

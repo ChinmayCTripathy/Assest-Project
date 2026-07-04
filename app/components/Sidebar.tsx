@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -63,12 +64,52 @@ const navItems: NavItem[] = [
 
 export default function Sidebar() {
   const pathname = usePathname();
+  const [activeDomain, setActiveDomain] = useState<string>("medical");
+
+  useEffect(() => {
+    const base = process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:8000/api";
+    const token = sessionStorage.getItem("token") || localStorage.getItem("token");
+    fetch(`${base}/settings/dataset-context`, {
+      headers: {
+        "ngrok-skip-browser-warning": "true",
+        ...(token ? { "Authorization": `Bearer ${token}` } : {})
+      }
+    })
+      .then((res) => res.json())
+      .then((data) => {
+        if (data && data.domain) {
+          setActiveDomain(data.domain);
+        }
+      })
+      .catch((err) => console.error("Failed to load dataset context in public sidebar", err));
+  }, []);
+
+  const items = useMemo(() => {
+    if (activeDomain === "osmcl_v2") {
+      // Hide Inventory and AI Assistant on public sidebar
+      return navItems
+        .filter((item) => item.href !== "/inventory" && item.href !== "/assistant")
+        .map((item) => {
+          if (item.href === "/") {
+            return { ...item, label: "Fixed Asset Dashboard" };
+          }
+          if (item.href === "/assets") {
+            return { ...item, label: "Fixed Assets" };
+          }
+          if (item.href === "/reports") {
+            return { ...item, label: "Asset Register Report" };
+          }
+          return item;
+        });
+    }
+    return navItems;
+  }, [activeDomain]);
 
   return (
     <aside className="hidden lg:flex w-64 flex-col border-r border-slate-200 bg-white/80 backdrop-blur">
       <div className="px-6 py-5 text-xl font-semibold text-slate-900">AI-AMS</div>
       <nav className="flex-1 space-y-1 px-3">
-        {navItems.map((item) => {
+        {items.map((item) => {
           const active = pathname === item.href;
           return (
             <Link

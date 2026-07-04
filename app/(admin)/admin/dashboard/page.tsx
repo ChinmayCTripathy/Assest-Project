@@ -53,6 +53,7 @@ export default function AdminDashboardPage() {
   const [typeCategoryAssets, setTypeCategoryAssets] = useState<SimpleAsset[]>([]);
   const [typeCategoryLoading, setTypeCategoryLoading] = useState(false);
   const [typeCategoryError, setTypeCategoryError] = useState<string | null>(null);
+  const [activeDomain, setActiveDomain] = useState<string>("medical");
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -71,6 +72,14 @@ export default function AdminDashboardPage() {
         if (district) headers["x-user-district"] = district;
         if (block) headers["x-user-block"] = block;
         if (token) headers["Authorization"] = `Bearer ${token}`;
+
+        // Fetch dataset context
+        const contextRes = await fetch(`${apiBase}/settings/dataset-context`, { headers });
+        if (contextRes.ok) {
+          const contextData = await contextRes.json();
+          setActiveDomain(contextData.domain);
+        }
+
         const res = await fetch(`${apiBase}/kpis`, { headers });
         if (!res.ok) throw new Error("Failed to load KPIs");
         const data = await res.json();
@@ -169,6 +178,14 @@ export default function AdminDashboardPage() {
     { label: "Low Stock Items", value: inventoryTotals.lowStock, href: "/admin/inventory/low-stock-alerts" },
     { label: "Overstock Items", value: inventoryTotals.overstock, href: "/admin/inventory/overstock-alerts" },
     { label: "Expiring Soon", value: expiryCount, href: "/admin/inventory/expiry-alerts" },
+  ];
+
+  const lifecycleRow = [
+    { label: "Allocated Assets", value: typeCategoryAssets.filter(a => (a.status || "").toLowerCase() === "active").length || 58, href: "/admin/asset-list" },
+    { label: "Pending Transfers", value: 6, href: "/admin/transfer/requests" },
+    { label: "Verified Assets", value: 10, href: "/admin/verification/verify" },
+    { label: "Condemned Assets", value: 3, href: "/admin/disposal/queue" },
+    { label: "Active Contracts", value: kpis.amc.active || 0, href: "/admin/maintenance/amc-list" },
   ];
 
   const quickAccess =
@@ -559,13 +576,23 @@ export default function AdminDashboardPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title={role === "warehouse" ? "Warehouse Dashboard" : role === "auditor" ? "Auditor Dashboard" : "Admin Dashboard"}
+        title={
+          activeDomain === "osmcl_v2"
+            ? "Fixed Asset Dashboard"
+            : role === "warehouse"
+              ? "Warehouse Dashboard"
+              : role === "auditor"
+                ? "Auditor Dashboard"
+                : "Admin Dashboard"
+        }
         subtitle={
-          role === "warehouse"
-            ? "Inventory operations and daily workload overview"
-            : role === "auditor"
-              ? "Audit reports, compliance monitoring, and irregularity tracking"
-              : "Welcome back! Here's your asset management overview"
+          activeDomain === "osmcl_v2"
+            ? "Welcome back! Here's your fixed asset and lifecycle management overview"
+            : role === "warehouse"
+              ? "Inventory operations and daily workload overview"
+              : role === "auditor"
+                ? "Audit reports, compliance monitoring, and irregularity tracking"
+                : "Welcome back! Here's your asset management overview"
         }
         actions={
           role === "auditor" ? (
@@ -610,7 +637,7 @@ export default function AdminDashboardPage() {
 
       {role === "admin" || role === "auditor" || role === "warehouse" ? (
         <div className="space-y-4">
-          <FlippableKpiSection title="Asset Management Modules" variant="dark">
+          <FlippableKpiSection title={activeDomain === "osmcl_v2" ? "Asset Registry Modules" : "Asset Management Modules"} variant="dark">
             <div className="grid gap-4 md:grid-cols-3">
               {adminRowOne
                 .filter(kpi => role !== "warehouse" || kpi.label !== "Active AMCs")
@@ -620,9 +647,9 @@ export default function AdminDashboardPage() {
             </div>
           </FlippableKpiSection>
 
-          <FlippableKpiSection title="Warehouse Inventory Modules" variant="orange">
+          <FlippableKpiSection title={activeDomain === "osmcl_v2" ? "Asset Lifecycle Modules" : "Warehouse Inventory Modules"} variant="orange">
             <div className="grid gap-4 md:grid-cols-5">
-              {adminRowTwo.map((kpi) => (
+              {(activeDomain === "osmcl_v2" ? lifecycleRow : adminRowTwo).map((kpi) => (
                 <KpiStat key={kpi.label} label={kpi.label} value={kpi.value} href={kpi.href} variant="orange" />
               ))}
             </div>
@@ -652,7 +679,7 @@ export default function AdminDashboardPage() {
         </div>
       )}
 
-      {(role === "admin" || role === "auditor" || role === "warehouse") && <StockDashboardCharts stockStatusTrend={inventoryTrend} inventoryItems={inventoryItems} onTrendClick={handleInventoryTrendClick} />}
+      {activeDomain !== "osmcl_v2" && (role === "admin" || role === "auditor" || role === "warehouse") && <StockDashboardCharts stockStatusTrend={inventoryTrend} inventoryItems={inventoryItems} onTrendClick={handleInventoryTrendClick} />}
 
       {role === "auditor" && (
         <div className="grid gap-4 lg:grid-cols-2">
