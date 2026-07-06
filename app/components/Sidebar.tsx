@@ -90,9 +90,6 @@ export default function Sidebar() {
       return navItems
         .filter((item) => item.href !== "/inventory")
         .map((item) => {
-          if (item.href === "/") {
-            return { ...item, label: "Fixed Asset Dashboard" };
-          }
           if (item.href === "/assets") {
             return { ...item, label: "Fixed Assets" };
           }

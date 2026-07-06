@@ -576,23 +576,13 @@ export default function AdminDashboardPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title={
-          activeDomain === "osmcl_v2"
-            ? "Fixed Asset Dashboard"
-            : role === "warehouse"
-              ? "Warehouse Dashboard"
-              : role === "auditor"
-                ? "Auditor Dashboard"
-                : "Admin Dashboard"
-        }
+        title={role === "warehouse" ? "Warehouse Dashboard" : role === "auditor" ? "Auditor Dashboard" : "Admin Dashboard"}
         subtitle={
-          activeDomain === "osmcl_v2"
-            ? "Welcome back! Here's your fixed asset and lifecycle management overview"
-            : role === "warehouse"
-              ? "Inventory operations and daily workload overview"
-              : role === "auditor"
-                ? "Audit reports, compliance monitoring, and irregularity tracking"
-                : "Welcome back! Here's your asset management overview"
+          role === "warehouse"
+            ? "Inventory operations and daily workload overview"
+            : role === "auditor"
+              ? "Audit reports, compliance monitoring, and irregularity tracking"
+              : "Welcome back! Here's your asset management overview"
         }
         actions={
           role === "auditor" ? (

@@ -69,7 +69,7 @@ export default function SidebarAdmin({ open = true, onLogout, role = "admin" }: 
       // 0. Dashboard
       const overviewGroup = groups.find((g) => g.label === "Dashboard");
       if (overviewGroup) {
-        osmclGroups.push({ ...overviewGroup, label: "Fixed Asset Dashboard" });
+        osmclGroups.push(overviewGroup);
       }
 
       // 1. Asset Registry
@@ -82,6 +82,7 @@ export default function SidebarAdmin({ open = true, onLogout, role = "admin" }: 
             { label: "Asset List", href: "/admin/asset-list" },
             { label: "Scan Asset", href: "/admin/scan-asset" },
             { label: "Asset Tracking", href: "/admin/asset-tracking" },
+            { label: "Asset Movement History", href: "/admin/movement-history" },
             { label: "Update History", href: "/admin/update-history" },
             { label: "Asset Mapping", href: "/admin/asset-mapping" },
           ],
@@ -109,7 +110,7 @@ export default function SidebarAdmin({ open = true, onLogout, role = "admin" }: 
           { label: "Inter-Department Transfer", href: "/admin/transfer/inter-department" },
           { label: "Inter-Office Transfer", href: "/admin/transfer/inter-office" },
           { label: "Transfer Requests", href: "/admin/transfer/requests" },
-          { label: "Transfer History", href: "/admin/movement-history" },
+          { label: "Asset Movement History", href: "/admin/movement-history" },
         ],
       });
 

@@ -10,6 +10,7 @@ import jsPDF from "jspdf";
 import { X } from "lucide-react";
 // @ts-ignore
 import autoTable from "jspdf-autotable";
+import * as XLSX from "xlsx";
 import ImportModal from "@/app/components/ImportModal";
 import { useSearchParams } from "next/navigation";
 import { Html5QrcodeScanner, Html5Qrcode } from "html5-qrcode";
@@ -214,6 +215,108 @@ export default function AssetListPage() {
   const [showFilters, setShowFilters] = useState(false);
   const [role, setRole] = useState("admin");
   const modalRef = useRef<HTMLDivElement>(null);
+
+  // Movement History Modal state
+  const [historyModalAsset, setHistoryModalAsset] = useState<SimpleAsset | null>(null);
+  const [historyTimeline, setHistoryTimeline] = useState<any[]>([]);
+  const [historyLog, setHistoryLog] = useState<any[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState<string | null>(null);
+
+  const openMovementHistoryModal = async (asset: SimpleAsset) => {
+    setHistoryModalAsset(asset);
+    setHistoryLoading(true);
+    setHistoryError(null);
+    setHistoryTimeline([]);
+    setHistoryLog([]);
+
+    try {
+      const token = sessionStorage.getItem("token") || localStorage.getItem("token");
+      const res = await fetch(`${backendBase}/assets/${encodeURIComponent(asset.id)}/movements`, {
+        headers: {
+          "ngrok-skip-browser-warning": "true",
+          ...(token ? { "Authorization": `Bearer ${token}` } : {}),
+        },
+      });
+      if (!res.ok) throw new Error("Failed to load movement history");
+      const data = await res.json();
+      setHistoryTimeline(data.timeline || []);
+      setHistoryLog(data.log || []);
+    } catch (err: any) {
+      setHistoryError(err.message || "Failed to load movement history");
+    } finally {
+      setHistoryLoading(false);
+    }
+  };
+
+  const downloadHistoryExcel = (assetName: string, assetId: string, logs: any[]) => {
+    const excelData = logs.map((row) => ({
+      "Date & Time": formatCreatedDate(row.date),
+      "Asset Name": assetName,
+      "Asset ID": assetId,
+      "From Location": row.from || "-",
+      "To Location": row.to || "-",
+      "Moved By": row.by || "-",
+      "Reason/Action": row.reason || "-",
+      "State": row.state || "-",
+      "District": row.district || "-",
+      "Block": row.block || "-"
+    }));
+    const worksheet = XLSX.utils.json_to_sheet(excelData);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Movement History");
+    XLSX.writeFile(workbook, `Asset_Movement_History_${assetId}.xlsx`);
+  };
+
+  const downloadHistoryPdf = (assetName: string, assetId: string, logs: any[]) => {
+    const doc = new jsPDF("landscape", "mm", "a4");
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(16);
+    doc.text("Asset Movement History", 148, 20, { align: "center" });
+
+    doc.setFontSize(10);
+    doc.setFont("helvetica", "normal");
+    doc.text(`Asset Name : ${assetName}`, 14, 30);
+    doc.text(`Asset ID : ${assetId}`, 14, 36);
+
+    const tableBody = logs.map((row) => [
+      formatCreatedDate(row.date),
+      row.from || "-",
+      row.to || "-",
+      row.by || "-",
+      row.reason || "-",
+      row.state || "-",
+      row.district || "-",
+      row.block || "-"
+    ]);
+
+    autoTable(doc, {
+      startY: 42,
+      head: [[
+        "Date & Time",
+        "From",
+        "To",
+        "Moved By",
+        "Reason",
+        "State",
+        "District",
+        "Block"
+      ]],
+      body: tableBody,
+      theme: "grid",
+      headStyles: {
+        fillColor: [0, 19, 60],
+        textColor: 255,
+        fontStyle: "bold",
+        fontSize: 9
+      },
+      bodyStyles: {
+        fontSize: 9
+      }
+    });
+
+    doc.save(`Asset_Movement_History_${assetId}.pdf`);
+  };
 
 
   // Filters
@@ -1078,13 +1181,13 @@ export default function AssetListPage() {
 
                           </>
                         )}
-                        <Link
-                          href={`/admin/movement-history?assetId=${encodeURIComponent(asset.id)}`}
+                        <button
+                          onClick={() => openMovementHistoryModal(asset)}
                           title="Movement History"
                           className="inline-flex items-center justify-center rounded-md bg-[#00133c]/10 p-1.5 text-[#00133c] hover:bg-[#00133c]/20"
                         >
                           <History className="h-4 w-4" />
-                        </Link>
+                        </button>
 
                         {role !== "auditor" && (
                           <button
@@ -1800,7 +1903,165 @@ export default function AssetListPage() {
           </div>
         </div>
       )}
-    </div >
+
+      {/* Movement History Modal */}
+      {historyModalAsset && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm animate-in fade-in duration-200"
+          onClick={() => setHistoryModalAsset(null)}
+        >
+          <div
+            className="flex h-full max-h-[85vh] w-full max-w-7xl flex-col rounded-2xl bg-white shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Header */}
+            <div className="flex items-center justify-between border-b border-slate-100 bg-[#00133c] p-5 text-white">
+              <div>
+                <h3 className="text-lg font-bold">
+                  {historyModalAsset.name}
+                </h3>
+                <p className="text-xs text-slate-300">
+                  Asset ID: {historyModalAsset.id} • Category: {historyModalAsset.category}
+                </p>
+              </div>
+              <button
+                onClick={() => setHistoryModalAsset(null)}
+                className="rounded-full bg-white/10 p-2 text-white hover:bg-white/20 transition-colors"
+                aria-label="Close"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {/* Content */}
+            <div className="flex-1 overflow-hidden flex flex-col lg:flex-row p-6 gap-6 min-h-0 bg-slate-50">
+              {historyLoading ? (
+                <div className="flex-1 flex items-center justify-center py-12">
+                  <div className="flex flex-col items-center gap-2">
+                    <div className="h-8 w-8 animate-spin rounded-full border-4 border-t-blue-600 border-blue-200"></div>
+                    <span className="text-sm font-semibold text-slate-600">Loading history...</span>
+                  </div>
+                </div>
+              ) : historyError ? (
+                <div className="flex-1 flex items-center justify-center py-12 text-rose-500 font-semibold">
+                  {historyError}
+                </div>
+              ) : (
+                <>
+                  {/* Left Column: Timeline */}
+                  <div className="w-full lg:w-2/5 flex flex-col bg-white rounded-xl border border-slate-200 p-5 shadow-sm min-h-0">
+                    <h4 className="text-sm font-bold text-slate-800 mb-4 border-b pb-2 uppercase tracking-wide">
+                      Movement Timeline Feed
+                    </h4>
+                    <div className="flex-1 overflow-y-auto pr-2 relative min-h-0">
+                      {historyTimeline.length === 0 ? (
+                        <p className="text-sm text-slate-500 py-4">No events found.</p>
+                      ) : (
+                        <div className="relative">
+                          <div className="absolute left-3 top-2 bottom-2 w-0.5 bg-blue-100" />
+                          <div className="space-y-6">
+                            {historyTimeline.map((item, idx) => (
+                              <div key={idx} className="relative pl-8">
+                                <span className="absolute left-[5px] top-[6px] h-2.5 w-2.5 rounded-full bg-blue-600 border-2 border-white ring-4 ring-blue-50 shadow" />
+                                <div className="text-xs text-slate-400 font-semibold mb-1">
+                                  {formatCreatedDate(item.time)}
+                                </div>
+                                <div className="text-sm font-bold text-slate-800">
+                                  {item.title}
+                                </div>
+                                <p className="text-xs text-slate-600 mt-0.5">
+                                  {item.description}
+                                </p>
+                                <div className="flex flex-wrap gap-x-2 gap-y-0.5 text-[10px] text-slate-400 mt-1 font-medium">
+                                  {item.by && <span>By: {item.by}</span>}
+                                  {item.district && <span>• {item.district}</span>}
+                                  {item.block && <span>• {item.block}</span>}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Right Column: Log Table */}
+                  <div className="flex-1 flex flex-col bg-white rounded-xl border border-slate-200 p-5 shadow-sm min-h-0">
+                    <h4 className="text-sm font-bold text-slate-800 mb-4 border-b pb-2 uppercase tracking-wide">
+                      Tabular Log Logs
+                    </h4>
+                    <div className="flex-1 overflow-auto min-h-0 rounded-lg border border-slate-200">
+                      <table className="min-w-full text-sm text-left">
+                        <thead className="bg-slate-50 font-semibold text-slate-600 border-b">
+                          <tr>
+                            <th className="px-4 py-3">Date & Time</th>
+                            <th className="px-4 py-3">From</th>
+                            <th className="px-4 py-3">To</th>
+                            <th className="px-4 py-3">Moved By</th>
+                            <th className="px-4 py-3">Reason/Action</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100 bg-white">
+                          {historyLog.length === 0 ? (
+                            <tr>
+                              <td colSpan={5} className="px-4 py-8 text-center text-slate-400">
+                                No logs available.
+                              </td>
+                            </tr>
+                          ) : (
+                            historyLog.map((row, idx) => (
+                              <tr key={idx} className="hover:bg-slate-50/50 text-slate-700">
+                                <td className="px-4 py-2.5 whitespace-nowrap">
+                                  {formatCreatedDate(row.date)}
+                                </td>
+                                <td className="px-4 py-2.5">{row.from || "-"}</td>
+                                <td className="px-4 py-2.5">{row.to || "-"}</td>
+                                <td className="px-4 py-2.5 text-xs font-mono">{row.by || "-"}</td>
+                                <td className="px-4 py-2.5">
+                                  <span className="inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-800">
+                                    {row.reason || "-"}
+                                  </span>
+                                </td>
+                              </tr>
+                            ))
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+
+            {/* Footer */}
+            <div className="flex justify-end items-center gap-2 border-t border-slate-100 bg-slate-50 p-4">
+              <button
+                onClick={() => setHistoryModalAsset(null)}
+                className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition"
+              >
+                Close
+              </button>
+              {!historyLoading && !historyError && historyLog.length > 0 && (
+                <>
+                  <button
+                    onClick={() => downloadHistoryExcel(historyModalAsset.name, historyModalAsset.id, historyLog)}
+                    className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 transition"
+                  >
+                    Export as Excel
+                  </button>
+                  <button
+                    onClick={() => downloadHistoryPdf(historyModalAsset.name, historyModalAsset.id, historyLog)}
+                    className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 transition"
+                  >
+                    Export as PDF
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 
