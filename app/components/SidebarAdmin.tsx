@@ -159,6 +159,18 @@ export default function SidebarAdmin({ open = true, onLogout, role = "admin" }: 
         ],
       });
 
+      // 7.5 Procurement
+      const procurementGroup = groups.find((g) => g.label === "Procurement");
+      if (procurementGroup) {
+        osmclGroups.push(procurementGroup);
+      }
+
+      // 7.6 Meetings
+      const meetingsGroup = groups.find((g) => g.label === "Meetings");
+      if (meetingsGroup) {
+        osmclGroups.push(meetingsGroup);
+      }
+
       // 8. AI Analytics
       const aiGroup = groups.find((g) => g.label === "AI Analytics");
       if (aiGroup) {
@@ -182,9 +194,7 @@ export default function SidebarAdmin({ open = true, onLogout, role = "admin" }: 
         });
       }
 
-      // 10. AI Assistant
-      const aiAssistantGroup = groups.find((g) => g.label === "AI Assistant");
-      if (aiAssistantGroup) osmclGroups.push(aiAssistantGroup);
+
 
       // 11. Settings (User Management)
       const userGroup = groups.find((g) => g.label === "User Management");
