@@ -302,7 +302,7 @@ export default function SidebarAdmin({ open = true, onLogout, role = "admin" }: 
       className={`fixed left-0 top-[132px] z-30 flex h-[calc(100vh-132px)] w-64 flex-col bg-[#00133c] px-3 py-6 shadow-xl transition-transform duration-200 md:top-[72px] md:h-[calc(100vh-72px)] ${open ? "translate-x-0" : "-translate-x-full md:translate-x-0"
         }`}
     >
-      <nav className="mt-2 flex-1 space-y-2 pr-2 text-sm">
+      <nav className="mt-2 flex-1 space-y-2 pr-2 text-sm overflow-y-auto max-h-[calc(100vh-140px)]">
 
         {filteredGroups
           .map((group) => {
