@@ -1229,21 +1229,30 @@ export default function AssetListPage() {
                 Previous
               </button>
 
-              {/* Sliding page numbers (3 max) */}
+              {/* Sliding page numbers (7 max) */}
               {(() => {
-                const maxVisible = 3;
+                const maxVisible = 7;
+                const pageNumbers: number[] = [];
 
-                let startPage = Math.max(currentPage - 1, 1);
-                let endPage = Math.min(startPage + maxVisible - 1, totalPages);
+                if (totalPages <= maxVisible) {
+                  for (let i = 1; i <= totalPages; i++) {
+                    pageNumbers.push(i);
+                  }
+                } else {
+                  let start = Math.max(currentPage - Math.floor(maxVisible / 2), 1);
+                  let end = start + maxVisible - 1;
 
-                if (endPage - startPage + 1 < maxVisible) {
-                  startPage = Math.max(endPage - maxVisible + 1, 1);
+                  if (end > totalPages) {
+                    end = totalPages;
+                    start = end - maxVisible + 1;
+                  }
+
+                  for (let i = start; i <= end; i++) {
+                    pageNumbers.push(i);
+                  }
                 }
 
-                return Array.from(
-                  { length: endPage - startPage + 1 },
-                  (_, i) => startPage + i
-                ).map((page) => (
+                return pageNumbers.map((page) => (
                   <button
                     key={page}
                     onClick={() => setCurrentPage(page)}
