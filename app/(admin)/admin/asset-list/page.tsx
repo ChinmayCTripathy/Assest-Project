@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useRef, useCallback } from "react"; import Link from "next/link";
+import { useEffect, useState, useRef, useCallback, useMemo } from "react"; import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Card } from "@/app/components/Card";
 import PageHeader from "@/app/components/PageHeader";
@@ -327,6 +327,11 @@ export default function AssetListPage() {
   const [fromDate, setFromDate] = useState(searchParams.get("fromDate") || "");
   const [toDate, setToDate] = useState(searchParams.get("toDate") || "");
 
+  // Reset page to 1 whenever filters or search query changes
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search, levelFilter, statusFilter, typeFilter, categoryFilter, fromDate, toDate]);
+
   // Forwarding & Modals
   const [forwardingId, setForwardingId] = useState<string | null>(null);
   const [selectedDistrict, setSelectedDistrict] = useState("");
@@ -336,7 +341,7 @@ export default function AssetListPage() {
   const [editAsset, setEditAsset] = useState<SimpleAsset | null>(null);
   const [editLocationIndex, setEditLocationIndex] = useState(0); // Track which location is being edited
   const [editSuccessMessage, setEditSuccessMessage] = useState<string | null>(null);
-  const [metadata, setMetadata] = useState<{ districts: Record<string, string[]> } | null>(null);
+  const [metadata, setMetadata] = useState<{ districts: Record<string, string[]>; types?: Record<string, string[]> } | null>(null);
 
   const [forwardingAsset, setForwardingAsset] = useState<SimpleAsset | null>(null);
   const [forwardItems, setForwardItems] = useState<ForwardItem[]>([]);
@@ -588,11 +593,22 @@ export default function AssetListPage() {
   const districts = metadata ? Object.keys(metadata.districts) : [];
   const blocksByDistrict = metadata ? metadata.districts : {};
 
-  const uniqueTypes = Array.from(new Set(assets.map((a) => a.type))).sort();
+  const uniqueTypes = useMemo(() => {
+    if (metadata && metadata.types) {
+      return Object.keys(metadata.types).sort();
+    }
+    return Array.from(new Set(assets.map((a) => a.type))).sort();
+  }, [metadata, assets]);
 
-  const categoriesForSelectedType = typeFilter
-    ? Array.from(new Set(assets.filter((a) => a.type === typeFilter).map((a) => a.category))).sort()
-    : [];
+  const categoriesForSelectedType = useMemo(() => {
+    if (typeFilter) {
+      if (metadata && metadata.types && metadata.types[typeFilter]) {
+        return metadata.types[typeFilter];
+      }
+      return Array.from(new Set(assets.filter((a) => a.type === typeFilter).map((a) => a.category))).sort();
+    }
+    return [];
+  }, [typeFilter, metadata, assets]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
