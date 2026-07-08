@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Card } from "@/app/components/Card";
 import PageHeader from "@/app/components/PageHeader";
-import { ArrowLeftRight, Check, X, FileText } from "lucide-react";
+import { ArrowLeftRight, Check, X, FileText, Eye } from "lucide-react";
 import { Badge } from "@/app/components/Badge";
 
 type TransferRequest = {
@@ -23,6 +23,7 @@ export default function TransferRequestsPage() {
   const [requests, setRequests] = useState<TransferRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [actionMessage, setActionMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const [selectedRequest, setSelectedRequest] = useState<TransferRequest | null>(null);
 
   const backendBase = (process.env.NEXT_PUBLIC_BACKEND_URL ?? "http://localhost:4000/api").replace(/\/+$/g, "");
 
@@ -166,26 +167,33 @@ export default function TransferRequestsPage() {
                       />
                     </td>
                     <td className="px-6 py-4 text-center">
-                      {req.status === "pending" ? (
-                        <div className="flex items-center justify-center gap-2">
-                          <button
-                            onClick={() => handleAction(req.id, "approved")}
-                            className="p-1.5 rounded-lg bg-emerald-50 text-emerald-600 hover:bg-emerald-100 border border-emerald-200 transition"
-                            title="Approve Request"
-                          >
-                            <Check className="h-4 w-4" />
-                          </button>
-                          <button
-                            onClick={() => handleAction(req.id, "rejected")}
-                            className="p-1.5 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 border border-rose-200 transition"
-                            title="Reject Request"
-                          >
-                            <X className="h-4 w-4" />
-                          </button>
-                        </div>
-                      ) : (
-                        <span className="text-xs text-slate-400 font-semibold italic">Processed</span>
-                      )}
+                      <div className="flex items-center justify-center gap-2">
+                        <button
+                          onClick={() => setSelectedRequest(req)}
+                          className="p-1.5 rounded-lg bg-blue-50 text-blue-600 hover:bg-blue-100 border border-blue-200 transition"
+                          title="View Details"
+                        >
+                          <Eye className="h-4 w-4" />
+                        </button>
+                        {req.status === "pending" && (
+                          <>
+                            <button
+                              onClick={() => handleAction(req.id, "approved")}
+                              className="p-1.5 rounded-lg bg-emerald-50 text-emerald-600 hover:bg-emerald-100 border border-emerald-200 transition"
+                              title="Approve Request"
+                            >
+                              <Check className="h-4 w-4" />
+                            </button>
+                            <button
+                              onClick={() => handleAction(req.id, "rejected")}
+                              className="p-1.5 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 border border-rose-200 transition"
+                              title="Reject Request"
+                            >
+                              <X className="h-4 w-4" />
+                            </button>
+                          </>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -194,6 +202,97 @@ export default function TransferRequestsPage() {
           </div>
         )}
       </Card>
+
+      {selectedRequest && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4 animate-fadeIn">
+          <div className="w-full max-w-lg bg-white rounded-2xl p-6 shadow-2xl border border-slate-100 transform scale-100 transition-all duration-300">
+            <div className="flex items-center justify-between border-b pb-3 mb-4">
+              <h3 className="text-lg font-bold text-slate-800 flex items-center gap-2">
+                <ArrowLeftRight className="h-5 w-5 text-[#00133c]" />
+                Transfer Request Details
+              </h3>
+              <button
+                onClick={() => setSelectedRequest(null)}
+                className="text-slate-400 hover:text-slate-600 transition text-2xl leading-none"
+              >
+                &times;
+              </button>
+            </div>
+            
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <p className="text-xs font-bold text-slate-400 uppercase">Request ID</p>
+                  <p className="text-sm font-semibold text-slate-800 font-mono mt-0.5">{selectedRequest.id}</p>
+                </div>
+                <div>
+                  <p className="text-xs font-bold text-slate-400 uppercase">Status</p>
+                  <div className="mt-1">
+                    <Badge
+                      label={selectedRequest.status}
+                      tone={
+                        selectedRequest.status === "approved"
+                          ? "success"
+                          : selectedRequest.status === "rejected"
+                          ? "critical"
+                          : "warning"
+                      }
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="border-t pt-3">
+                <p className="text-xs font-bold text-slate-400 uppercase">Asset Name</p>
+                <p className="text-sm font-semibold text-slate-800 mt-0.5">{selectedRequest.assetName}</p>
+                <p className="text-xs text-slate-400 font-mono mt-0.5">Asset ID: {selectedRequest.assetId}</p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4 border-t pt-3">
+                <div>
+                  <p className="text-xs font-bold text-slate-400 uppercase">From Department</p>
+                  <p className="text-sm text-slate-700 mt-0.5">{selectedRequest.fromDept}</p>
+                </div>
+                <div>
+                  <p className="text-xs font-bold text-slate-400 uppercase">To Department</p>
+                  <p className="text-sm text-slate-700 mt-0.5">{selectedRequest.toDept}</p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4 border-t pt-3">
+                <div>
+                  <p className="text-xs font-bold text-slate-400 uppercase">Transfer Type</p>
+                  <p className="text-xs font-bold text-[#00133c] bg-[#00133c]/5 px-2 py-0.5 rounded w-max mt-1">
+                    {selectedRequest.transferType}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs font-bold text-slate-400 uppercase">Requested Date</p>
+                  <p className="text-sm text-slate-700 mt-0.5">
+                    {new Date(selectedRequest.requestedAt).toLocaleDateString()}
+                  </p>
+                </div>
+              </div>
+
+              <div className="border-t pt-3 bg-slate-50 p-3 rounded-xl border border-slate-100">
+                <p className="text-xs font-bold text-slate-500 uppercase">Remarks / Request Reason</p>
+                <p className="text-sm text-slate-700 mt-1 whitespace-pre-wrap">
+                  {selectedRequest.remarks || "No remarks provided."}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex justify-end pt-4 border-t mt-5 gap-2">
+              <button
+                onClick={() => setSelectedRequest(null)}
+                className="rounded-lg bg-[#00133c] px-4 py-2 text-sm font-bold text-white hover:bg-[#00133c]/90 transition shadow"
+              >
+                Close Details
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

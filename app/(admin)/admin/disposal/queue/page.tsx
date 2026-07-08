@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Card } from "@/app/components/Card";
 import PageHeader from "@/app/components/PageHeader";
 import { Badge } from "@/app/components/Badge";
-import { Trash2, Check, X, FileSpreadsheet, RefreshCw } from "lucide-react";
+import { Trash2, Check, X, FileSpreadsheet, RefreshCw, Eye } from "lucide-react";
 
 type DisposalRecord = {
   id: string;
@@ -27,6 +27,7 @@ export default function CondemnedQueuePage() {
 
   // Review Modal State
   const [activeRequest, setActiveRequest] = useState<DisposalRecord | null>(null);
+  const [selectedRecord, setSelectedRecord] = useState<DisposalRecord | null>(null);
   const [method, setMethod] = useState<"Auction" | "Scrap" | "E-Waste Recycling">("Scrap");
   const [saleValue, setSaleValue] = useState(0);
   const [buyer, setBuyer] = useState("");
@@ -204,6 +205,13 @@ export default function CondemnedQueuePage() {
                     <td className="px-6 py-4 text-center">
                       <div className="flex items-center justify-center gap-2">
                         <button
+                          onClick={() => setSelectedRecord(req)}
+                          className="p-1.5 rounded-lg bg-blue-50 text-blue-600 hover:bg-blue-100 border border-blue-200 transition inline-flex items-center"
+                          title="View Details"
+                        >
+                          <Eye className="h-4 w-4" />
+                        </button>
+                        <button
                           onClick={() => {
                             setActiveRequest(req);
                             setSaleValue(0);
@@ -305,6 +313,76 @@ export default function CondemnedQueuePage() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {selectedRecord && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4 animate-fadeIn">
+          <div className="w-full max-w-lg bg-white rounded-2xl p-6 shadow-2xl border border-slate-100 transform scale-100 transition-all duration-300">
+            <div className="flex items-center justify-between border-b pb-3 mb-4">
+              <h3 className="text-lg font-bold text-slate-800 flex items-center gap-2">
+                <Trash2 className="h-5 w-5 text-rose-500" />
+                Condemnation Request Details
+              </h3>
+              <button
+                onClick={() => setSelectedRecord(null)}
+                className="text-slate-400 hover:text-slate-600 transition text-2xl leading-none"
+              >
+                &times;
+              </button>
+            </div>
+            
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <p className="text-xs font-bold text-slate-400 uppercase">Request ID</p>
+                  <p className="text-sm font-semibold text-slate-800 font-mono mt-0.5">{selectedRecord.id}</p>
+                </div>
+                <div>
+                  <p className="text-xs font-bold text-slate-400 uppercase">Status</p>
+                  <div className="mt-1">
+                    <Badge
+                      label={selectedRecord.status}
+                      tone="warning"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="border-t pt-3">
+                <p className="text-xs font-bold text-slate-400 uppercase">Asset Name</p>
+                <p className="text-sm font-semibold text-slate-800 mt-0.5">{selectedRecord.assetName}</p>
+                <p className="text-xs text-slate-400 font-mono mt-0.5">Asset ID: {selectedRecord.assetId}</p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4 border-t pt-3">
+                <div>
+                  <p className="text-xs font-bold text-slate-400 uppercase">Proposed By</p>
+                  <p className="text-sm text-slate-700 mt-0.5">{selectedRecord.proposedBy || "Auditor"}</p>
+                </div>
+                <div>
+                  <p className="text-xs font-bold text-slate-400 uppercase">Quantity Proposed</p>
+                  <p className="text-sm text-slate-700 font-bold mt-0.5">{selectedRecord.quantity || 1}</p>
+                </div>
+              </div>
+
+              <div className="border-t pt-3 bg-slate-50 p-3 rounded-xl border border-slate-100">
+                <p className="text-xs font-bold text-slate-500 uppercase">Reason / Justification for Condemnation</p>
+                <p className="text-sm text-slate-700 mt-1 whitespace-pre-wrap">
+                  {selectedRecord.reason}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex justify-end pt-4 border-t mt-5">
+              <button
+                onClick={() => setSelectedRecord(null)}
+                className="rounded-lg bg-[#00133c] px-4 py-2 text-sm font-bold text-white hover:bg-[#00133c]/90 transition shadow"
+              >
+                Close Details
+              </button>
+            </div>
           </div>
         </div>
       )}

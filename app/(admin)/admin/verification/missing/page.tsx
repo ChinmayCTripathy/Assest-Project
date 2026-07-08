@@ -23,6 +23,7 @@ export default function MissingAssetsPage() {
   const [statusFilter, setStatusFilter] = useState("All");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
+  const [selectedAsset, setSelectedAsset] = useState<SimpleAsset | null>(null);
 
   const backendBase = (process.env.NEXT_PUBLIC_BACKEND_URL ?? "http://localhost:4000/api").replace(/\/+$/g, "");
 
@@ -189,6 +190,7 @@ export default function MissingAssetsPage() {
                   <th className="px-6 py-4">Expected Location</th>
                   <th className="px-6 py-4">Total Qty</th>
                   <th className="px-6 py-4">Status Alert</th>
+                  <th className="px-6 py-4 text-center">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 bg-white">
@@ -215,6 +217,15 @@ export default function MissingAssetsPage() {
                         tone={asset.status === "Missing" ? "critical" : "warning"}
                       />
                     </td>
+                    <td className="px-6 py-4 text-center">
+                      <button
+                        onClick={() => setSelectedAsset(asset)}
+                        className="p-1 rounded bg-[#00133c]/5 hover:bg-[#00133c]/10 text-[#00133c] transition inline-flex items-center"
+                        title="View Details"
+                      >
+                        <Eye className="h-4 w-4" />
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -222,6 +233,86 @@ export default function MissingAssetsPage() {
           </div>
         )}
       </Card>
+
+      {selectedAsset && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4 animate-fadeIn">
+          <div className="w-full max-w-lg bg-white rounded-2xl p-6 shadow-2xl border border-slate-100 transform scale-100 transition-all duration-300">
+            <div className="flex items-center justify-between border-b pb-3 mb-4">
+              <h3 className="text-lg font-bold text-slate-800 flex items-center gap-2">
+                <Eye className="h-5 w-5 text-[#00133c]" />
+                Discrepant Asset Details
+              </h3>
+              <button
+                onClick={() => setSelectedAsset(null)}
+                className="text-slate-400 hover:text-slate-600 transition text-2xl leading-none"
+              >
+                &times;
+              </button>
+            </div>
+            
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <p className="text-xs font-bold text-slate-400 uppercase">Asset ID</p>
+                  <p className="text-sm font-semibold text-slate-800 font-mono mt-0.5">{selectedAsset.id}</p>
+                </div>
+                <div>
+                  <p className="text-xs font-bold text-slate-400 uppercase">Status Alert</p>
+                  <div className="mt-1">
+                    <Badge
+                      label={selectedAsset.status}
+                      tone={selectedAsset.status === "Missing" ? "critical" : "warning"}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="border-t pt-3">
+                <p className="text-xs font-bold text-slate-400 uppercase">Asset Name</p>
+                <p className="text-sm font-semibold text-slate-800 mt-0.5">{selectedAsset.name}</p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4 border-t pt-3">
+                <div>
+                  <p className="text-xs font-bold text-slate-400 uppercase">Type</p>
+                  <p className="text-sm text-slate-700 mt-0.5">{selectedAsset.type}</p>
+                </div>
+                <div>
+                  <p className="text-xs font-bold text-slate-400 uppercase">Category</p>
+                  <p className="text-sm text-slate-700 mt-0.5">{selectedAsset.category}</p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4 border-t pt-3">
+                <div>
+                  <p className="text-xs font-bold text-slate-400 uppercase">Expected Location</p>
+                  <p className="text-sm text-slate-700 mt-0.5">{selectedAsset.location || "General Storage"}</p>
+                </div>
+                <div>
+                  <p className="text-xs font-bold text-slate-400 uppercase">Total Quantity</p>
+                  <p className="text-sm text-slate-700 font-bold mt-0.5">{selectedAsset.quantity}</p>
+                </div>
+              </div>
+
+              <div className="border-t pt-3 bg-slate-50 p-3 rounded-xl border border-slate-100">
+                <p className="text-xs font-bold text-slate-500 uppercase">Audit Status Check</p>
+                <p className="text-sm text-slate-700 mt-1">
+                  This asset has been marked as <span className="font-semibold text-rose-600">{selectedAsset.status}</span>. A structural audit check has raised a registry alert to locate the unit and reconcile discrepancy.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex justify-end pt-4 border-t mt-5">
+              <button
+                onClick={() => setSelectedAsset(null)}
+                className="rounded-lg bg-[#00133c] px-4 py-2 text-sm font-bold text-white hover:bg-[#00133c]/90 transition shadow"
+              >
+                Close Details
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

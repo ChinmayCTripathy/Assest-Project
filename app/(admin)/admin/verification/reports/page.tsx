@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Card } from "@/app/components/Card";
 import PageHeader from "@/app/components/PageHeader";
 import { Badge } from "@/app/components/Badge";
-import { FileSpreadsheet, RefreshCw } from "lucide-react";
+import { FileSpreadsheet, RefreshCw, Eye } from "lucide-react";
 import * as XLSX from "xlsx";
 
 type VerificationLog = {
@@ -24,6 +24,7 @@ export default function VerificationReportsPage() {
   const [statusFilter, setStatusFilter] = useState("All");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
+  const [selectedLog, setSelectedLog] = useState<VerificationLog | null>(null);
 
   const backendBase = (process.env.NEXT_PUBLIC_BACKEND_URL ?? "http://localhost:4000/api").replace(/\/+$/g, "");
 
@@ -188,6 +189,7 @@ export default function VerificationReportsPage() {
                   <th className="px-6 py-4">Audit Date</th>
                   <th className="px-6 py-4">Observations / Findings</th>
                   <th className="px-6 py-4">Result Status</th>
+                  <th className="px-6 py-4 text-center">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 bg-white">
@@ -221,6 +223,15 @@ export default function VerificationReportsPage() {
                         }
                       />
                     </td>
+                    <td className="px-6 py-4 text-center">
+                      <button
+                        onClick={() => setSelectedLog(log)}
+                        className="p-1 rounded bg-[#00133c]/5 hover:bg-[#00133c]/10 text-[#00133c] transition inline-flex items-center"
+                        title="View Details"
+                      >
+                        <Eye className="h-4 w-4" />
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -228,6 +239,84 @@ export default function VerificationReportsPage() {
           </div>
         )}
       </Card>
+
+      {selectedLog && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4 animate-fadeIn">
+          <div className="w-full max-w-lg bg-white rounded-2xl p-6 shadow-2xl border border-slate-100 transform scale-100 transition-all duration-300">
+            <div className="flex items-center justify-between border-b pb-3 mb-4">
+              <h3 className="text-lg font-bold text-slate-800 flex items-center gap-2">
+                <Eye className="h-5 w-5 text-[#00133c]" />
+                Audit Log Details
+              </h3>
+              <button
+                onClick={() => setSelectedLog(null)}
+                className="text-slate-400 hover:text-slate-600 transition text-2xl leading-none"
+              >
+                &times;
+              </button>
+            </div>
+            
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <p className="text-xs font-bold text-slate-400 uppercase">Audit ID</p>
+                  <p className="text-sm font-semibold text-slate-800 font-mono mt-0.5">{selectedLog.id}</p>
+                </div>
+                <div>
+                  <p className="text-xs font-bold text-slate-400 uppercase">Status</p>
+                  <div className="mt-1">
+                    <Badge
+                      label={selectedLog.verificationStatus}
+                      tone={
+                        selectedLog.verificationStatus === "Verified"
+                          ? "success"
+                          : selectedLog.verificationStatus === "Missing"
+                          ? "critical"
+                          : "warning"
+                      }
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="border-t pt-3">
+                <p className="text-xs font-bold text-slate-400 uppercase">Asset Name</p>
+                <p className="text-sm font-semibold text-slate-800 mt-0.5">{selectedLog.assetName}</p>
+                <p className="text-xs text-slate-400 font-mono mt-0.5">Asset ID: {selectedLog.assetId}</p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4 border-t pt-3">
+                <div>
+                  <p className="text-xs font-bold text-slate-400 uppercase">Audited By</p>
+                  <p className="text-sm text-slate-700 mt-0.5">{selectedLog.verifiedBy}</p>
+                </div>
+                <div>
+                  <p className="text-xs font-bold text-slate-400 uppercase">Audited At</p>
+                  <p className="text-sm text-slate-700 mt-0.5">
+                    {new Date(selectedLog.verifiedAt).toLocaleString()}
+                  </p>
+                </div>
+              </div>
+
+              <div className="border-t pt-3 bg-slate-50 p-3 rounded-xl border border-slate-100">
+                <p className="text-xs font-bold text-slate-500 uppercase">Remarks / Observations</p>
+                <p className="text-sm text-slate-700 mt-1 whitespace-pre-wrap">
+                  {selectedLog.remarks || "No remarks provided."}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex justify-end pt-4 border-t mt-5">
+              <button
+                onClick={() => setSelectedLog(null)}
+                className="rounded-lg bg-[#00133c] px-4 py-2 text-sm font-bold text-white hover:bg-[#00133c]/90 transition shadow"
+              >
+                Close Details
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

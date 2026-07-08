@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Card } from "@/app/components/Card";
 import PageHeader from "@/app/components/PageHeader";
 import { Badge } from "@/app/components/Badge";
-import { Landmark, FileSpreadsheet, RefreshCw } from "lucide-react";
+import { Landmark, FileSpreadsheet, RefreshCw, Eye } from "lucide-react";
 import * as XLSX from "xlsx";
 
 type DisposalRecord = {
@@ -24,6 +24,7 @@ type DisposalRecord = {
 export default function DisposalHistoryPage() {
   const [history, setHistory] = useState<DisposalRecord[]>([]);
   const [loading, setLoading] = useState(true);
+  const [selectedRecord, setSelectedRecord] = useState<DisposalRecord | null>(null);
 
   const backendBase = (process.env.NEXT_PUBLIC_BACKEND_URL ?? "http://localhost:4000/api").replace(/\/+$/g, "");
 
@@ -149,6 +150,7 @@ export default function DisposalHistoryPage() {
                   <th className="px-6 py-4">Buyer / Dealer</th>
                   <th className="px-6 py-4">Disposal Date</th>
                   <th className="px-6 py-4">Authorized By</th>
+                  <th className="px-6 py-4 text-center">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 bg-white">
@@ -179,6 +181,15 @@ export default function DisposalHistoryPage() {
                     <td className="px-6 py-4 text-slate-600">
                       {log.approvedBy}
                     </td>
+                    <td className="px-6 py-4 text-center">
+                      <button
+                        onClick={() => setSelectedRecord(log)}
+                        className="p-1.5 rounded-lg bg-blue-50 text-blue-600 hover:bg-blue-100 border border-blue-200 transition inline-flex items-center"
+                        title="View Details"
+                      >
+                        <Eye className="h-4 w-4" />
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -186,6 +197,88 @@ export default function DisposalHistoryPage() {
           </div>
         )}
       </Card>
+
+      {selectedRecord && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4 animate-fadeIn">
+          <div className="w-full max-w-lg bg-white rounded-2xl p-6 shadow-2xl border border-slate-100 transform scale-100 transition-all duration-300">
+            <div className="flex items-center justify-between border-b pb-3 mb-4">
+              <h3 className="text-lg font-bold text-slate-800 flex items-center gap-2">
+                <Eye className="h-5 w-5 text-[#00133c]" />
+                Disposal Log Details
+              </h3>
+              <button
+                onClick={() => setSelectedRecord(null)}
+                className="text-slate-400 hover:text-slate-600 transition text-2xl leading-none"
+              >
+                &times;
+              </button>
+            </div>
+            
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <p className="text-xs font-bold text-slate-400 uppercase">Disposal ID</p>
+                  <p className="text-sm font-semibold text-slate-800 font-mono mt-0.5">{selectedRecord.id}</p>
+                </div>
+                <div>
+                  <p className="text-xs font-bold text-slate-400 uppercase">Disposal Method</p>
+                  <div className="mt-1">
+                    <Badge
+                      label={selectedRecord.method}
+                      tone="info"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="border-t pt-3">
+                <p className="text-xs font-bold text-slate-400 uppercase">Asset Name</p>
+                <p className="text-sm font-semibold text-slate-800 mt-0.5">{selectedRecord.assetName}</p>
+                <p className="text-xs text-slate-400 font-mono mt-0.5">Asset ID: {selectedRecord.assetId}</p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4 border-t pt-3">
+                <div>
+                  <p className="text-xs font-bold text-slate-400 uppercase">Quantity Disposed</p>
+                  <p className="text-sm text-slate-700 font-bold mt-0.5">{selectedRecord.quantity || 1}</p>
+                </div>
+                <div>
+                  <p className="text-xs font-bold text-slate-400 uppercase">Salvage Value</p>
+                  <p className="text-sm text-emerald-700 font-bold mt-0.5">₹{(selectedRecord.saleValue || 0).toLocaleString()}</p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4 border-t pt-3">
+                <div>
+                  <p className="text-xs font-bold text-slate-400 uppercase">Buyer / Scrap Dealer</p>
+                  <p className="text-sm text-slate-700 mt-0.5">{selectedRecord.buyer || "-"}</p>
+                </div>
+                <div>
+                  <p className="text-xs font-bold text-slate-400 uppercase">Disposed Date</p>
+                  <p className="text-sm text-slate-700 mt-0.5">{selectedRecord.disposalDate}</p>
+                </div>
+              </div>
+
+              <div className="border-t pt-3 bg-slate-50 p-3 rounded-xl border border-slate-100">
+                <p className="text-xs font-bold text-slate-500 uppercase">Reason for Disposal & Authorization</p>
+                <p className="text-sm text-slate-700 mt-1 whitespace-pre-wrap">
+                  {selectedRecord.reason}
+                </p>
+                <p className="text-xs text-slate-400 mt-2 font-medium">Authorized By: {selectedRecord.approvedBy}</p>
+              </div>
+            </div>
+
+            <div className="flex justify-end pt-4 border-t mt-5">
+              <button
+                onClick={() => setSelectedRecord(null)}
+                className="rounded-lg bg-[#00133c] px-4 py-2 text-sm font-bold text-white hover:bg-[#00133c]/90 transition shadow"
+              >
+                Close Details
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
