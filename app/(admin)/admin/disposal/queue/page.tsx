@@ -24,6 +24,9 @@ export default function CondemnedQueuePage() {
   const [requests, setRequests] = useState<DisposalRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [actionMessage, setActionMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const [search, setSearch] = useState("");
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
 
   // Review Modal State
   const [activeRequest, setActiveRequest] = useState<DisposalRecord | null>(null);
@@ -129,7 +132,33 @@ export default function CondemnedQueuePage() {
     }
   };
 
-  const pendingRequests = requests.filter(r => r.status === "pending");
+  const pendingRequests = requests.filter((req) => {
+    if (req.status !== "pending") return false;
+
+    const q = search.toLowerCase();
+    const matchesSearch =
+      req.id.toLowerCase().includes(q) ||
+      req.assetId.toLowerCase().includes(q) ||
+      req.assetName.toLowerCase().includes(q) ||
+      (req.proposedBy && req.proposedBy.toLowerCase().includes(q)) ||
+      req.reason.toLowerCase().includes(q);
+
+    let matchesDate = true;
+    const dateStr = req.disposalDate || (req as any).createdAt;
+    if (dateStr) {
+      const timeVal = new Date(dateStr).getTime();
+      if (startDate) {
+        const startTime = new Date(startDate).getTime();
+        if (timeVal < startTime) matchesDate = false;
+      }
+      if (endDate) {
+        const endTime = new Date(endDate).getTime() + 86400000;
+        if (timeVal >= endTime) matchesDate = false;
+      }
+    }
+
+    return matchesSearch && matchesDate;
+  });
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto">
@@ -150,6 +179,37 @@ export default function CondemnedQueuePage() {
         </div>
       )}
 
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+        <div>
+          <label className="block text-xs font-semibold text-slate-500 uppercase mb-1">Search Queue</label>
+          <input
+            type="text"
+            placeholder="Search by Request ID, Asset ID, Name or Proposer..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="w-full rounded-lg border border-slate-300 px-4 py-2 text-sm focus:ring-2 focus:ring-[#00133c] focus:outline-none"
+          />
+        </div>
+        <div>
+          <label className="block text-xs font-semibold text-slate-500 uppercase mb-1">From Date</label>
+          <input
+            type="date"
+            value={startDate}
+            onChange={(e) => setStartDate(e.target.value)}
+            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-[#00133c] focus:outline-none text-slate-700 font-medium"
+          />
+        </div>
+        <div>
+          <label className="block text-xs font-semibold text-slate-500 uppercase mb-1">To Date</label>
+          <input
+            type="date"
+            value={endDate}
+            onChange={(e) => setEndDate(e.target.value)}
+            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-[#00133c] focus:outline-none text-slate-700 font-medium"
+          />
+        </div>
+      </div>
+
       <Card className="p-0 overflow-hidden border border-slate-200 shadow-sm bg-white">
         <h4 className="text-md font-bold text-slate-800 p-5 border-b flex items-center justify-between">
           <span>Pending Committee Reviews ({pendingRequests.length})</span>
@@ -168,7 +228,7 @@ export default function CondemnedQueuePage() {
           </div>
         ) : pendingRequests.length === 0 ? (
           <div className="p-12 text-center text-slate-400">
-            No pending condemnation requests found.
+            No pending condemnation requests matching selection.
           </div>
         ) : (
           <div className="overflow-x-auto">

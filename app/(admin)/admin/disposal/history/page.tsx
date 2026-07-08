@@ -25,6 +25,10 @@ export default function DisposalHistoryPage() {
   const [history, setHistory] = useState<DisposalRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedRecord, setSelectedRecord] = useState<DisposalRecord | null>(null);
+  const [search, setSearch] = useState("");
+  const [methodFilter, setMethodFilter] = useState("All");
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
 
   const backendBase = (process.env.NEXT_PUBLIC_BACKEND_URL ?? "http://localhost:4000/api").replace(/\/+$/g, "");
 
@@ -51,7 +55,36 @@ export default function DisposalHistoryPage() {
     fetchHistory();
   }, [backendBase]);
 
-  const disposedLogs = history.filter(h => h.status === "approved" || h.status === "disposed");
+  const disposedLogs = history.filter((h) => {
+    const isDisposed = h.status === "approved" || h.status === "disposed";
+    if (!isDisposed) return false;
+
+    const q = search.toLowerCase();
+    const matchesSearch =
+      h.id.toLowerCase().includes(q) ||
+      h.assetId.toLowerCase().includes(q) ||
+      h.assetName.toLowerCase().includes(q) ||
+      (h.buyer && h.buyer.toLowerCase().includes(q)) ||
+      (h.approvedBy && h.approvedBy.toLowerCase().includes(q)) ||
+      h.reason.toLowerCase().includes(q);
+
+    const matchesMethod = methodFilter === "All" || h.method === methodFilter;
+
+    let matchesDate = true;
+    if (h.disposalDate) {
+      const timeVal = new Date(h.disposalDate).getTime();
+      if (startDate) {
+        const startTime = new Date(startDate).getTime();
+        if (timeVal < startTime) matchesDate = false;
+      }
+      if (endDate) {
+        const endTime = new Date(endDate).getTime() + 86400000;
+        if (timeVal >= endTime) matchesDate = false;
+      }
+    }
+
+    return matchesSearch && matchesMethod && matchesDate;
+  });
   const totalSalvageValue = disposedLogs.reduce((sum, h) => sum + (h.saleValue || 0), 0);
 
   const exportExcel = () => {
@@ -106,6 +139,52 @@ export default function DisposalHistoryPage() {
         </Card>
       </div>
 
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-4 bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+        <div className="col-span-1 md:col-span-2">
+          <label className="block text-xs font-semibold text-slate-500 uppercase mb-1">Search Logs</label>
+          <input
+            type="text"
+            placeholder="Search by Disposal ID, Asset ID, Name, Reason or Buyer..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="w-full rounded-lg border border-slate-300 px-4 py-2 text-sm focus:ring-2 focus:ring-[#00133c] focus:outline-none"
+          />
+        </div>
+        <div>
+          <label className="block text-xs font-semibold text-slate-500 uppercase mb-1">Disposal Method</label>
+          <select
+            value={methodFilter}
+            onChange={(e) => setMethodFilter(e.target.value)}
+            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-[#00133c] focus:outline-none bg-white text-slate-700 font-medium"
+          >
+            <option value="All">All Methods</option>
+            <option value="Scrap">Scrap</option>
+            <option value="Auction">Auction</option>
+            <option value="E-Waste Recycling">E-Waste Recycling</option>
+          </select>
+        </div>
+        <div className="flex gap-2">
+          <div className="flex-1">
+            <label className="block text-xs font-semibold text-slate-500 uppercase mb-1">From</label>
+            <input
+              type="date"
+              value={startDate}
+              onChange={(e) => setStartDate(e.target.value)}
+              className="w-full rounded-lg border border-slate-300 px-2 py-2 text-xs focus:ring-2 focus:ring-[#00133c] focus:outline-none text-slate-700 font-medium"
+            />
+          </div>
+          <div className="flex-1">
+            <label className="block text-xs font-semibold text-slate-500 uppercase mb-1">To</label>
+            <input
+              type="date"
+              value={endDate}
+              onChange={(e) => setEndDate(e.target.value)}
+              className="w-full rounded-lg border border-slate-300 px-2 py-2 text-xs focus:ring-2 focus:ring-[#00133c] focus:outline-none text-slate-700 font-medium"
+            />
+          </div>
+        </div>
+      </div>
+
       <div className="flex justify-between items-center gap-4 bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
         <div className="text-sm text-slate-500 font-semibold">
           Logs Found: {disposedLogs.length}
@@ -136,7 +215,7 @@ export default function DisposalHistoryPage() {
           </div>
         ) : disposedLogs.length === 0 ? (
           <div className="p-12 text-center text-slate-400">
-            No completed disposal logs registered in the archive.
+            No completed disposal logs matching selection.
           </div>
         ) : (
           <div className="overflow-x-auto">

@@ -24,6 +24,11 @@ export default function TransferRequestsPage() {
   const [loading, setLoading] = useState(true);
   const [actionMessage, setActionMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [selectedRequest, setSelectedRequest] = useState<TransferRequest | null>(null);
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("All");
+  const [typeFilter, setTypeFilter] = useState("All");
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
 
   const backendBase = (process.env.NEXT_PUBLIC_BACKEND_URL ?? "http://localhost:4000/api").replace(/\/+$/g, "");
 
@@ -49,6 +54,34 @@ export default function TransferRequestsPage() {
   useEffect(() => {
     fetchRequests();
   }, [backendBase]);
+
+  const filteredRequests = requests.filter((req) => {
+    const q = search.toLowerCase();
+    const matchesSearch =
+      req.id.toLowerCase().includes(q) ||
+      req.assetId.toLowerCase().includes(q) ||
+      req.assetName.toLowerCase().includes(q) ||
+      req.requestedBy.toLowerCase().includes(q) ||
+      (req.remarks && req.remarks.toLowerCase().includes(q));
+
+    const matchesStatus = statusFilter === "All" || req.status === statusFilter;
+    const matchesType = typeFilter === "All" || req.transferType === typeFilter;
+
+    let matchesDate = true;
+    if (req.requestedAt) {
+      const timeVal = new Date(req.requestedAt).getTime();
+      if (startDate) {
+        const startTime = new Date(startDate).getTime();
+        if (timeVal < startTime) matchesDate = false;
+      }
+      if (endDate) {
+        const endTime = new Date(endDate).getTime() + 86400000;
+        if (timeVal >= endTime) matchesDate = false;
+      }
+    }
+
+    return matchesSearch && matchesStatus && matchesType && matchesDate;
+  });
 
   const handleAction = async (id: string, newStatus: "approved" | "rejected") => {
     setActionMessage(null);
@@ -99,14 +132,72 @@ export default function TransferRequestsPage() {
         </div>
       )}
 
+      <div className="grid grid-cols-1 md:grid-cols-5 gap-4 bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+        <div className="col-span-1 md:col-span-2">
+          <label className="block text-xs font-semibold text-slate-500 uppercase mb-1">Search Requests</label>
+          <input
+            type="text"
+            placeholder="Search by Request ID, Asset ID, Name or Requester..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="w-full rounded-lg border border-slate-300 px-4 py-2 text-sm focus:ring-2 focus:ring-[#00133c] focus:outline-none"
+          />
+        </div>
+        <div>
+          <label className="block text-xs font-semibold text-slate-500 uppercase mb-1">Status</label>
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-[#00133c] focus:outline-none bg-white text-slate-700 font-medium"
+          >
+            <option value="All">All Statuses</option>
+            <option value="pending">Pending</option>
+            <option value="approved">Approved</option>
+            <option value="rejected">Rejected</option>
+          </select>
+        </div>
+        <div>
+          <label className="block text-xs font-semibold text-slate-500 uppercase mb-1">Transfer Route Type</label>
+          <select
+            value={typeFilter}
+            onChange={(e) => setTypeFilter(e.target.value)}
+            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-[#00133c] focus:outline-none bg-white text-slate-700 font-medium"
+          >
+            <option value="All">All Route Types</option>
+            <option value="Inter-Department">Inter-Department</option>
+            <option value="Inter-Office">Inter-Office</option>
+          </select>
+        </div>
+        <div className="flex gap-2">
+          <div className="flex-1">
+            <label className="block text-xs font-semibold text-slate-500 uppercase mb-1">From</label>
+            <input
+              type="date"
+              value={startDate}
+              onChange={(e) => setStartDate(e.target.value)}
+              className="w-full rounded-lg border border-slate-300 px-2 py-2 text-xs focus:ring-2 focus:ring-[#00133c] focus:outline-none text-slate-700 font-medium"
+            />
+          </div>
+          <div className="flex-1">
+            <label className="block text-xs font-semibold text-slate-500 uppercase mb-1">To</label>
+            <input
+              type="date"
+              value={endDate}
+              onChange={(e) => setEndDate(e.target.value)}
+              className="w-full rounded-lg border border-slate-300 px-2 py-2 text-xs focus:ring-2 focus:ring-[#00133c] focus:outline-none text-slate-700 font-medium"
+            />
+          </div>
+        </div>
+      </div>
+
       <Card className="p-0 overflow-hidden border border-slate-200 shadow-sm">
         {loading ? (
           <div className="flex justify-center py-12 bg-white">
             <div className="h-8 w-8 animate-spin rounded-full border-4 border-t-[#00133c] border-blue-100"></div>
           </div>
-        ) : requests.length === 0 ? (
+        ) : filteredRequests.length === 0 ? (
           <div className="p-12 text-center text-slate-400 bg-white">
-            No transfer requests found in the history log.
+            No transfer requests matching selection.
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -123,7 +214,7 @@ export default function TransferRequestsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 bg-white">
-                {requests.map((req) => (
+                {filteredRequests.map((req) => (
                   <tr key={req.id} className="hover:bg-slate-50/50 transition-colors">
                     <td className="px-6 py-4 font-mono font-semibold text-slate-600">
                       {req.id}
