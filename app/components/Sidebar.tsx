@@ -99,13 +99,25 @@ export default function Sidebar() {
           return item;
         });
     }
+    if (activeDomain === "police") {
+      // Keep Inventory visible for police, but apply custom labels
+      return navItems.map((item) => {
+        if (item.href === "/assets") {
+          return { ...item, label: "Fixed Assets" };
+        }
+        if (item.href === "/reports") {
+          return { ...item, label: "Asset Register Report" };
+        }
+        return item;
+      });
+    }
     return navItems;
   }, [activeDomain]);
 
   return (
     <aside className="hidden lg:flex w-64 flex-col border-r border-slate-200 bg-white/80 backdrop-blur">
       <div className="px-6 py-5 text-xl font-semibold text-slate-900">AI-AMS</div>
-      <nav className="flex-1 space-y-1 px-3 overflow-y-auto">
+      <nav className="flex-1 space-y-1 px-3 overflow-y-auto sidebar-scrollbar-light">
         {items.map((item) => {
           const active = pathname === item.href;
           return (

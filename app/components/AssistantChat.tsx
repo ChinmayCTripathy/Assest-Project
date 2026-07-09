@@ -171,7 +171,7 @@ export default function AssistantChat() {
     setListening(false);
   };
 
-  const isOsmcl = activeDomain === "osmcl_v2";
+  const isOsmcl = activeDomain === "osmcl_v2" || activeDomain === "police";
 
   return (
     <div className="fixed bottom-6 right-6 z-50 flex flex-col items-end gap-4 font-sans pointer-events-none">

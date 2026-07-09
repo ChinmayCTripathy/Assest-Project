@@ -627,7 +627,7 @@ export default function AdminDashboardPage() {
 
       {role === "admin" || role === "auditor" || role === "warehouse" ? (
         <div className="space-y-4">
-          <FlippableKpiSection title={activeDomain === "osmcl_v2" ? "Asset Registry Modules" : "Asset Management Modules"} variant="dark">
+          <FlippableKpiSection title={(activeDomain === "osmcl_v2" || activeDomain === "police") ? "Asset Registry Modules" : "Asset Management Modules"} variant="dark">
             <div className="grid gap-4 md:grid-cols-3">
               {adminRowOne
                 .filter(kpi => role !== "warehouse" || kpi.label !== "Active AMCs")
@@ -637,13 +637,27 @@ export default function AdminDashboardPage() {
             </div>
           </FlippableKpiSection>
 
-          <FlippableKpiSection title={activeDomain === "osmcl_v2" ? "Asset Lifecycle Modules" : "Warehouse Inventory Modules"} variant="orange">
-            <div className="grid gap-4 md:grid-cols-5">
-              {(activeDomain === "osmcl_v2" ? lifecycleRow : adminRowTwo).map((kpi) => (
-                <KpiStat key={kpi.label} label={kpi.label} value={kpi.value} href={kpi.href} variant="orange" />
-              ))}
-            </div>
-          </FlippableKpiSection>
+          {/* Render Asset Lifecycle Modules for osmcl_v2 or police */}
+          {(activeDomain === "osmcl_v2" || activeDomain === "police") && (
+            <FlippableKpiSection title="Asset Lifecycle Modules" variant="orange">
+              <div className="grid gap-4 md:grid-cols-5">
+                {lifecycleRow.map((kpi) => (
+                  <KpiStat key={kpi.label} label={kpi.label} value={kpi.value} href={kpi.href} variant="orange" />
+                ))}
+              </div>
+            </FlippableKpiSection>
+          )}
+
+          {/* Render Warehouse Inventory Modules for non-osmcl_v2 (including police and other domains) */}
+          {activeDomain !== "osmcl_v2" && (
+            <FlippableKpiSection title="Warehouse Inventory Modules" variant="orange">
+              <div className="grid gap-4 md:grid-cols-5">
+                {adminRowTwo.map((kpi) => (
+                  <KpiStat key={kpi.label} label={kpi.label} value={kpi.value} href={kpi.href} variant="orange" />
+                ))}
+              </div>
+            </FlippableKpiSection>
+          )}
         </div>
       ) : (
         <div className={`grid gap-4 md:grid-cols-2 lg:grid-cols-5`}>
