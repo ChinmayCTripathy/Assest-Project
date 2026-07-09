@@ -160,6 +160,15 @@ export default function DatasetConfigPage() {
       inventory: "Cat6 Ethernet Cables, Logitech Keyboards & Mice, Toner Cartridges, A4 Paper Reams",
       admin: "info_tech@ivtexsolutions.com",
       accent: "border-blue-500 bg-blue-50/20"
+    },
+    {
+      id: "police",
+      title: "Police Facility (PAMS)",
+      subtitle: "Police Station & Security Fleet Operations",
+      assets: "Scorpio Patrol Vehicles, INSAS Rifles, Wireless Sets, CCTV PTZ Cameras, Evidence Bags",
+      inventory: "Ammunition Stocks, Fingerprint Powder, Biometric Scanners, Vehicle Tires",
+      admin: "info_tech@ivtexsolutions.com",
+      accent: "border-rose-500 bg-rose-50/20"
     }
   ];
 
