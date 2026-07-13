@@ -136,7 +136,7 @@ export default function SidebarAdmin({ open = true, onLogout, role = "admin" }: 
         label: "Warranty & AMC",
         icon: CalendarCheck,
         items: [
-          { label: "Warranty Details", href: "/admin/warranty-alerts" },
+          { label: "Warranty Details", href: "/admin/maintenance/warranty-alerts" },
           { label: "AMC Details", href: "/admin/maintenance/amc-list" },
           { label: "Service Contracts", href: "/admin/maintenance/service-contracts" },
         ],
