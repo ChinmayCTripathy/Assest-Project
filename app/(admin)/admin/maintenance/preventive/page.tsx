@@ -6,6 +6,7 @@ import { Badge } from "@/app/components/Badge";
 import PageHeader from "@/app/components/PageHeader";
 import { Shield, CalendarDays, AlertTriangle, CheckCircle, Eye } from "lucide-react";
 import AssetDetailModal from "@/app/components/AssetDetailModal";
+import { formatDateDMY } from "@/app/lib/formatters";
 
 type ScheduleEntry = {
   id: string;
@@ -181,7 +182,7 @@ export default function PreventiveMaintenancePage() {
                         </td>
                         <td className="px-5 py-3 font-mono text-slate-500 text-xs">{task.id}</td>
                         <td className="px-5 py-3 text-slate-600">{task.task}</td>
-                        <td className="px-5 py-3 text-slate-600">{task.date}</td>
+                        <td className="px-5 py-3 text-slate-600">{formatDateDMY(task.date)}</td>
                         <td className="px-5 py-3">
                           <Badge
                             label={task.priority}
@@ -247,7 +248,7 @@ export default function PreventiveMaintenancePage() {
                       <tr key={idx} className="hover:bg-slate-50/50 transition-colors">
                         <td className="px-5 py-3 font-semibold text-slate-800">{sched.assetName}</td>
                         <td className="px-5 py-3 font-mono text-slate-500 text-xs">{sched.assetId}</td>
-                        <td className="px-5 py-3 text-slate-600">{sched.date}</td>
+                        <td className="px-5 py-3 text-slate-600">{formatDateDMY(sched.date)}</td>
                         <td className="px-5 py-3">
                           <Badge
                             label={sched.priority}

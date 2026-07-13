@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Card } from "@/app/components/Card";
 import PageHeader from "@/app/components/PageHeader";
 import { Eye, EyeOff } from "lucide-react";
+import { formatDateTime } from "@/app/lib/formatters";
 
 type Profile = {
   name: string;
@@ -283,10 +284,10 @@ export default function ProfileSettingsPage() {
             <h3 className="text-lg font-semibold text-slate-900">Security Information</h3>
             <p className="mt-2 text-sm text-slate-600">
               Last Password Change:{" "}
-              <strong>{profile?.lastPasswordChange ? new Date(profile.lastPasswordChange).toDateString() : "Unknown"}</strong>
+              <strong>{profile?.lastPasswordChange ? formatDateTime(profile.lastPasswordChange) : "Unknown"}</strong>
             </p>
             <p className="text-sm text-slate-600">
-              Last Login: <strong>{profile?.lastLogin || "Unknown"}</strong>
+              Last Login: <strong>{profile?.lastLogin ? formatDateTime(profile.lastLogin) : "Unknown"}</strong>
             </p>
             <p className="text-sm text-slate-600">
               Location: <strong>{profile?.location || "Unknown"}</strong>

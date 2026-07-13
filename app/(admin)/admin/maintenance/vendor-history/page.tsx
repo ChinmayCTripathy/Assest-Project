@@ -6,6 +6,7 @@ import { Badge } from "@/app/components/Badge";
 import PageHeader from "@/app/components/PageHeader";
 import { Building2, Phone, Calendar, Eye, CheckCircle, Clock } from "lucide-react";
 import AssetDetailModal from "@/app/components/AssetDetailModal";
+import { formatDateDMY } from "@/app/lib/formatters";
 
 type AmcEntry = {
   assetId: string;
@@ -232,7 +233,7 @@ export default function VendorHistoryPage() {
                             </div>
                             <div className="text-xs text-slate-400 font-mono">ID: {asset.assetId}</div>
                             <div className="text-[10px] text-slate-400 mt-0.5">
-                              {asset.contractStart} → {asset.contractEnd}
+                              {formatDateDMY(asset.contractStart)} → {formatDateDMY(asset.contractEnd)}
                             </div>
                           </div>
                           <div className="text-right shrink-0">

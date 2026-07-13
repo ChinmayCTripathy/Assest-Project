@@ -8,10 +8,11 @@ import { DateInput } from "@/app/components/DateInput";
 import { formatINR } from "@/app/lib/formatters";
 import * as XLSX from "xlsx";
 import jsPDF from "jspdf";
-import { X, UploadCloud } from "lucide-react";
+import { X, UploadCloud, Eye, Pencil, Trash2 } from "lucide-react";
 import ImportModal from "@/app/components/ImportModal";
 import { formatDateDMY } from "@/app/lib/formatters";
 import autoTable from "jspdf-autotable";
+import AssetDetailModal from "@/app/components/AssetDetailModal";
 
 
 
@@ -43,6 +44,13 @@ export default function AmcListPage() {
   const [renewing, setRenewing] = useState(false);
   const [renewEnd, setRenewEnd] = useState("");
   const [renewCost, setRenewCost] = useState("");
+
+  const [scheduleSearchQuery, setScheduleSearchQuery] = useState("");
+  const [scheduleStatusFilter, setScheduleStatusFilter] = useState("");
+  const [scheduleFromDate, setScheduleFromDate] = useState("");
+  const [scheduleToDate, setScheduleToDate] = useState("");
+  const [showScheduleFilters, setShowScheduleFilters] = useState(false);
+  const [selectedAssetId, setSelectedAssetId] = useState<string | null>(null);
   const [showAddAmc, setShowAddAmc] = useState(false);
   const [newAmc, setNewAmc] = useState({
     asset: "", assetId: "", vendor: "", contact: "", vendorAddress: "",  // new
@@ -257,14 +265,42 @@ export default function AmcListPage() {
   const [currentSchedulePage, setCurrentSchedulePage] = useState(1);
   const SCHEDULES_PER_PAGE = 10;
 
-  // Calculate total pages
-  const totalSchedulePages = Math.ceil(schedule.length / SCHEDULES_PER_PAGE);
+  // Filter schedule based on schedule filters
+  const filteredSchedule = useMemo(() => {
+    return schedule.filter((s) => {
+      const q = scheduleSearchQuery.trim().toLowerCase();
+      const matchesSearch = !q
+        ? true
+        : (s.assetName || "").toLowerCase().includes(q) ||
+          (s.assetId || "").toLowerCase().includes(q) ||
+          (s.priority || "").toLowerCase().includes(q) ||
+          (s.notes || "").toLowerCase().includes(q);
 
-  // Get paginated schedule entries
+      const status = s.status || "Pending";
+      const matchesStatus = !scheduleStatusFilter
+        ? true
+        : status.toLowerCase() === scheduleStatusFilter.toLowerCase();
+
+      const startOk = scheduleFromDate
+        ? new Date(s.date).getTime() >= new Date(scheduleFromDate).getTime()
+        : true;
+
+      const endOk = scheduleToDate
+        ? new Date(s.date).getTime() <= new Date(scheduleToDate).getTime()
+        : true;
+
+      return matchesSearch && matchesStatus && startOk && endOk;
+    });
+  }, [schedule, scheduleSearchQuery, scheduleStatusFilter, scheduleFromDate, scheduleToDate]);
+
+  // Calculate total pages based on filtered list
+  const totalSchedulePages = Math.ceil(filteredSchedule.length / SCHEDULES_PER_PAGE);
+
+  // Get paginated schedule entries from filtered list
   const paginatedSchedule = useMemo(() => {
     const startIndex = (currentSchedulePage - 1) * SCHEDULES_PER_PAGE;
-    return schedule.slice(startIndex, startIndex + SCHEDULES_PER_PAGE);
-  }, [schedule, currentSchedulePage]);
+    return filteredSchedule.slice(startIndex, startIndex + SCHEDULES_PER_PAGE);
+  }, [filteredSchedule, currentSchedulePage]);
 
 
   const base = (process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:4000/api").replace(/\/+$/g, "");
@@ -581,24 +617,113 @@ export default function AmcListPage() {
           /* SCHEDULE LIST */
           <>
             <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between mb-4">
-              <h3 className="text-lg font-semibold text-slate-900">Scheduled Services ({schedule.length})</h3>
-              {role !== "auditor" && (() => {
-                const hasActiveAmc = amcList.some((a) => !a.status?.includes("expired"));
-                return (
+              <h3 className="text-lg font-semibold text-slate-900">Scheduled Services ({filteredSchedule.length})</h3>
+              <div className="flex flex-col gap-3 md:flex-row md:items-center">
+                <input
+                  type="text"
+                  placeholder="Search by Asset, ID, Priority, Notes..."
+                  value={scheduleSearchQuery}
+                  onChange={(e) => {
+                    setScheduleSearchQuery(e.target.value);
+                    setCurrentSchedulePage(1);
+                  }}
+                  className="w-full md:w-80 rounded-lg border border-slate-200 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#00133c]"
+                />
+                <div className="flex gap-2">
                   <button
-                    onClick={() => window.location.href = "/admin/maintenance/schedule-service"}
-                    disabled={!hasActiveAmc}
-                    title={!hasActiveAmc ? "No active AMC contracts. Add or renew an AMC first." : "Schedule a maintenance service"}
-                    className={`self-start rounded-lg px-3 py-2 text-sm font-semibold shadow-sm transition ${hasActiveAmc
-                      ? "bg-[#00133c] text-white hover:bg-[#102a63]"
-                      : "bg-slate-200 text-slate-400 cursor-not-allowed"
-                    }`}
+                    onClick={() => setShowScheduleFilters((v) => !v)}
+                    className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
                   >
-                    + Schedule Service
+                    Filters
                   </button>
-                );
-              })()}
+                  {role !== "auditor" && (() => {
+                    const hasActiveAmc = amcList.some((a) => !a.status?.includes("expired"));
+                    return (
+                      <button
+                        onClick={() => window.location.href = "/admin/maintenance/schedule-service"}
+                        disabled={!hasActiveAmc}
+                        title={!hasActiveAmc ? "No active AMC contracts. Add or renew an AMC first." : "Schedule a maintenance service"}
+                        className={`rounded-lg px-3 py-2 text-sm font-semibold shadow-sm transition ${hasActiveAmc
+                          ? "bg-[#00133c] text-white hover:bg-[#102a63]"
+                          : "bg-slate-200 text-slate-400 cursor-not-allowed"
+                        }`}
+                      >
+                        + Schedule Service
+                      </button>
+                    );
+                  })()}
+                </div>
+              </div>
             </div>
+
+            {showScheduleFilters && (
+              <div className="mb-4 grid gap-3 rounded-xl border border-slate-100 bg-slate-50 p-3 md:grid-cols-2 lg:grid-cols-4 items-end">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    Status
+                  </label>
+                  <select
+                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm bg-white h-[38px]"
+                    value={scheduleStatusFilter}
+                    onChange={(e) => {
+                      setScheduleStatusFilter(e.target.value);
+                      setCurrentSchedulePage(1);
+                    }}
+                  >
+                    <option value="">All Status</option>
+                    <option value="pending">Pending</option>
+                    <option value="completed">Completed</option>
+                    <option value="cancelled">Cancelled</option>
+                    <option value="delayed">Delayed</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    Service Date From
+                  </label>
+                  <div className="h-[38px]">
+                    <DateInput
+                      value={scheduleFromDate}
+                      onChange={(e) => {
+                        setScheduleFromDate(e.target.value);
+                        setCurrentSchedulePage(1);
+                      }}
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    Service Date Until
+                  </label>
+                  <div className="h-[38px]">
+                    <DateInput
+                      value={scheduleToDate}
+                      onChange={(e) => {
+                        setScheduleToDate(e.target.value);
+                        setCurrentSchedulePage(1);
+                      }}
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <button
+                    onClick={() => {
+                      setScheduleSearchQuery("");
+                      setScheduleStatusFilter("");
+                      setScheduleFromDate("");
+                      setScheduleToDate("");
+                      setCurrentSchedulePage(1);
+                    }}
+                    className="w-full h-[38px] rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-100 transition"
+                  >
+                    Reset
+                  </button>
+                </div>
+              </div>
+            )}
             <div className="overflow-x-auto">
               <table className="min-w-full text-sm">
                 <thead>
@@ -623,7 +748,7 @@ export default function AmcListPage() {
                         <td className="px-2 py-2 font-semibold">{(currentSchedulePage - 1) * SCHEDULES_PER_PAGE + idx + 1}</td>
                         <td className="px-2 py-2 font-mono text-xs">{s.assetId}</td>
                         <td className="px-2 py-2">{s.assetName}</td>
-                        <td className="px-2 py-2">{s.date}</td>
+                        <td className="px-2 py-2">{formatDateDMY(s.date)}</td>
                         <td className="px-2 py-2">
                           <Badge
                             label={s.priority}
@@ -652,19 +777,28 @@ export default function AmcListPage() {
                         <td className="px-2 py-2 max-w-xs truncate" title={s.notes}>{s.notes || "-"}</td>
                         <td className="px-2 py-2 text-xs text-slate-500">{s.createdBy?.split('@')[0]}</td>
                         <td className="px-2 py-2">
-                          <div className="flex gap-2">
+                          <div className="flex items-center gap-2">
+                            <button
+                              onClick={() => setSelectedAssetId(s.assetId)}
+                              className="p-1 rounded-md text-blue-600 hover:bg-blue-50 transition shrink-0"
+                              title="View Details"
+                            >
+                              <Eye className="h-4 w-4" />
+                            </button>
                             <button
                               onClick={() => handleEditSchedule(s)}
-                              className="text-blue-600 hover:underline text-xs font-semibold"
+                              className="p-1 rounded-md text-amber-600 hover:bg-amber-50 transition shrink-0"
+                              title="Edit Schedule"
                             >
-                              Edit
+                              <Pencil className="h-4 w-4" />
                             </button>
                             {role === "admin" && (
                               <button
                                 onClick={() => handleDeleteSchedule(s.id)}
-                                className="text-rose-600 hover:underline text-xs font-semibold"
+                                className="p-1 rounded-md text-rose-600 hover:bg-rose-50 transition shrink-0"
+                                title="Delete Schedule"
                               >
-                                Delete
+                                <Trash2 className="h-4 w-4" />
                               </button>
                             )}
                           </div>
@@ -1329,6 +1463,12 @@ export default function AmcListPage() {
         )
       }
       <ImportModal isOpen={showImport} onClose={() => setShowImport(false)} collection="amc" onSuccess={() => { setShowImport(false); window.location.reload(); }} />
+      {selectedAssetId && (
+        <AssetDetailModal
+          assetId={selectedAssetId}
+          onClose={() => setSelectedAssetId(null)}
+        />
+      )}
     </div >
   );
 }
