@@ -51,6 +51,7 @@ export default function AmcListPage() {
   const [scheduleToDate, setScheduleToDate] = useState("");
   const [showScheduleFilters, setShowScheduleFilters] = useState(false);
   const [selectedAssetId, setSelectedAssetId] = useState<string | null>(null);
+  const [selectedScheduleEntry, setSelectedScheduleEntry] = useState<ScheduleEntry | null>(null);
   const [showAddAmc, setShowAddAmc] = useState(false);
   const [newAmc, setNewAmc] = useState({
     asset: "", assetId: "", vendor: "", contact: "", vendorAddress: "",  // new
@@ -779,7 +780,10 @@ export default function AmcListPage() {
                         <td className="px-2 py-2">
                           <div className="flex items-center gap-2">
                             <button
-                              onClick={() => setSelectedAssetId(s.assetId)}
+                              onClick={() => {
+                                setSelectedAssetId(s.assetId);
+                                setSelectedScheduleEntry(s);
+                              }}
                               className="p-1 rounded-md text-blue-600 hover:bg-blue-50 transition shrink-0"
                               title="View Details"
                             >
@@ -1466,7 +1470,11 @@ export default function AmcListPage() {
       {selectedAssetId && (
         <AssetDetailModal
           assetId={selectedAssetId}
-          onClose={() => setSelectedAssetId(null)}
+          serviceDetails={selectedScheduleEntry}
+          onClose={() => {
+            setSelectedAssetId(null);
+            setSelectedScheduleEntry(null);
+          }}
         />
       )}
     </div >

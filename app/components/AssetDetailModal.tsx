@@ -18,17 +18,32 @@ import {
 } from "lucide-react";
 import { Badge } from "./Badge";
 
+import { formatDateDMY } from "@/app/lib/formatters";
+
 interface AssetDetailModalProps {
   assetId: string;
   onClose: () => void;
+  serviceDetails?: {
+    id: string;
+    assetId: string;
+    assetName?: string;
+    date: string;
+    priority: string;
+    notes?: string;
+    status?: string;
+    createdBy?: string;
+    cancelReason?: string;
+  } | null;
 }
 
-export default function AssetDetailModal({ assetId, onClose }: AssetDetailModalProps) {
+export default function AssetDetailModal({ assetId, onClose, serviceDetails }: AssetDetailModalProps) {
   const [asset, setAsset] = useState<any>(null);
   const [amc, setAmc] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<"general" | "amc" | "allocations">("general");
+  const [activeTab, setActiveTab] = useState<"service" | "general" | "amc" | "allocations">(
+    serviceDetails ? "service" : "general"
+  );
 
   const backendBase = (process.env.NEXT_PUBLIC_BACKEND_URL ?? "http://localhost:4000/api").replace(/\/+$/g, "");
 
@@ -134,6 +149,18 @@ export default function AssetDetailModal({ assetId, onClose }: AssetDetailModalP
 
         {/* Tab Navigation */}
         <div className="flex border-b border-slate-100 bg-slate-50 px-6 pt-2 shrink-0 gap-4">
+          {serviceDetails && (
+            <button
+              onClick={() => setActiveTab("service")}
+              className={`pb-2.5 text-xs font-bold transition border-b-2 uppercase tracking-wider ${
+                activeTab === "service"
+                  ? "border-[#00133c] text-[#00133c]"
+                  : "border-transparent text-slate-400 hover:text-slate-600"
+              }`}
+            >
+              Service Details
+            </button>
+          )}
           <button
             onClick={() => setActiveTab("general")}
             className={`pb-2.5 text-xs font-bold transition border-b-2 uppercase tracking-wider ${
@@ -168,6 +195,82 @@ export default function AssetDetailModal({ assetId, onClose }: AssetDetailModalP
 
         {/* Scrollable Modal Content */}
         <div className="p-6 overflow-y-auto space-y-6 flex-1">
+          {activeTab === "service" && serviceDetails && (
+            <div className="space-y-4 animate-fadeIn">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 bg-slate-50 p-4 rounded-xl border border-slate-100">
+                <div className="space-y-4">
+                  <div>
+                    <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Service ID</label>
+                    <p className="text-sm font-semibold text-slate-700 mt-0.5 font-mono">{serviceDetails.id}</p>
+                  </div>
+                  <div>
+                    <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Service Date</label>
+                    <p className="text-sm font-semibold text-slate-700 mt-0.5">{formatDateDMY(serviceDetails.date)}</p>
+                  </div>
+                  <div>
+                    <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Priority</label>
+                    <div className="mt-1">
+                      <Badge
+                        label={serviceDetails.priority}
+                        tone={serviceDetails.priority?.toLowerCase() === "high" ? "critical" : serviceDetails.priority?.toLowerCase() === "medium" ? "warning" : "success"}
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="space-y-4">
+                  <div>
+                    <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Status</label>
+                    <div className="mt-1">
+                      <Badge
+                        label={serviceDetails.status || "Pending"}
+                        tone={
+                          (serviceDetails.status || "Pending").toLowerCase() === "completed"
+                            ? "success"
+                            : (serviceDetails.status || "Pending").toLowerCase() === "cancelled"
+                            ? "critical"
+                            : (serviceDetails.status || "Pending").toLowerCase() === "delayed"
+                            ? "warning"
+                            : "info"
+                        }
+                      />
+                    </div>
+                  </div>
+                  
+                  {serviceDetails.status?.toLowerCase() === "delayed" && (() => {
+                    const schedDate = new Date(serviceDetails.date);
+                    const now = new Date();
+                    const delayMs = now.getTime() - schedDate.getTime();
+                    const delayDays = Math.max(0, Math.ceil(delayMs / (1000 * 60 * 60 * 24)));
+                    return (
+                      <div>
+                        <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Days Delayed</label>
+                        <p className="text-sm font-bold text-rose-600 mt-0.5">{delayDays} day{delayDays !== 1 ? 's' : ''} overdue</p>
+                      </div>
+                    );
+                  })()}
+
+                  <div>
+                    <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Scheduled By</label>
+                    <p className="text-sm font-semibold text-slate-700 mt-0.5">{serviceDetails.createdBy || "-"}</p>
+                  </div>
+                </div>
+              </div>
+
+              {serviceDetails.status?.toLowerCase() === "cancelled" && serviceDetails.cancelReason && (
+                <div className="p-4 bg-rose-50 border border-rose-100 rounded-xl">
+                  <label className="text-[10px] font-bold text-rose-500 uppercase tracking-wider">Cancellation Reason</label>
+                  <p className="text-sm font-semibold text-rose-700 mt-1">{serviceDetails.cancelReason}</p>
+                </div>
+              )}
+
+              <div className="p-4 border border-slate-100 rounded-xl">
+                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Service Notes / Remarks</label>
+                <p className="text-sm text-slate-600 mt-1 whitespace-pre-wrap">{serviceDetails.notes || "No service notes provided."}</p>
+              </div>
+            </div>
+          )}
+
           {activeTab === "general" && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div className="space-y-4">

@@ -51,6 +51,7 @@ export default function VendorHistoryPage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [selectedAssetId, setSelectedAssetId] = useState<string | null>(null);
+  const [selectedScheduleEntry, setSelectedScheduleEntry] = useState<ScheduleEntry | null>(null);
 
   const backendBase = (process.env.NEXT_PUBLIC_BACKEND_URL ?? "http://localhost:4000/api").replace(/\/+$/g, "");
 
@@ -304,7 +305,10 @@ export default function VendorHistoryPage() {
                         <td className="px-5 py-3 text-slate-500 text-xs">{sched.createdBy || "-"}</td>
                         <td className="px-5 py-3 text-center">
                           <button
-                            onClick={() => setSelectedAssetId(sched.assetId)}
+                            onClick={() => {
+                              setSelectedAssetId(sched.assetId);
+                              setSelectedScheduleEntry(sched);
+                            }}
                             className="p-1.5 rounded-lg bg-blue-50 text-blue-600 hover:bg-blue-100 border border-blue-200 transition"
                             title="View Asset Details"
                           >
@@ -381,7 +385,10 @@ export default function VendorHistoryPage() {
                         <td className="px-5 py-3 text-slate-500 text-xs">{sched.createdBy || "-"}</td>
                         <td className="px-5 py-3 text-center">
                           <button
-                            onClick={() => setSelectedAssetId(sched.assetId)}
+                            onClick={() => {
+                              setSelectedAssetId(sched.assetId);
+                              setSelectedScheduleEntry(sched);
+                            }}
                             className="p-1.5 rounded-lg bg-blue-50 text-blue-600 hover:bg-blue-100 border border-blue-200 transition"
                             title="View Asset Details"
                           >
@@ -401,7 +408,11 @@ export default function VendorHistoryPage() {
       {selectedAssetId && (
         <AssetDetailModal
           assetId={selectedAssetId}
-          onClose={() => setSelectedAssetId(null)}
+          serviceDetails={selectedScheduleEntry}
+          onClose={() => {
+            setSelectedAssetId(null);
+            setSelectedScheduleEntry(null);
+          }}
         />
       )}
     </div>
