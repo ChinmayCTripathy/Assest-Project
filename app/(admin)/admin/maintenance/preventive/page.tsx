@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { Card } from "@/app/components/Card";
 import { Badge } from "@/app/components/Badge";
 import PageHeader from "@/app/components/PageHeader";
-import { Shield, CalendarDays, AlertTriangle, CheckCircle } from "lucide-react";
+import { Shield, CalendarDays, AlertTriangle, CheckCircle, Eye } from "lucide-react";
+import AssetDetailModal from "@/app/components/AssetDetailModal";
 
 type ScheduleEntry = {
   id: string;
@@ -15,6 +16,7 @@ type ScheduleEntry = {
   notes?: string;
   status?: string;
   createdBy?: string;
+  cancelReason?: string;
 };
 
 type MaintenanceTask = {
@@ -32,6 +34,7 @@ export default function PreventiveMaintenancePage() {
   const [tasks, setTasks] = useState<MaintenanceTask[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
+  const [selectedAssetId, setSelectedAssetId] = useState<string | null>(null);
 
   const backendBase = (process.env.NEXT_PUBLIC_BACKEND_URL ?? "http://localhost:4000/api").replace(/\/+$/g, "");
 
@@ -165,12 +168,17 @@ export default function PreventiveMaintenancePage() {
                       <th className="px-5 py-3">Due Date</th>
                       <th className="px-5 py-3">Priority</th>
                       <th className="px-5 py-3">Status</th>
+                      <th className="px-5 py-3 text-center">Details</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 bg-white">
                     {filteredTasks.map((task, idx) => (
                       <tr key={idx} className="hover:bg-slate-50/50 transition-colors">
-                        <td className="px-5 py-3 font-semibold text-slate-800">{task.asset}</td>
+                        <td className="px-5 py-3">
+                          <div className="flex items-center gap-2">
+                            <span className="font-semibold text-slate-800">{task.asset}</span>
+                          </div>
+                        </td>
                         <td className="px-5 py-3 font-mono text-slate-500 text-xs">{task.id}</td>
                         <td className="px-5 py-3 text-slate-600">{task.task}</td>
                         <td className="px-5 py-3 text-slate-600">{task.date}</td>
@@ -190,6 +198,15 @@ export default function PreventiveMaintenancePage() {
                               On Schedule
                             </span>
                           )}
+                        </td>
+                        <td className="px-5 py-3 text-center">
+                          <button
+                            onClick={() => setSelectedAssetId(task.id)}
+                            className="p-1.5 rounded-lg bg-blue-50 text-blue-600 hover:bg-blue-100 border border-blue-200 transition"
+                            title="View Asset Details"
+                          >
+                            <Eye className="h-4 w-4" />
+                          </button>
                         </td>
                       </tr>
                     ))}
@@ -219,8 +236,10 @@ export default function PreventiveMaintenancePage() {
                       <th className="px-5 py-3">Asset ID</th>
                       <th className="px-5 py-3">Service Date</th>
                       <th className="px-5 py-3">Priority</th>
+                      <th className="px-5 py-3">Status</th>
                       <th className="px-5 py-3">Notes</th>
                       <th className="px-5 py-3">Created By</th>
+                      <th className="px-5 py-3 text-center">Details</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 bg-white">
@@ -235,8 +254,36 @@ export default function PreventiveMaintenancePage() {
                             tone={sched.priority?.toLowerCase() === "high" ? "critical" : sched.priority?.toLowerCase() === "medium" ? "warning" : "success"}
                           />
                         </td>
+                        <td className="px-5 py-3">
+                          <Badge
+                            label={sched.status || "Pending"}
+                            tone={
+                              (sched.status || "Pending").toLowerCase() === "completed"
+                                ? "success"
+                                : (sched.status || "Pending").toLowerCase() === "cancelled"
+                                ? "error"
+                                : (sched.status || "Pending").toLowerCase() === "delayed"
+                                ? "warning"
+                                : "info"
+                            }
+                          />
+                          {sched.status?.toLowerCase() === "cancelled" && sched.cancelReason && (
+                            <div className="text-[10px] text-rose-600 font-bold mt-1 max-w-[150px] truncate" title={sched.cancelReason}>
+                              Reason: {sched.cancelReason}
+                            </div>
+                          )}
+                        </td>
                         <td className="px-5 py-3 text-slate-500 max-w-xs truncate">{sched.notes || "-"}</td>
                         <td className="px-5 py-3 text-slate-500 text-xs">{sched.createdBy || "-"}</td>
+                        <td className="px-5 py-3 text-center">
+                          <button
+                            onClick={() => setSelectedAssetId(sched.assetId)}
+                            className="p-1.5 rounded-lg bg-blue-50 text-blue-600 hover:bg-blue-100 border border-blue-200 transition"
+                            title="View Asset Details"
+                          >
+                            <Eye className="h-4 w-4" />
+                          </button>
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -245,6 +292,13 @@ export default function PreventiveMaintenancePage() {
             )}
           </Card>
         </>
+      )}
+
+      {selectedAssetId && (
+        <AssetDetailModal
+          assetId={selectedAssetId}
+          onClose={() => setSelectedAssetId(null)}
+        />
       )}
     </div>
   );

@@ -23,6 +23,8 @@ type ScheduleEntry = {
   priority: string;
   notes: string;
   createdBy?: string;
+  status?: string;
+  cancelReason?: string;
 };
 
 export default function AmcListPage() {
@@ -606,6 +608,7 @@ export default function AmcListPage() {
                     <th className="px-2 py-2">Asset Name</th>
                     <th className="px-2 py-2">Service Date</th>
                     <th className="px-2 py-2">Priority</th>
+                    <th className="px-2 py-2">Status</th>
                     <th className="px-2 py-2">Notes</th>
                     <th className="px-2 py-2">Created By</th>
                     <th className="px-2 py-2">Actions</th>
@@ -613,7 +616,7 @@ export default function AmcListPage() {
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {paginatedSchedule.length === 0 ? (
-                    <tr><td colSpan={8} className="text-center py-4 text-slate-500">No scheduled services found</td></tr>
+                    <tr><td colSpan={9} className="text-center py-4 text-slate-500">No scheduled services found</td></tr>
                   ) : (
                     paginatedSchedule.map((s, idx) => (
                       <tr key={s.id} className="text-slate-800 hover:bg-slate-50">
@@ -626,6 +629,25 @@ export default function AmcListPage() {
                             label={s.priority}
                             tone={s.priority.toLowerCase() === "high" ? "critical" : s.priority.toLowerCase() === "medium" ? "warning" : "low"}
                           />
+                        </td>
+                        <td className="px-2 py-2">
+                          <Badge
+                            label={s.status || "Pending"}
+                            tone={
+                              (s.status || "Pending").toLowerCase() === "completed"
+                                ? "success"
+                                : (s.status || "Pending").toLowerCase() === "cancelled"
+                                ? "error"
+                                : (s.status || "Pending").toLowerCase() === "delayed"
+                                ? "warning"
+                                : "info"
+                            }
+                          />
+                          {s.status?.toLowerCase() === "cancelled" && s.cancelReason && (
+                            <div className="text-[10px] text-rose-600 font-medium max-w-[120px] truncate" title={s.cancelReason}>
+                              Reason: {s.cancelReason}
+                            </div>
+                          )}
                         </td>
                         <td className="px-2 py-2 max-w-xs truncate" title={s.notes}>{s.notes || "-"}</td>
                         <td className="px-2 py-2 text-xs text-slate-500">{s.createdBy?.split('@')[0]}</td>
@@ -1023,10 +1045,40 @@ export default function AmcListPage() {
                   onChange={e => setScheduleEdit({ ...scheduleEdit, notes: e.target.value })}
                 />
               </div>
+              <div>
+                <label className="block text-sm font-medium mb-1">Status</label>
+                <select
+                  className="w-full border rounded p-2 text-sm bg-white"
+                  value={scheduleEdit.status || "Pending"}
+                  onChange={e => setScheduleEdit({ ...scheduleEdit, status: e.target.value })}
+                >
+                  <option value="Pending">Pending</option>
+                  <option value="Completed">Completed</option>
+                  <option value="Cancelled">Cancelled</option>
+                  <option value="Delayed">Delayed</option>
+                </select>
+              </div>
+              {scheduleEdit.status === "Cancelled" && (
+                <div>
+                  <label className="block text-sm font-medium mb-1 text-rose-600 font-semibold">Cancellation Reason *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Enter reason for cancellation"
+                    className="w-full border rounded p-2 text-sm border-rose-300"
+                    value={scheduleEdit.cancelReason || ""}
+                    onChange={e => setScheduleEdit({ ...scheduleEdit, cancelReason: e.target.value })}
+                  />
+                </div>
+              )}
               <div className="flex justify-end gap-2 mt-4">
                 <button onClick={() => setScheduleEdit(null)} className="px-3 py-2 border rounded text-sm">Cancel</button>
                 <button
                   onClick={async () => {
+                    if (scheduleEdit.status === "Cancelled" && !scheduleEdit.cancelReason?.trim()) {
+                      alert("Cancellation reason is required when status is Cancelled.");
+                      return;
+                    }
                     try {
                       const res = await fetch(`${base}/maintenance/schedule/${scheduleEdit.id}`, {
                         method: "PUT",
@@ -1039,7 +1091,7 @@ export default function AmcListPage() {
                       setScheduleEdit(null);
                     } catch (e) { alert("Failed to update"); }
                   }}
-                  className="px-3 py-2 bg-blue-900 text-white rounded text-sm"
+                  className="px-3 py-2 bg-blue-900 text-white rounded text-sm font-semibold"
                 >
                   Save
                 </button>
