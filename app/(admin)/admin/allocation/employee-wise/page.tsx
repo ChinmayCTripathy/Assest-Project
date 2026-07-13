@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { Card } from "@/app/components/Card";
 import PageHeader from "@/app/components/PageHeader";
-import { User, Notebook } from "lucide-react";
+import { User, Notebook, Eye } from "lucide-react";
+import AssetDetailModal from "@/app/components/AssetDetailModal";
 
 type Allocation = {
   id: string;
@@ -40,6 +41,7 @@ export default function EmployeeWiseAllocationPage() {
   const [assets, setAssets] = useState<AssetWithAllocation[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
+  const [selectedAssetId, setSelectedAssetId] = useState<string | null>(null);
 
   const backendBase = (process.env.NEXT_PUBLIC_BACKEND_URL ?? "http://localhost:4000/api").replace(/\/+$/g, "");
 
@@ -142,7 +144,16 @@ export default function EmployeeWiseAllocationPage() {
                   {emp.items.map((item, idx) => (
                     <div key={idx} className="py-2.5 flex justify-between items-start gap-4">
                       <div>
-                        <div className="text-sm font-semibold text-slate-800">{item.assetName}</div>
+                        <div className="flex items-center gap-2">
+                          <div className="text-sm font-semibold text-slate-800">{item.assetName}</div>
+                          <button
+                            onClick={() => setSelectedAssetId(item.assetId)}
+                            className="p-1 rounded-md text-slate-400 hover:text-[#00133c] hover:bg-slate-100 transition shrink-0"
+                            title="View Asset Details"
+                          >
+                            <Eye className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
                         <div className="text-xs text-slate-400 font-mono">ID: {item.assetId}</div>
                         {item.notes && <p className="text-[11px] text-slate-500 italic mt-0.5">Note: {item.notes}</p>}
                       </div>
@@ -161,6 +172,13 @@ export default function EmployeeWiseAllocationPage() {
             </Card>
           ))}
         </div>
+      )}
+
+      {selectedAssetId && (
+        <AssetDetailModal
+          assetId={selectedAssetId}
+          onClose={() => setSelectedAssetId(null)}
+        />
       )}
     </div>
   );

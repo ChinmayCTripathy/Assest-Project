@@ -5,6 +5,7 @@ import { Card } from "@/app/components/Card";
 import PageHeader from "@/app/components/PageHeader";
 import { ArrowLeftRight, Check, X, FileText, Eye } from "lucide-react";
 import { Badge } from "@/app/components/Badge";
+import AssetDetailModal from "@/app/components/AssetDetailModal";
 
 type TransferRequest = {
   id: string;
@@ -24,6 +25,7 @@ export default function TransferRequestsPage() {
   const [loading, setLoading] = useState(true);
   const [actionMessage, setActionMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [selectedRequest, setSelectedRequest] = useState<TransferRequest | null>(null);
+  const [selectedAssetId, setSelectedAssetId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [typeFilter, setTypeFilter] = useState("All");
@@ -220,7 +222,16 @@ export default function TransferRequestsPage() {
                       {req.id}
                     </td>
                     <td className="px-6 py-4">
-                      <div className="font-semibold text-slate-800">{req.assetName}</div>
+                      <div className="flex items-center gap-2">
+                        <div className="font-semibold text-slate-800">{req.assetName}</div>
+                        <button
+                          onClick={() => setSelectedAssetId(req.assetId)}
+                          className="p-1 rounded-md text-slate-400 hover:text-[#00133c] hover:bg-slate-100 transition shrink-0"
+                          title="View Asset Details"
+                        >
+                          <Eye className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
                       <div className="text-xs text-slate-400 font-mono">ID: {req.assetId}</div>
                     </td>
                     <td className="px-6 py-4">
@@ -335,7 +346,16 @@ export default function TransferRequestsPage() {
 
               <div className="border-t pt-3">
                 <p className="text-xs font-bold text-slate-400 uppercase">Asset Name</p>
-                <p className="text-sm font-semibold text-slate-800 mt-0.5">{selectedRequest.assetName}</p>
+                <div className="flex items-center gap-2 mt-0.5">
+                  <span className="text-sm font-semibold text-slate-800">{selectedRequest.assetName}</span>
+                  <button
+                    onClick={() => setSelectedAssetId(selectedRequest.assetId)}
+                    className="p-1 rounded-md text-slate-400 hover:text-[#00133c] hover:bg-slate-100 transition shrink-0"
+                    title="View Asset Details"
+                  >
+                    <Eye className="h-3.5 w-3.5" />
+                  </button>
+                </div>
                 <p className="text-xs text-slate-400 font-mono mt-0.5">Asset ID: {selectedRequest.assetId}</p>
               </div>
 
@@ -383,6 +403,13 @@ export default function TransferRequestsPage() {
             </div>
           </div>
         </div>
+      )}
+
+      {selectedAssetId && (
+        <AssetDetailModal
+          assetId={selectedAssetId}
+          onClose={() => setSelectedAssetId(null)}
+        />
       )}
     </div>
   );
