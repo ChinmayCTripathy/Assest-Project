@@ -23,7 +23,7 @@ export default function SidebarAdmin({ open = true, onLogout, role = "admin" }: 
 
   useEffect(() => {
     const email = sessionStorage.getItem("userEmail") || localStorage.getItem("userEmail") || "";
-    const isSuper = email.toLowerCase() === "ivtex.admin.state@gmail.com" || email.toLowerCase() === "trishita.c@ivtexsolutions.com";
+    const isSuper = email.toLowerCase() === "ivtex.admin.state@gmail.com" || email.toLowerCase() === "trishita.c@ivtexsolutions.com" || email.toLowerCase() === "sunil@ivtexsolutions.com";
     setIsSuperAdmin(isSuper);
 
     // Fetch active domain context dynamically

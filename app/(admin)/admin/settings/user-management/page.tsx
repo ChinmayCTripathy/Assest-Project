@@ -109,10 +109,10 @@ export default function UserManagementPage() {
         (u.level || "").toLowerCase().includes(q)
     );
 
-    // Sort: Super-Admin (IVTEX) first, then others
+    // Sort: Super-Admins first, then others
     return result.sort((a, b) => {
-      const isASuper = a.email === "ivtex.admin.state@gmail.com";
-      const isBSuper = b.email === "ivtex.admin.state@gmail.com";
+      const isASuper = a.email === "ivtex.admin.state@gmail.com" || a.email === "sunil@ivtexsolutions.com";
+      const isBSuper = b.email === "ivtex.admin.state@gmail.com" || b.email === "sunil@ivtexsolutions.com";
       if (isASuper) return -1;
       if (isBSuper) return 1;
       return 0; // Keep original order for others
@@ -299,8 +299,8 @@ export default function UserManagementPage() {
 
                   <div className="flex items-center gap-3">
                     <Badge
-                      label={user.email === "ivtex.admin.state@gmail.com" ? "Super Admin" : user.role}
-                      tone={user.email === "ivtex.admin.state@gmail.com" ? "high" : "low"}
+                      label={user.email === "ivtex.admin.state@gmail.com" || user.email === "sunil@ivtexsolutions.com" ? "Super Admin" : user.role}
+                      tone={user.email === "ivtex.admin.state@gmail.com" || user.email === "sunil@ivtexsolutions.com" ? "high" : "low"}
                     />
                     {user.level && <Badge label={user.level} tone="medium" />}
                     <Badge

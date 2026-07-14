@@ -20,7 +20,8 @@ export default function DatasetConfigPage() {
     const isSuperAdmin = 
       userEmail.toLowerCase() === "ivtex.admin.state@gmail.com" || 
       userEmail.toLowerCase() === "trishita.c@ivtexsolutions.com" ||
-      userEmail.toLowerCase() === "info_tech@ivtexsolutions.com";
+      userEmail.toLowerCase() === "info_tech@ivtexsolutions.com" ||
+      userEmail.toLowerCase() === "sunil@ivtexsolutions.com";
 
     if (!isSuperAdmin) {
       setAuthorized(false);
