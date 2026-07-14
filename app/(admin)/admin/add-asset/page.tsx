@@ -598,9 +598,18 @@ export default function AddAssetPage() {
                     onChange={(e) => setProcuredLevel(e.target.value)}
                   >
                     <option value="" >Select Level</option>
-                    <option value="state">State</option>
-                    <option value="district">District</option>
-                    <option value="block">Block</option>
+                    {activeDomain === "corporate" ? (
+                      <>
+                        <option value="hq">HQ</option>
+                        <option value="branch">Branch</option>
+                      </>
+                    ) : (
+                      <>
+                        <option value="state">State</option>
+                        <option value="district">District</option>
+                        <option value="block">Block</option>
+                      </>
+                    )}
                   </select>
                 </div>
               </div>
@@ -804,19 +813,21 @@ export default function AddAssetPage() {
 
                 {/* District */}
                 <div className="flex-1 flex flex-col">
-                  <label className="text-sm font-semibold text-slate-800">Block</label>
+                  <label className="text-sm font-semibold text-slate-800">
+                    {activeDomain === "corporate" ? "Branch / HQ City" : "Block"}
+                  </label>
                   <select
                     className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm"
                     value={assignBlock}
                     onChange={(e) => setAssignBlock(e.target.value)}
-                    disabled={userMeta.level === "block"}
+                    disabled={userMeta.level === "block" || userMeta.level === "branch"}
                   >
                     <option value="">
-                      {userMeta.level === "block"
-                        ? userMeta.block || "This Block"
+                      {userMeta.level === "block" || userMeta.level === "branch"
+                        ? userMeta.block || (activeDomain === "corporate" ? "This City" : "This Block")
                         : assignDistrict
-                          ? "Select Block"
-                          : "Please Select District First"}
+                          ? (activeDomain === "corporate" ? "Select City" : "Select Block")
+                          : (activeDomain === "corporate" ? "Select Area First" : "Please Select District First")}
                     </option>
 
                     {(blocksByDistrict[assignDistrict] || []).map((b) => (
@@ -825,12 +836,13 @@ export default function AddAssetPage() {
                       </option>
                     ))}
                   </select>
-
                 </div>
 
                 {/* Block */}
                 <div className="flex-1 flex flex-col">
-                  <label className="text-sm font-semibold text-slate-800">District</label>
+                  <label className="text-sm font-semibold text-slate-800">
+                    {activeDomain === "corporate" ? "Branch / HQ Area" : "District"}
+                  </label>
                   <select
                     className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm"
                     value={assignDistrict}
@@ -840,7 +852,9 @@ export default function AddAssetPage() {
                       setAssignBlock("");           // Reset block when district changes
                     }}
                   >
-                    <option value="">Select District</option>
+                    <option value="">
+                      {activeDomain === "corporate" ? "Select Area" : "Select District"}
+                    </option>
                     {districts.map((d) => (
                       <option key={d} value={d}>
                         {d.charAt(0).toUpperCase() + d.slice(1)}
@@ -848,7 +862,6 @@ export default function AddAssetPage() {
                     ))}
                   </select>
                 </div>
-
               </div>
             </div>
           </div>
