@@ -17,13 +17,13 @@ export default function UserManagementPage() {
     status: "active",
     department: "",
   });
-  const [list, setList] = useState<any[]>([]);
+   const [list, setList] = useState<any[]>([]);
   const [search, setSearch] = useState("");
   const [addError, setAddError] = useState<string | null>(null);
   const [editError, setEditError] = useState<string | null>(null);
   const base = process.env.NEXT_PUBLIC_BACKEND_URL || "";
   const roles = ["admin", "warehouse", "auditor", "maintenance"];
-  const levels = ["state", "district", "block"];
+  const [levels, setLevels] = useState<string[]>(["state", "district", "block"]);
   const statuses = ["active", "inactive"];
 
   const [currentUser, setCurrentUser] = useState<any>(null);
@@ -38,14 +38,15 @@ export default function UserManagementPage() {
           "Authorization": `Bearer ${token}`
         };
 
-        const [usersRes, profileRes] = await Promise.all([
+        const [usersRes, profileRes, domainRes] = await Promise.all([
           fetch(`${base}/users`, { headers: authHeaders }),
           fetch(`${base}/users/profile`, {
             headers: {
               ...authHeaders,
               "x-user-email": userEmail || ""
             }
-          })
+          }),
+          fetch(`${base}/settings/dataset-context`, { headers: authHeaders })
         ]);
 
         const usersData = await usersRes.json();
@@ -53,6 +54,15 @@ export default function UserManagementPage() {
 
         setList(usersData || []);
         setCurrentUser(profileData);
+
+        if (domainRes.ok) {
+          const domainData = await domainRes.json();
+          if (domainData && domainData.domain === "corporate") {
+            setLevels(["hq", "branch"]);
+          } else {
+            setLevels(["state", "district", "block"]);
+          }
+        }
       } catch (err) {
         console.error(err);
       }
