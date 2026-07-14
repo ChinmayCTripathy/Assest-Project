@@ -45,6 +45,8 @@ export default function AssetMappingPage() {
   const [displayLimit, setDisplayLimit] = useState(ASSET_BATCH_SIZE);
 
 
+  const [activeDomain, setActiveDomain] = useState<string>("");
+
   useEffect(() => {
     setAssetSearchQuery("");
     setDisplayLimit(ASSET_BATCH_SIZE);
@@ -68,16 +70,32 @@ export default function AssetMappingPage() {
     const fetchData = async () => {
       try {
         const base = (process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:4000/api").replace(/\/+$/g, "");
-        const res = await fetch(`${base}/analytics/asset-distribution`, {
-          headers: {
-            "ngrok-skip-browser-warning": "true",
-            Authorization: `Bearer ${localStorage.getItem("token")}`,
-          },
-        });
+        const [res, domainRes] = await Promise.all([
+          fetch(`${base}/analytics/asset-distribution`, {
+            headers: {
+              "ngrok-skip-browser-warning": "true",
+              Authorization: `Bearer ${localStorage.getItem("token")}`,
+            },
+          }),
+          fetch(`${base}/settings/dataset-context`, {
+            headers: {
+              "ngrok-skip-browser-warning": "true",
+              Authorization: `Bearer ${localStorage.getItem("token")}`,
+            },
+          })
+        ]);
+
         const json = await res.json();
         const { _summary, ...districts } = json;
         setSummary(_summary || null);
         setDistribution(districts);
+
+        if (domainRes.ok) {
+          const domainData = await domainRes.json();
+          if (domainData && domainData.domain) {
+            setActiveDomain(domainData.domain);
+          }
+        }
       } catch (err) {
         console.error("Failed to load asset distribution:", err);
       } finally {
@@ -497,27 +515,82 @@ export default function AssetMappingPage() {
       ) : view === "state" ? (
         /* =================== STATE VIEW =================== */
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-2 bg-white rounded-xl border border-slate-200 p-4 shadow-sm h-[600px] flex flex-col">
-            <h3 className="font-semibold text-slate-800 mb-4 px-2 flex items-center gap-2">
-              <MapPin size={16} className="text-blue-500" />
-              District Asset Density Heatmap
-              <span className="text-xs text-slate-400 font-normal ml-2">(Double-click district to drill down)</span>
-            </h3>
-            <div className="flex-1 min-h-0">
-              <ReactECharts
-                option={stateMapOption}
-                style={{ height: "100%", width: "100%" }}
-                onEvents={{ click: handleDistrictClick }}
-              />
+          {activeDomain === "corporate" ? (
+            <div className="lg:col-span-2 bg-white rounded-xl border border-slate-200 p-6 shadow-sm min-h-[600px] flex flex-col justify-start">
+              <h3 className="font-semibold text-slate-800 mb-6 flex items-center gap-2">
+                <MapPin size={16} className="text-blue-500" />
+                Corporate HQ & Branches Directory
+                <span className="text-xs text-slate-400 font-normal ml-2">(Click a location card to drill down)</span>
+              </h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {Object.entries(distribution)
+                  .filter(([name]) => name !== "Unknown" && name !== "_summary" && name !== "Unassigned")
+                  .map(([distName, distInfo]: [string, any]) => (
+                    <div
+                      key={distName}
+                      onClick={() => handleDistrictClick({ name: distName })}
+                      className="p-5 rounded-2xl border border-slate-100 bg-slate-50/50 hover:bg-slate-50 hover:shadow-md cursor-pointer transition flex flex-col justify-between h-44"
+                    >
+                      <div>
+                        <div className="flex items-center justify-between">
+                          <span className="font-bold text-slate-800 text-lg">{distName}</span>
+                          <span className={`text-[10px] uppercase font-bold px-2 py-0.5 rounded-full ${distName.includes("Mancheswar") ? "bg-blue-100 text-blue-800" : "bg-emerald-100 text-emerald-800"}`}>
+                            {distName.includes("Mancheswar") ? "HQ" : "Branch"}
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-500 mt-1">
+                          {distName.includes("Mancheswar")
+                            ? "Mancheswar, Bhubaneswar, Odisha"
+                            : distName.includes("Saheed")
+                            ? "Saheed Nagar, Bhubaneswar, Odisha"
+                            : distName.includes("Patna")
+                            ? "Patna, Bihar"
+                            : "Mumbai, Maharashtra"}
+                        </p>
+                      </div>
+                      <div className="grid grid-cols-3 gap-2 text-center mt-4 pt-4 border-t border-slate-100">
+                        <div>
+                          <div className="text-[10px] text-slate-400 font-bold uppercase">Qty</div>
+                          <div className="text-sm font-bold text-slate-700">{distInfo.totalQuantity}</div>
+                        </div>
+                        <div>
+                          <div className="text-[10px] text-emerald-500 font-bold uppercase">Active</div>
+                          <div className="text-sm font-bold text-emerald-600">{distInfo.active}</div>
+                        </div>
+                        <div>
+                          <div className="text-[10px] text-amber-500 font-bold uppercase">Maint</div>
+                          <div className="text-sm font-bold text-amber-600">{distInfo.underMaintenance}</div>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+              </div>
             </div>
-          </div>
+          ) : (
+            <div className="lg:col-span-2 bg-white rounded-xl border border-slate-200 p-4 shadow-sm h-[600px] flex flex-col">
+              <h3 className="font-semibold text-slate-800 mb-4 px-2 flex items-center gap-2">
+                <MapPin size={16} className="text-blue-500" />
+                District Asset Density Heatmap
+                <span className="text-xs text-slate-400 font-normal ml-2">(Double-click district to drill down)</span>
+              </h3>
+              <div className="flex-1 min-h-0">
+                <ReactECharts
+                  option={stateMapOption}
+                  style={{ height: "100%", width: "100%" }}
+                  onEvents={{ click: handleDistrictClick }}
+                />
+              </div>
+            </div>
+          )}
 
           {/* District Ranking Panel */}
           <div className="space-y-6">
             <div className="bg-white rounded-xl border border-slate-200 p-0 shadow-sm overflow-hidden flex flex-col max-h-[580px]">
               <div className="p-4 border-b border-slate-100 bg-slate-50 flex items-center gap-2">
                 <BarChart3 size={16} className="text-slate-500" />
-                <h3 className="font-semibold text-slate-800 text-sm">District Ranking (by Quantity)</h3>
+                <h3 className="font-semibold text-slate-800 text-sm">
+                  {activeDomain === "corporate" ? "Location Ranking (by Quantity)" : "District Ranking (by Quantity)"}
+                </h3>
               </div>
               <div className="overflow-y-auto flex-1">
                 <table className="w-full text-sm text-left">
@@ -559,11 +632,21 @@ export default function AssetMappingPage() {
           <div className="lg:col-span-2 bg-white rounded-xl border border-slate-200 p-4 shadow-sm h-[600px] flex flex-col">
             <h3 className="font-semibold text-slate-800 mb-4 px-2 flex items-center gap-2">
               <Layers size={16} className="text-green-500" />
-              Block-wise Distribution — {selectedDistrict}
-              <span className="text-xs text-slate-400 font-normal ml-2">(Click block to view assets)</span>
+              {activeDomain === "corporate" ? `City-wise Distribution — ${selectedDistrict}` : `Block-wise Distribution — ${selectedDistrict}`}
+              <span className="text-xs text-slate-400 font-normal ml-2">
+                {activeDomain === "corporate" ? "(Select city in list to view assets)" : "(Click block to view assets)"}
+              </span>
             </h3>
             <div className="flex-1 min-h-0">
-              {blockGeoJSON ? (
+              {activeDomain === "corporate" ? (
+                <div className="p-4 flex flex-col justify-center items-center h-full text-center">
+                  <Layers className="h-16 w-16 text-slate-300 mb-4" />
+                  <h4 className="font-bold text-slate-800 text-lg">City-wise Hubs in {selectedDistrict}</h4>
+                  <p className="text-sm text-slate-500 max-w-md mt-2 mb-6">
+                    This branch contains IT hardware resources distributed within the municipal limits of {selectedDistrict}. Select a city hub in the side menu to view the full inventory asset tracking details.
+                  </p>
+                </div>
+              ) : blockGeoJSON ? (
                 <ReactECharts
                   key={selectedDistrict}
                   option={blockMapOption}
@@ -609,13 +692,17 @@ export default function AssetMappingPage() {
             {selectedDistrictData && (
               <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden flex flex-col max-h-[350px]">
                 <div className="p-4 border-b border-slate-100 bg-slate-50">
-                  <h3 className="font-semibold text-slate-800 text-sm">Blocks in {selectedDistrict}</h3>
+                  <h3 className="font-semibold text-slate-800 text-sm">
+                    {activeDomain === "corporate" ? `Cities / Hubs in ${selectedDistrict}` : `Blocks in ${selectedDistrict}`}
+                  </h3>
                 </div>
                 <div className="overflow-y-auto flex-1">
                   <table className="w-full text-sm">
                     <thead className="text-xs text-slate-500 bg-slate-50 sticky top-0">
                       <tr>
-                        <th className="px-4 py-2 text-left">Block</th>
+                        <th className="px-4 py-2 text-left">
+                          {activeDomain === "corporate" ? "City / Hub" : "Block"}
+                        </th>
                         <th className="px-4 py-2 text-right">Assets</th>
                         <th className="px-4 py-2 text-right">Qty</th>
                       </tr>
@@ -661,7 +748,7 @@ export default function AssetMappingPage() {
       <div className="p-6 border-b border-slate-100 flex justify-between items-center bg-slate-50">
         <div>
           <h3 className="text-xl font-bold text-slate-800">
-            {selectedBlock} Block — {selectedDistrict}
+            {selectedBlock} {activeDomain === "corporate" ? "City / Hub" : "Block"} — {selectedDistrict}
           </h3>
           <p className="text-sm text-slate-500">
             {filteredAssets.length} of {selectedBlockData.totalQuantity} items found
