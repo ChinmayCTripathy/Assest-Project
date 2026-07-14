@@ -63,7 +63,7 @@ export default function SidebarAdmin({ open = true, onLogout, role = "admin" }: 
       groups = groups.filter((g) => g.label !== "Dataset Configuration");
     }
 
-    if (activeDomain === "osmcl_v2" || activeDomain === "police") {
+    if (activeDomain === "osmcl_v2" || activeDomain === "police" || activeDomain === "corporate") {
       const osmclGroups: typeof groups = [];
 
       // 0. Dashboard
@@ -165,8 +165,8 @@ export default function SidebarAdmin({ open = true, onLogout, role = "admin" }: 
         ],
       });
 
-      // 7.4 Inventory Management (Only for police domain, keep osmcl_v2 as is)
-      if (activeDomain === "police") {
+      // 7.4 Inventory Management (Only for police and corporate domains, keep osmcl_v2 as is)
+      if (activeDomain === "police" || activeDomain === "corporate") {
         const inventoryGroup = groups.find((g) => g.label === "Inventory Management");
         if (inventoryGroup) {
           osmclGroups.push(inventoryGroup);
