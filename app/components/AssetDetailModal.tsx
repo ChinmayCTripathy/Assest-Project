@@ -39,6 +39,7 @@ interface AssetDetailModalProps {
 export default function AssetDetailModal({ assetId, onClose, serviceDetails }: AssetDetailModalProps) {
   const [asset, setAsset] = useState<any>(null);
   const [amc, setAmc] = useState<any>(null);
+  const [activeDomain, setActiveDomain] = useState<string>("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<"service" | "general" | "amc" | "allocations">(
@@ -58,10 +59,11 @@ export default function AssetDetailModal({ assetId, onClose, serviceDetails }: A
           ...(token ? { "Authorization": `Bearer ${token}` } : {}),
         };
 
-        // Fetch asset and amc in parallel
-        const [assetRes, amcRes] = await Promise.all([
+        // Fetch asset, amc, and active domain context
+        const [assetRes, amcRes, domainRes] = await Promise.all([
           fetch(`${backendBase}/assets/${encodeURIComponent(assetId)}`, { headers }),
-          fetch(`${backendBase}/maintenance/amc/${encodeURIComponent(assetId)}`, { headers })
+          fetch(`${backendBase}/maintenance/amc/${encodeURIComponent(assetId)}`, { headers }),
+          fetch(`${backendBase}/settings/dataset-context`, { headers })
         ]);
 
         if (!assetRes.ok) {
@@ -74,6 +76,13 @@ export default function AssetDetailModal({ assetId, onClose, serviceDetails }: A
         if (amcRes.ok) {
           const amcData = await amcRes.json();
           setAmc(amcData);
+        }
+
+        if (domainRes.ok) {
+          const domainData = await domainRes.json();
+          if (domainData && domainData.domain) {
+            setActiveDomain(domainData.domain);
+          }
         }
       } catch (err: any) {
         console.error(err);
@@ -331,11 +340,15 @@ export default function AssetDetailModal({ assetId, onClose, serviceDetails }: A
               {/* Geographic Scope */}
               <div className="col-span-1 md:col-span-2 border-t pt-4 grid grid-cols-3 gap-4">
                 <div>
-                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">District</label>
+                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                    {activeDomain === "corporate" ? "Branch / HQ Area" : "District"}
+                  </label>
                   <p className="text-xs font-semibold text-slate-600 mt-0.5">{asset.district || "N/A"}</p>
                 </div>
                 <div>
-                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Block</label>
+                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                    {activeDomain === "corporate" ? "Branch / HQ City" : "Block"}
+                  </label>
                   <p className="text-xs font-semibold text-slate-600 mt-0.5">{asset.block || "N/A"}</p>
                 </div>
                 <div>
